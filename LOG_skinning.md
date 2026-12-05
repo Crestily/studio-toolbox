@@ -2948,3 +2948,35 @@ sheet and the scene move together. Until then the scene builds 0.040 and every n
 THE SENTENCE TO KEEP ABOUT THE COLLAR, because it is the finding and not the trade: THE UPPER COLLAR IS LOAD-BEARING AS
 A PRESENCE AND NEARLY FREE TO SHRINK. A falls 26.0 to 14.0 monotonically with its depth while B plateaus at about 25
 and jumps to 43 only when the upper half goes entirely.
+
+## 2026-12-04 21:25 - The head rendered at the as-built 0.040 and at the recommended 0.020, looked at, and the difference is small
+
+Two close-ups, same framing, same body, one knob. Pass 1 for both, each in its own directory with an 8-char content
+hash of the image itself:
+
+  renders_skin1/collar_head040b_p1_8cf9bbd8/head.png   HCOLLAR_D 0.040 (as built, the default)
+  renders_skin1/collar_head020_p1_10519aaf/head.png    HCOLLAR_D 0.020 (the recommended setting, NOT applied)
+
+Command, identical but for the knob: scripts/closeup1.py scenes/skin_horse.py <out> 1.04 0 1.52 700 560 24 1.1 -y,
+HH = 0.010, the scene's own parts and renderer, subpixel_coverage off, clay on the flat grey background. The frame is
+700 x 560 rather than 900 x 700 because the renderer refused the larger one for memory (1293 MB estimated against
+1481 MB available) - the refusal is recorded here because the two images must share a framing to be compared at all,
+and they do.
+
+WHAT I SEE, both inspected:
+  - The poll: at 0.040 the top-left transition from neck to skull has a broad, slightly domed shading band that reads
+    as the bulge. At 0.020 that band is flatter and the transition is shorter. The change is REAL and it is SMALL -
+    about 8 mm of height across a frame that spans 0.16 m, which is a few pixels.
+  - The throat, under the jaw at bottom-left: at 0.020 the concave line there is marginally sharper, which is the
+    6-edge rise in the band count made visible.
+  - The muzzle: unchanged, as the knob's construction requires (it is the front half of the jaw and the head's own
+    section beyond u 0.5).
+  - NOT EVIDENCE OF ANYTHING: the dotted marks along the throat's edge in the 0.020 image are the renderer's relaxed
+    pitch (demand over budget, pitch relaxed to 1.16 px), not geometry. They are at the frame's edge and they are the
+    same class of artefact the earlier head render carried.
+
+WHAT THIS PAIR IS AND IS NOT. It is a look check on a measured trade, and it says the trade is small enough that the
+two heads are hard to tell apart at this framing. It is NOT a measurement of the poll: the framing does not isolate
+the poll - it sits at the top-left edge of the frame - so the numbers stay the numbers (head6) and this image does not
+compete with them. If the default moves after the morning message, the re-render should frame the poll directly, at a
+distance and angle chosen for it, and it should be a new pass with its own hash.
