@@ -239,3 +239,18 @@ reproduced on that input BEFORE the fix (scratch dir, nothing written to renders
 
 NOT done here: glbio.write_glb still cannot write parent chains (defect 5); the root DEPENDENCIES.md is outside this
 tool's directory and still omits playwright; pack.py swallows a missing scipy and silently reports no joint contacts.
+
+### Pin for defects 1-4: tools/studio_inspect/test_contract.py (registered in scripts/pins.txt)
+
+The push of 7f134c7b ran "SCOPE 0 of 66 pins": no pin touched studio_inspect, so the gate would not have failed on a
+regression of any of the four. The pin asserts the AFTER state (48 assertions, 0.3 s, no render, no GLB). It was seen to fail
+under five planted regressions, one per group: required-field check dropped (5 FAIL lines), string/object iterated again (8),
+panel 12 title ignoring the gate (4), playwright imported at module top (crashes at import, rc 1), object text reduced to
+cell and state (6). A first planted regression for defect 1 (only the null branch removed) did NOT fail the pin, because the
+non-string branch still refused the null by name; that is an equivalent change, not a hole, and the stronger one (presence
+only) fails. NOT covered: layout. panel 12 was refactored into refusal_panel() and the header wrap into refusal_lines() so the
+pin can reach them; the chair inspection and clay sheets re-rendered pixel-identical (excluding the footer commit stamp) after the refactor.
+
+Open items found, not fixed here: repo-root DEPENDENCIES.md omits playwright; pack.py swallows a missing scipy and reports no joint contacts
+(an unobserved absence reading as clean); spec_table() in run.py returns {} silently when the spec table file is missing or unreadable;
+check_pins_coverage reports core/test_form1.py as a stale baseline entry (not this lane's).

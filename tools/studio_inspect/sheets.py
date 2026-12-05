@@ -63,19 +63,26 @@ def nice(x):
     return e
 def fmtlen(v): return ('%.3f m' % v) if v >= 0.1 else ('%.1f mm' % (v * 1000))
 
-def stamp(img, P, title, A, extra=''):
-    """burn the build identity onto the image: gate, commit, sha256, spec table, refusals"""
-    B = P['build']; W = img.width; closed = B['gate'] == 'closed'
-    refs = P.get('_refusals')
+def refusal_lines(P, W):
+    """the header's refusal lines: every value of every entry, wrapped to the sheet width (a refusal clipped at the
+    sheet edge is a refusal not printed)"""
+    B = P['build']; refs = P.get('_refusals')
     if refs is None: refs = [norm_refusal(e) for e in refusal_list(B.get('gate_refusal'))]
     probe = ImageDraw.Draw(Image.new('RGB', (10, 10))); lines = []
-    for r in refs:   # every value, wrapped to the sheet width: a refusal clipped at the edge is a refusal not printed
+    for r in refs:
         cur = 'refusal: '
         for word in r['text'].split(' '):
             trial = (cur + ' ' + word) if not cur.endswith(' ') else cur + word
             if cur.strip() in ('', 'refusal:') or probe.textlength(trial, font=F(14)) <= W - 30: cur = trial
             else: lines.append(cur); cur = '    ' + word
         lines.append(cur)
+    return lines
+
+
+def stamp(img, P, title, A, extra=''):
+    """burn the build identity onto the image: gate, commit, sha256, spec table, refusals"""
+    B = P['build']; W = img.width; closed = B['gate'] == 'closed'
+    lines = refusal_lines(P, W)
     notes = P.get('_notes') or []
     hh = 78 + 20 * len(lines) + (22 * len(notes) if notes else 0)
     out = Image.new('RGB', (W, img.height + hh + 34), (250, 250, 248)); out.paste(img, (0, hh))
@@ -301,6 +308,24 @@ def wall_panel(A, Wm, size=PW):
     return im
 
 
+def refusal_panel(P):
+    """panel 12: (title, columns, rows). Never hidden. On an open gate it still carries whatever refusals the manifest
+    holds, because that is the evidence the sheet exists to carry; the title says which state the gate is in."""
+    refs = P.get('_refusals') or []
+    closed = P['build']['gate'] == 'closed'
+    t12 = ('12  WHY THE GATE IS CLOSED (all six fields, nothing summarised away)' if closed else
+           '12  GATE OPEN - THE REFUSALS THE MANIFEST STILL CARRIES (all six fields, nothing summarised away)')
+    NS = 'not stated'
+    sv = lambda v: NS if v is None else (v if isinstance(v, str) else json.dumps(v, sort_keys=True))
+    if refs:
+        rows = [(sv(r['cell']), sv(r['state']), NS if r['pending'] is None else ('yes' if r['pending'] else 'no'),
+                 sv(r['value']), sv(r['would_change']), sv(r['settle']), r['text']) for r in refs]
+    else:
+        rows = [('-', '-', '-', '-', '-', '-', ('gate is CLOSED and the manifest states no refusal: the reason is not carried' if closed else
+                                                'none: the manifest carries no refusal entries'))]
+    return t12, ('cell', 'state', 'pending', 'value it assumed', 'what would change', 'what settles it', 'as written'), rows
+
+
 def inspection_sheet(html, P, A, name, outpath, Wm=None):
     lo, hi = np.array(A['bbox'][0]), np.array(A['bbox'][1]); c = (lo + hi) / 2; Rb = np.linalg.norm(hi - lo) / 2
     ppm = 0.78 * PW / (2 * Rb); az, el = VIEWS[4][1], VIEWS[4][2]
@@ -425,22 +450,8 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
         rows.append(('every other region pair', '0', 'no other pair of regions shares a non-manifold edge'))
         blocks.append(table(rows, ('seam (region | region)', 'non-manifold edges', 'what it is'), (360, 190, 730),
                             '11d  NON-MANIFOLD EDGES, NAMED (a count with no names reads as a defect; the names make it a seam). Every count here is at the BUILT pose: the same body reads 128 non-manifold edges built and 2 at base -15 / elbow 90 / head 30, because the seam welds differently once the joint moves', fs=15))
-    refs = P.get('_refusals') or []
-    closed = P['build']['gate'] == 'closed'
-    # The panel is never hidden. On an open gate it still carries whatever refusals the manifest holds, because
-    # that is the evidence the sheet exists to carry; its title says which state the gate is in.
-    t12 = ('12  WHY THE GATE IS CLOSED (all six fields, nothing summarised away)' if closed else
-           '12  GATE OPEN - THE REFUSALS THE MANIFEST STILL CARRIES (all six fields, nothing summarised away)')
-    NS = 'not stated'
-    sv = lambda v: NS if v is None else (v if isinstance(v, str) else json.dumps(v, sort_keys=True))
-    if refs:
-        rrows = [(sv(r['cell']), sv(r['state']), NS if r['pending'] is None else ('yes' if r['pending'] else 'no'),
-                  sv(r['value']), sv(r['would_change']), sv(r['settle']), r['text']) for r in refs]
-    else:
-        rrows = [('-', '-', '-', '-', '-', '-', ('gate is CLOSED and the manifest states no refusal: the reason is not carried' if closed else
-                                                 'none: the manifest carries no refusal entries'))]
-    blocks.append(table(rrows, ('cell', 'state', 'pending', 'value it assumed', 'what would change', 'what settles it', 'as written'),
-                        (170, 100, 90, 220, 420, 400, 690), t12, fs=14))
+    t12, cols12, rrows = refusal_panel(P)
+    blocks.append(table(rrows, cols12, (170, 100, 90, 220, 420, 400, 690), t12, fs=14))
     jr = P.get('_jointrows') or []
     if jr:
         rows = []

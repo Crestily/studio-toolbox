@@ -163,3 +163,8 @@ core/test_kernel5.py    # 0 s: MODULE 5, continuity across a seam, at a declared
                         # correspondence reads 88.889 mm or more at EVERY sample with the worst at an end. Also the
                         # refusals: order never lowered, unequal lengths, n < 3, a seam point outside the parameter box,
                         # G2 on a patch with no second derivatives, and a patch that reads identically after the call.
+tools/studio_inspect/test_contract.py  # 0.3 s: the four studio_inspect defects the desk chair run found, asserted in their AFTER state (null
+                                       # build.spec_table refused by name, a bare-string/object gate_refusal printed whole, panel 12's
+                                       # title following the gate and never hidden, playwright optional until a render). Each assertion
+                                       # group was seen to fail under a planted regression (LOG_inspect.md). NOT a render test: it does
+                                       # not draw a sheet, so a layout regression is out of its reach.
