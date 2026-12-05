@@ -3,7 +3,10 @@ TEST_VARIANT=raw  -> mesh vertices only (few points per true surface area: the t
 TEST_VARIANT=blue -> sample1.sample_mesh_blue at density matched to disc radius, no renderer change"""
 import os, numpy as np
 from sample1 import sample_mesh_blue
-V_ = os.environ.get('TEST_VARIANT', 'raw')
+from variant1 import resolve
+# THE VARIANT IS RESOLVED IN ONE PLACE (core/variant1.py): one explicit name, and a STUDIO_-prefixed twin is refused or
+# named as ignored rather than silently rendering the default.
+V_ = resolve('TEST_VARIANT', 'raw', allowed=('raw', 'blue'))
 R, L, NR = 0.01, 0.8, 8
 ang = np.arange(NR) / NR * 2 * np.pi
 ca, sa = np.cos(ang), np.sin(ang)

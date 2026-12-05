@@ -17,6 +17,7 @@ core/test_formcheck_selfx.py
 core/test_cellalign.py
 core/test_meshcount_int32.py
 core/test_scenecache_key.py
+core/test_variant1.py     # 0.03 s: a STUDIO_-prefixed key must not be readable as a mesh variant
 core/test_wall_ray.py
 core/test_declared_wall.py
 core/test_formcheck1.py   # 69 s: the resolution floor's own pin. Added because the instrument's vocabulary change (PASS -> UNPROVEN when the threshold is not above twice the sample spacing) went in with nothing in the gate able to see it
