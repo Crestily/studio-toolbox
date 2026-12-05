@@ -1177,3 +1177,50 @@ where a ray passes exactly through a shared edge.
 
 DECISION: the default stays parity. The pseudonormal path is NOT added to the toolbox - an instrument that loses to the incumbent on
 the mesh it has to serve is not worth carrying, and a second implementation of one decision needs a tie-break rule we do not have.
+
+## 5:12 PM - two laws, and the 64x18 chain with drop_fins disabled
+
+LAW (main's, kept as its own entry): A BOUND THAT IS VACUOUS ON ITS INPUT CERTIFIES A SET IT CANNOT CONSTRAIN, WHICH IS WORSE THAN
+HAVING NO BOUND, BECAUSE A CERTIFICATE STOPS THE SEARCH. Measured: the ball bound (k-th centroid distance > best + rmax) declared the
+k=64 candidate set complete at every one of 60000 points, while that same set was missing the true nearest triangle on 11 to 21 of
+every 200. rmax = 10.37 m against a median max-edge of 0.786 m, so the bound could never fail and therefore certified nothing. An
+instrument that reports its own confidence instead of the object is the failure mode; this is its cleanest instance.
+
+LAW (main's): AN INSTRUMENT IS RIGHT OR WRONG FOR THE CLASS OF INPUT THE OPERATOR PRODUCES, NOT IN THE ABSTRACT. The angle-weighted
+pseudonormal is the better instrument on a clean closed 2-manifold and the wrong one for a boolean's output, because a boolean's
+output is exactly the geometry that carries local self-intersection and the theorem needs none. Parity counts crossings, so it needs
+only global closure, which a boolean guarantees. The instrument that is worse in the abstract is the right one here.
+
+### 64x18 lift 1.6, ten blades, sequential union - WITH drop_fins disabled and WITH it enabled
+
+Both variants, same script, same session, 4604 faces per blade, per step (faces / non-manifold / flipped / boundary / volume-identity
+residual):
+
+  step  drop_fins DISABLED                        drop_fins ENABLED
+   1    11482 faces  nm 0 flip 0 bnd 0             11480 faces  nm 0 flip 0 bnd 0
+   2    18710        nm 0 flip 0 bnd 0             18710        nm 0 flip 0 bnd 0
+   3    25962        nm 0 flip 0 bnd 0  1.1e-04    25962        nm 0 flip 0 bnd 0  1.1e-04
+   4    33228        nm 0 flip 0 bnd 0  1.2e-04    33228        nm 0 flip 0 bnd 0  9.1e-05
+   5    40360        nm 0 flip 0 bnd 0  2.6e-09    40360        nm 0 flip 0 bnd 0  2.8e-05
+   6    47434        nm 0 flip 0 bnd 0  4.2e-09    47434        nm 0 flip 0 bnd 0  4.2e-09
+   7    RAISED OutputError: intersect not a valid solid after retries: 1 non-manifold edge, 2 edges with inconsistent winding
+        (both variants, 29.6 s and 30.4 s)
+
+WHAT THIS SAYS. The fin drop is NOT what decides this chain: with it disabled the chain runs exactly as far as with it enabled and dies
+at the same step, in intersect, on the same defect class as the pinned four-blade union_step failure (1 non-manifold edge and 2
+inconsistent-winding edges). Its only effect on this row is 2 faces at step 1 (11482 vs 11480) - one fin pair removed from a result that
+was already clean, manifold and zero-volume, so the defect gate never saw it. The test_fin docstring's claim that the chain after a
+disabled drop "cannot be repaired" is true of the level-0 pair it pins, but on the full 64x18 row the drop is not load-bearing: the
+chain has a second, independent failure at step 7 that the drop does not touch.
+
+RAW AND POST-LADDER TOGETHER, as observed in these runs (the ladder is the nudge retry, so a step that needed one is a step that had
+raw defects): step 3 of the enabled chain needed "nudge retry k=4 applied to clear 3 defect edges (raw defect 3, after ladder 0)"; the
+disabled chain cleared the same raw 3 with k=1; step 6 onwards needed none. So six of seven completed steps are clean as delivered and
+one carried raw 3 that the ladder cleared. The step-7 failure is not a ladder shortfall: intersect reports it as a retried-out result,
+not as a defect the nudge could move.
+
+VOLUME AT THE FAILURE: the accumulator held 7 of the 10 blades, 1.39199218e-04 against the sum of those 7 at 1.47792532e-04, 5.81%
+below - the blades overlap where they cross, counted once. This is not an error; the last three blades were never added.
+
+OPEN, and the next thing to look at: why intersect at step 7 produces 1 non-manifold edge and 2 inconsistent-winding edges on the
+contact between blade 6 and the accumulated row, at a grid where every operand validates.
