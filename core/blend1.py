@@ -364,3 +364,20 @@ def ray_parity(V, F, P, dirs=3, seed=7, cell_budget=4000000):
     agree = (tot == 0) | (tot == dirs)
     return dict(n=int(len(P)), dirs=int(dirs), agree=float(agree.mean()),
                 n_disagree=int((~agree).sum()), inside_frac=float(par.mean()))
+
+
+def phase_bias(field, h, bmin=None, bmax=None, coarse=4):
+    """THE FLOOR UNDER EVERY VOLUME MEASURE ON THIS OBJECT: mesh the same field twice, one grid phase apart, and report
+    the volume difference. It costs two meshes and it needs no second operator, because the field does not change - only
+    the lattice does. Measured on an isolated 90 deg box pair at h 0.0047: 1.616e-5 m3, which was 3.1x the entire fillet
+    being measured there. Any volume line smaller than this is noise, so print it beside the cell size."""
+    from core12 import mesh_extract
+    lo = (np.asarray(field.bmin, float) - h) if bmin is None else np.asarray(bmin, float)
+    hi = (np.asarray(field.bmax, float) + h) if bmax is None else np.asarray(bmax, float)
+    vol = []
+    for ph in (0.0, 0.5):
+        V, F = mesh_extract(field, lo + ph * h, hi, h=h, coarse=coarse)[:2]
+        V, F = np.asarray(V, float), np.asarray(F, int)
+        vol.append(mesh_report(V, F)['volume'])
+    return dict(h=h, phase0=vol[0], phase5=vol[1], bias=abs(vol[0] - vol[1]),
+                bias_rel=abs(vol[0] - vol[1]) / max(abs(vol[0]), 1e-30))
