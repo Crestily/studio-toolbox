@@ -1377,3 +1377,7 @@ than as the test.
 Also: REPAIR_ON_DEFECT can move a face count by 138 while moving the volume by 4.3e-06 relative, so the volume is not a proxy for
 whether the repair ran - the two numbers do not move together and neither can stand in for the other.
 The sweep skips its own file (its source contains the words it searches for) and says so.
+CORRECTION to the entry above, same minute: the 12 of 26 / 14 do not counted the sweep's OWN file, whose source contains the words it
+searches for. With its own file excluded the numbers are 10 of 22 boundary counters name their body and 12 do not, and the tool prints
+that on every run. The correction is here rather than an edit because the first number went into a report to main in the same minute;
+a count that includes the instrument is the evening's oldest fault and it caught the instrument again.
