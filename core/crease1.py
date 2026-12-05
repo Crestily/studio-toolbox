@@ -47,7 +47,11 @@ TEST = [('trunk', 'foreArmR'), ('foreArmR', 'foreCannonR'), ('foreCannonR', 'for
         ('forePasternR', 'foreHoofR'), ('hindFemurR', 'hindTibiaR'), ('hindTibiaR', 'hindCannonR'),
         ('trunk', 'neck'), ('neck', 'head'), ('head', 'jaw'),
         ('trunk', 'tail'), ('head', 'earR'), ('hindPasternR', 'hindHoofR'),
-        ('hindCannonR', 'hindPasternR')]
+        ('hindCannonR', 'hindPasternR'),
+        ('trunk', 'hindFemurR')]   # ADDED 20:49: the HIP was missing from this set. It has the largest rho (95.2 mm)
+                                   # and the largest reach (795.0 mm) of any joint in the body, and the set was
+                                   # written without being checked against the scene's own joint list (24 joints,
+                                   # 14 distinct pair types). Found by the prediction-constant sweep.
 PHI = np.arange(0.0, 360.0, 1.0)
 
 

@@ -2626,3 +2626,63 @@ head<-neck 90.0 / 410.2; jaw<-head 54.0 / 301.8; earR and earL<-head 30.0 / 279.
 foreArm<-trunk 67.2 / 700.5; foreCannon<-foreArm 37.5 / 216.0; forePastern<-foreCannon 30.5 / 178.1;
 foreHoof<-forePastern 33.8 / 191.4; **hindFemur<-trunk 95.2 / 795.0**; hindTibia<-hindFemur 57.0 / 404.2;
 hindCannon<-hindTibia 36.0 / 212.2; hindPastern<-hindCannon 29.6 / 178.1; hindHoof<-hindPastern 33.8 / 191.4.
+
+## 2026-12-04 20:49 - The hip, measured: reach 1.5 costs it NOTHING, and the set that left it out is now 14 of 14
+
+crease1's TEST list gained its missing member, `('trunk', 'hindFemurR')` - the hip, rho 95.2 mm, reach 795.0 mm,
+the largest of either in the body - and the run was repeated with the same one knob, reach 1.5 against 4.0.
+
+| joint | r_min 1.5 | r_min 4.0 | d | corner 1.5 | corner 4.0 | d | mask 1.5 / 4.0 |
+|---|---|---|---|---|---|---|---|
+| trunk <- hindFemurR | 139.97 | 139.97 | **+0.00** | 8.8 | 6.5 | **-2.3** | 0.90 / 1.00 |
+
+**The hip is unchanged to 0.005 mm at reach 1.5, and its sharpest corner angle FALLS by 2.3 degrees.** So reach 1.5
+does not open a crease at the biggest joint in the model: it makes it slightly smoother. The earlier conclusion
+survives the corrected set, and the count changes from "10 of 13 joint types unchanged" to **11 of 14**. The three
+that move are the same three as before: head<-jaw +1.23 mm on an 80.5 mm feature, head<-earR +0.81 mm on 38.0 mm,
+trunk<-tail +0.47 mm on 192.6 mm. Largest movement 1.23 mm against a 0.5 mm falsifier.
+
+**The lesson is not that the answer changed. It is that the answer was never asked, and the fact that it agrees is
+luck, not method.** A set is a claim about a population, and this one was written from memory of the scene rather
+than read off it.
+
+## The set audit: four sets, one wrong, three complete with their limits named
+
+1. **crease1's pairs** - WRONG, 13 of 14; the hip was missing. Fixed, re-run, answer unchanged (above).
+2. **The four feet** - COMPLETE. `core/feetspread1.py` enumerates every bone whose name contains 'Hoof' from the
+   scene, so it is the scene's own list and not a hand-written one: four bones, four positions.
+3. **crease1's azimuths** - COMPLETE. PHI = 0 to 360 in 1 degree steps, 360 of 360, a closed circle with no gap.
+4. **The sweep stations** - COMPLETE IN MEMBERSHIP, LIMITED IN EXTENT, and the limits are now named:
+   - withers1 and bend1 sweep x 0.400-1.000 at nine y values from -0.100 to +0.100. They do not reach x > 1.000
+     (the head end) and they do not look at the underside. Both were already named as open.
+   - neck1 sweeps z 1.000-1.700, and **the top line reaches 1792.0 mm at x 0.90**, so for x >= 0.82 the z ceiling
+     is BELOW the body's own top. It does not change the width verdict - the widest point sits at z 1.20-1.55 at
+     every station - but the set is short of the body and saying so is the point of the audit.
+   - knob1 and knee2 sweep y from 0.02 to 0.300 at a fixed x, which is the RIGHT legs only: the left legs live at
+     negative y. The left legs are mirror copies by construction, so this is an assumption and not a measurement,
+     and the two mid-leg joints are therefore measured on two limbs out of four.
+
+## The blend budget of the body, in one table (rho and reach in mm, centre in mm)
+
+| joint | rho | reach | centre |
+|---|---|---|---|
+| neck <- trunk | 80.3 | 715.0 | (360, 0, 1312) |
+| head <- neck | 90.0 | 410.2 | (900, 0, 1660) |
+| jaw <- head | 54.0 | 301.8 | (960, 0, 1548) |
+| earR, earL <- head | 30.0 | 279.3 | (968, +/-48, 1642) |
+| tail <- trunk | 54.2 | 755.7 | (-665, 0, 1310) |
+| foreArm <- trunk | 67.2 | 700.5 | (335, +/-150, 1205) |
+| foreCannon <- foreArm | 37.5 | 216.0 | (345, +/-145, 855) |
+| forePastern <- foreCannon | 30.5 | 178.1 | (335, +/-140, 315) |
+| foreHoof <- forePastern | 33.8 | 191.4 | (352, +/-140, 112) |
+| **hindFemur <- trunk (the hip)** | **95.2** | **795.0** | (-500, +/-112, 1292) |
+| hindTibia <- hindFemur | 57.0 | 404.2 | (-255, +/-190, 960) |
+| hindCannon <- hindTibia | 36.0 | 212.2 | (-560, +/-160, 700) |
+| hindPastern <- hindCannon | 29.6 | 178.1 | (-530, +/-150, 315) |
+| hindHoof <- hindPastern | 33.8 | 191.4 | (-515, +/-150, 112) |
+
+Read off that table: the jaw has the smallest reach of the four large joints (301.8 mm against the hip's 795.0, the
+tail's 755.7 and the neck's 715.0) and the second-smallest rho (54.0 against the hip's 95.2). **The joint that took
+four hours of this log is the tractable one, and the reason it was tractable is the same reason it was measured.**
+The rest of the risk sits at the hip, the neck root and the tail root, where reach is two to two and a half times
+larger and where nothing has yet been rendered.
