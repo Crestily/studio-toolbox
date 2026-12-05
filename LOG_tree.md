@@ -2092,3 +2092,14 @@ nodes to the same law.
 LEAF COST AT 40 PER METRE, projected from planted length (0.75 x twig+fine, plus 3 per one-node spur): 12k -> 21.5k
 leaves / 172k tris; 24k -> 46.1k / 369k; 48k -> 96.7k / 774k. The 7-14x target (4,300-8,600 m of twig+fine) is
 150k-300k leaves and 1.2M-2.4M triangles, i.e. 7-14x today's leaf count.
+
+## STEP LENGTH TRADES CROWN SIZE FOR DENSITY, AND DOES NOT REACH THE TARGET (48k nodes, same rules)
+TIP_STEP   branches  total length  crown H  footprint  occupancy  all-kinds m/m2  twig+fine per 187.5 m2
+  0.090     5,165     3,888.7 m     19.33 m    361.1 m2     1.9%         10.77            5.60
+  0.060     4,101     2,674.1 m     16.90 m    220.4 m2     2.3%         12.13            4.09
+  0.045     3,266     2,053.5 m     15.27 m    153.9 m2     2.6%         13.35            3.35
+Halving the step cuts total length to 0.53x and the footprint to 0.43x, so density rises only 1.24x (10.77 -> 13.35) and
+occupancy 1.9 -> 2.6 per cent. Density scales roughly as step^-0.5: reaching 30 m/m2 from 13.35 would need a step of about
+0.01 m at this budget, which is not a shoot, it is a dotted line. So neither the node budget nor the step length is the
+lever. What is left is the FORK LAW - more lateral buds per unit of parent length, so the same budget produces more,
+shorter, more numerous terminal shoots inside the same volume. That is capability A and it is where the next step goes.
