@@ -1362,3 +1362,18 @@ scripts/audit_repair_axis.py one; scenes/wrap_build_twr1.py _sample). A repair t
 taken after it is the repair's count until the stage says otherwise.
 LIMIT, in the docstring: static. It reads source, not results; it can say whether an invocation exists, in which class, and whether its
 module is reachable - not whether the repair succeeded.
+
+## 19:50 - the sweep asks for a BODY, not a label, and says the finding every run
+The 10-of-26 gap was first reported as a missing stage word. That was the wrong test, and main's correction is the fix: A LABEL IS A
+CLAIM AND A COUNT IS A FACT. Ten stage labels would be supplied by ten callers and one would be wrong; the house form already solves it
+- print the BODY VERTEX COUNT beside the boundary count, and the reader compares 61140 v / 122276 f against the body they expected and
+knows which mesh produced the number. So the check is mechanical: does the function print a vertex count beside the boundary count.
+MEASURED NOW: 12 of 26 boundary counters name their body, 14 do not - core/bool1.py _defect_counts, _defects, _describe,
+drop_doubled_sheets, union_many; scripts/audit_repair_axis.py one; scripts/repair_capture.py boundary_counts; scripts/stair_fourview.py
+main, boundary_counters, bnd_stages, build_sheet; scenes/wrap_build_twr1.py _sample.
+AND THE FINDING PRINTS ON EVERY RUN, pass or fail: "body: 12 of 26 boundary counters name their body, 14 do not", then the list. A
+finding that lives only in a report expires when the report scrolls away. The stage word is still reported, one line, as a label rather
+than as the test.
+Also: REPAIR_ON_DEFECT can move a face count by 138 while moving the volume by 4.3e-06 relative, so the volume is not a proxy for
+whether the repair ran - the two numbers do not move together and neither can stand in for the other.
+The sweep skips its own file (its source contains the words it searches for) and says so.

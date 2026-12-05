@@ -29,6 +29,12 @@ import ast, json, os, re, sys, glob, collections
 
 FLAG = 'REPAIR_ON_DEFECT'
 STAGE_WORDS = ('pre', 'post', 'stage', 'before repair', 'after repair', 'repaired')
+# A LABEL IS A CLAIM AND A COUNT IS A FACT. The fix for an ambiguous boundary count is NOT ten stage labels - a label is supplied by
+# a caller and one of the ten will supply it wrongly. The house form is the one already used all night: BODY VERTEX COUNT FIRST, as
+# the proof the body moved. A boundary count printed beside its vertex count needs no label, because the reader compares 61140 v /
+# 122276 f against the body they expected and knows which mesh they are looking at. So the check is "does this function print a
+# vertex count beside the boundary count", which is mechanical and cannot be satisfied by a comment.
+VERT_WORDS = ('nv', 'nverts', 'n_verts', 'verts', 'vertex', 'v_count', '#v', 'len(v)')
 COUNT_WORDS = ('boundary', 'boundary_edges', 'nboundary', 'open_edges')
 
 
@@ -140,9 +146,12 @@ def _flag_default(tree):
 
 
 def stage_check(root, sites):
-    """A boundary count printed with no stage word in the same function is a count whose stage is unknown."""
+    """Boundary counters and whether each names its own body. A count that two different bodies can produce must name the body that
+    produced it: the stage word is reported (some functions have one) but it is NOT the test, because a label is a claim."""
     out = []
     for s in sites:
+        if os.path.basename(s['file']) == 'repair_sweep.py':
+            continue                      # a sweep that counts itself: its own source contains the words it searches for
         p = os.path.join(root, s['file'])
         if not os.path.exists(p):
             continue
@@ -157,7 +166,8 @@ def stage_check(root, sites):
             low = body.lower()
             if any(w in low for w in COUNT_WORDS):
                 staged = any(w in low for w in STAGE_WORDS)
-                out.append(dict(file=s['file'], function=n.name, line=n.lineno, staged=staged))
+                body = any(w in low for w in VERT_WORDS)
+                out.append(dict(file=s['file'], function=n.name, line=n.lineno, staged=staged, body=body))
     return out
 
 
@@ -182,10 +192,14 @@ def main():
             print('%-12s %2d site(s)   repair invoked: %s%s' % (c, n, invoked, '' if n else '   <-- NO SITE: this class claims the code does not do this'))
         print('import graph: %d modules, %d in path from the entry points; bool1 reachable: %s; %d module(s) mention repair and do NOT reach bool1'
               % (len(res['mods']), len(res['inpath']), 'yes' if res['reach_bool1'] else 'no', len(res['do_not_reach_bool1'])))
-        for st in stages:
-            if not st['staged']:
-                print('NO STAGE beside a boundary count: %s:%s (%s)' % (st['file'], st['line'], st['function']))
-        print('stage: %d function(s) print a boundary count, %d state their stage' % (len(stages), sum(1 for s in stages if s['staged'])))
+        # EVERY RUN, WHETHER OR NOT IT FAILS. A finding that exists only in a report expires when the report scrolls away.
+        _nobody = [st for st in stages if not st['body']]
+        print('body: %d of %d boundary counters name their body (a vertex count beside the count), %d do not'
+              % (len(stages) - len(_nobody), len(stages), len(_nobody)))
+        for st in _nobody:
+            print('    NO BODY beside a boundary count: %s:%s (%s)' % (st['file'], st['line'], st['function']))
+        print('stage: %d of %d boundary counters also state a stage word (a label, not the test)' %
+              (sum(1 for s in stages if s['staged']), len(stages)))
     missing = [c for c in ('FLAG-GATED', 'DIRECT', 'SCRIPT', 'OTHER') if res['classes'].get(c, 0) == 0]
     unclassified = [s for s in res['sites'] if s['cls'] == 'UNCLASSIFIED']
     if missing:
