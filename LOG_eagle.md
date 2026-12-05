@@ -2993,3 +2993,31 @@ volume. The term is not measured; it is bounded: at each fold the double-counted
 the separation between the two sheets there - 15.10, 12.62, 11.12 and 1.40 mm - which sums to 28,530 mm3, 0.37 per cent of
 the reported figure. So the number is good to better than 0.4 per cent and is stated as a signed volume of the mesh, not as
 the solid's volume, until the folds are gone.
+
+## CORRECTION: in the sweep's own frame the fold is at a CHORD END, and the earlier paragraph is superseded (Saturday 5 December, 08:30)
+
+THE EARLIER PARAGRAPH IS WRONG AND STAYS VISIBLE ABOVE. It called the fold "thickness-direction ... not the leading edge, not
+the trailing edge ... downstream of a simple authored polygon", from a frame rebuilt off the bone's control polyline. That
+frame was not the sweep's: the sweep resamples the path through a spline at ds 4 mm and reports the frame itself. Its own
+coords() gives (u, phi) with phi = atan2(N-coord/h, B-coord/w), 0 on the +B (thickness) side and +-90 on the +-N (chord) side.
+
+MEASURED IN THAT FRAME:
+
+  vertex  840  forearmL  fan 0 u 0.1351 = station  7/55, phi +37.2 deg   |  fan 1 u 0.2069 = station 11/55, phi +90.3 deg
+  vertex 1027  forearmR  fan 0 u 0.1221 = station  7/55, phi -41.8 deg   |  fan 1 u 0.1988 = station 11/55, phi -90.7 deg
+  vertex 3309  humerusL  fan 0 u 0.2441 = station 12/48, phi -129.3 deg  |  fan 1 u 0.1650 = station  8/48, phi -58.1 deg
+  vertex 3374  humerusR  fan 0 u 0.2020 = station 10/48, phi +55.3 deg   |  fan 1 u 0.2283 = station 11/48, phi +100.7 deg
+
+SO: the two fans are NOT a mid-chord thickness pair. Each fan pair spans from the section's B side toward its +-N axis, i.e.
+from the skin to a CHORD END, and the chord ends are the two places where the authored outline closes to a single point
+(yt = 0 at xc = 0 and at xc = 1). The fold is at the edge of the section, not across its middle.
+
+AND THE STATIONS ARE NOT ADJACENT AT THE WING PAIR: station 7 and station 11, four stations apart, 16 mm of path. The path is
+nearly straight there - curvature radius 4,417 mm against a half-chord of 88 mm, h/R 0.02 - so this is not the inside of a
+bend and not a station-density crossing between neighbours. At the right shoulder the two fans ARE adjacent (10 and 11) and
+the curvature is negligible there too (h/R 0.02).
+
+CONSEQUENCE FOR THE FIX: the bounded repair I proposed does not apply. A crossing four stations apart is not station density
+and not the interpolation between neighbours, and the location is the section's own edge, where the authored polygon closes
+to a point. That is a shape-side question with a construction side to it, and it is not inside the sub-millimetre bound, so
+it stops here and goes back as a number rather than as a repair.
