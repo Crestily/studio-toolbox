@@ -62,21 +62,7 @@ def build(S, P, refine):
     F += [tuple(int(x) + len(top['V']) for x in f[::-1]) for f in bot['F']]
     rt = [int(i) for i in top['rim']]
     rb = [int(i) + len(top['V']) for i in bot['rim']]
-    for k in range(len(rt)):
-        a, b = rt[k], rt[(k + 1) % len(rt)]
-        c, d = rb[(k + 1) % len(rt)], rb[k]
-        # outward for a CCW polygon in xy is (dy, -dx) on the edge a->b; the wall must be wound so its normal agrees,
-        # otherwise the closed mesh has a globally inconsistent orientation and its volume is off by twice the wall's
-        # divergence term. Measured 2026-12-05: the wrong winding left a fixed +7.5 mm3 on a 1931 mm3 body that did not
-        # shrink with refinement, which reads exactly like a first-order defect and is not one.
-        out = np.array([V[b][1] - V[a][1], -(V[b][0] - V[a][0]), 0.0])
-        n = np.cross(V[b] - V[a], V[d] - V[a])
-        if float(np.dot(n, out)) < 0.0:
-            F.append((a, b, c))
-            F.append((a, c, d))
-        else:
-            F.append((a, c, b))
-            F.append((a, d, c))
+    F += tb.wall_faces(top, bot, offset=len(top['V']))
     return np.array(V, float), np.array(F, int)
 
 

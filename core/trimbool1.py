@@ -336,6 +336,47 @@ def patch_tri(S, uv_loop, refine=2, z=None):
     return dict(V=V, F=np.array(F, int), rim=rim, rim_xyz=V[rim], n_top=len(rim), refine=refine)
 
 
+def wall_faces(top, bot, offset=0):
+    """Faces for a vertical wall between two rims that are the same polygon in the same order, wound OUTWARD.
+
+    The quad is (top_k, top_k+1, bot_k+1, bot_k), and its winding is decided by two things at once: the rim's own winding in
+    xy, and WHICH SIDE OF THE PLANE the surface is on. A body above the plane and a body below it need opposite windings for
+    the same rim order, because the outward horizontal direction is the same in both cases while the quad's vertex order
+    reverses. Measured 2026-12-05: a rule that used the vertical edge (base of the SAME rim vertex) instead of the quad's
+    own edge lost the horizontal component and so always picked the same branch - correct for a region below the plane,
+    inverted for one above it, which left a CONSTANT 1898.75 mm3 error on a 944.65 mm3 half body. A fixed error that
+    refinement cannot remove reads exactly like a first-order defect, and it was the harness (F4).
+
+    Both rims must be the same polygon in the same order, which patch_tri guarantees: it derives the rim from the loop it
+    was given. Returns faces indexing V = vstack([top['V'], bot['V']]) with `offset` added to the base's indices."""
+    rt = [int(i) for i in top['rim']]
+    rb = [int(i) + int(offset) for i in bot['rim']]
+    if len(rt) != len(rb):
+        raise ValueError('rims differ in length: %d vs %d' % (len(rt), len(rb)))
+    Vt = np.asarray(top['V'], float)
+    Vb = np.asarray(bot['V'], float)
+    a2 = 0.0
+    for k in range(len(rt)):
+        j = (k + 1) % len(rt)
+        a2 += Vt[rt[k], 0] * Vt[rt[j], 1] - Vt[rt[j], 0] * Vt[rt[k], 1]
+    F = []
+    for k in range(len(rt)):
+        j = (k + 1) % len(rt)
+        a, b = rt[k], rt[j]
+        c, d = rb[j], rb[k]
+        pa, pb = Vt[a], Vt[b]
+        pc = Vb[rb[j] - int(offset)]
+        out = np.array([pb[1] - pa[1], -(pb[0] - pa[0]), 0.0])
+        if a2 < 0.0:
+            out = -out
+        n = np.cross(pb - pa, pc - pa)
+        if float(np.dot(n, out)) > 0.0:
+            F.append((a, b, c)); F.append((a, c, d))
+        else:
+            F.append((a, c, b)); F.append((a, d, c))
+    return F
+
+
 def seam_gap(rimA, rimB):
     """How far apart two boundary curves are, both directions: mean and max of the point-to-polyline distance. This is the
     measurement a seam audit needs, and it is a measurement that can fail - a seam that is 10 mm apart reports 10 mm."""

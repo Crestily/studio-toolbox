@@ -65,21 +65,14 @@ def half_body(S, reg, refine):
     """cap + base at z0 + a wall around the half's whole boundary (the seam included), wound outward."""
     top = tb.patch_tri(S, reg, refine=refine)
     bot = tb.patch_tri(S, reg, refine=0, z=Z0)
-    rt = [int(i) for i in top['rim']]
-    rb = [int(i) for i in bot['rim']]
-    if len(rt) != len(rb):
-        raise ValueError('rims differ in length: %d vs %d' % (len(rt), len(rb)))
     V = np.vstack([top['V'], bot['V']])
     F = [tuple(int(x) for x in f) for f in top['F']]
     F += [tuple(int(x) + len(top['V']) for x in f[::-1]) for f in bot['F']]
-    for k in range(len(rt)):
-        a, b = rt[k], rt[(k + 1) % len(rt)]
-        c, d = rb[(k + 1) % len(rt)] + len(top['V']), rb[k] + len(top['V'])
-        out = np.array([V[b][1] - V[a][1], -(V[b][0] - V[a][0]), 0.0])
-        if float(np.dot(np.cross(V[b] - V[a], V[d] - V[a]), out)) < 0.0:
-            F.append((a, b, c)); F.append((a, c, d))
-        else:
-            F.append((a, c, b)); F.append((a, d, c))
+    # the wall winding is trimbool1.wall_faces, shared with scripts/trim1_straightedge.py: a rule kept in one caller and
+    # copied into another is how the same boundary gets two conventions (F7), and this one is decided by BOTH the rim's
+    # winding and which side of the plane the surface is on - the second half of that, written per caller, is what left a
+    # constant 1898.75 mm3 error on half A while the identical rule validated on the square.
+    F += tb.wall_faces(top, bot, offset=len(top['V']))
     return np.array(V, float), np.array(F, int), top
 
 
