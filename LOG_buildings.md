@@ -649,3 +649,15 @@ declared setback. Unexplained; recorded here rather than smoothed over.
 coverage reads 115.0 px, the same as a strict threshold, so antialiasing was never the cause. The bar is 115.0 px/m; the
 sheet printed 1:17 from an exact 1:17.39. Print the unrounded denominator: a rounded scale on a drawing is a wrong scale
 that looks tidy.
+
+**Radius profile, and where the declared setback is not what the mesh does.** Mean radius of the outer loop from the CUT
+export, every 10 m: 19.811 at z=5, 19.432 at 15, 19.063 at 25, 17.112 at 35, 16.834 at 45, 16.569 at 55, 14.558 at 65,
+14.325 at 75, 14.084 at 85, 11.799 at 95, 8.480 at 105, 7.924 at 115, 10.429 at 119.
+- within a drum the taper is steady: about 0.38 m per 10 m of height (0.038 m/m)
+- the three terrace steps measure -1.95 m (z 25->35), -2.01 m (55->65), -2.28 m (85->95) against SETBACK = 2.20 declared,
+  so the setback itself is real
+- drum 4 loses a further -3.32 m between z=95 and z=105, which is NOT a terrace height: 11.799 -> 8.480 over 10 m
+- at z=119 the radius rises again to 10.429, so the roof region flares outward over the last metres
+The extra contraction in drum 4 and the flare at 119 are both unaccounted for by the declared parameters. Recorded as
+measured, not smoothed: a taper that changes rate inside a drum is either a roof cone starting early or a bug, and the
+next pass should say which.
