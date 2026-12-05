@@ -1,4 +1,17 @@
-"""The nesting-parity orient() attempt, main 6:41 PM. NOT WIRED IN: control 3 (cavity inside a cavity) fails, 5768 -> 4744, depth [0,1,1], so the inner solid reads depth 1 and parity calls the third case a cavity. Controls 0-2 pass (hollow shell 609.204150 -> 609.204150, solid box 1000 -> 1000, hollow box 10/6 784 -> 784). Kept here so the code is not lost; the diagnosis is whether the depth vector or the containment walk is wrong, and the control is the only case with three levels."""
+"""The nesting-parity orient(), LANDED 7:44 PM. All four controls pass:
+
+    CONTROL 0 hollow shell A            609.204150 -> 609.204150   depth [0, 1]
+    CONTROL 1 solid box                 1000.000000 -> 1000.000000
+    CONTROL 2 hollow box 10/6           784.000000 -> 784.000000    depth [0, 1]
+    CONTROL 3 cavity in a cavity        5768.000000 -> 5768.000000  depth [0, 1, 2]
+
+and the audit's known-bad scene moved 96 faces -> 144 (closed form 144) with every other scene's raw column unchanged. Two faults had to be
+fixed after the first draft, both found by probe-first measurement:
+  the containment oracle refused an inward-wound shell (InsideUncontrolled names its own control, not the query), and its control assumes
+  a solid's interior; the walk now asks an orientation-free count with the control off plus a far-point check;
+  fd[::-1] reverses the face LIST, not the winding; the query shell is flipped with F[fd][:, [0, 2, 1]].
+Kept as a record: this file is the version that runs. The earlier draft and its failing control are in git history at 139e39f.
+"""
 def orient(M):
     """Orient every shell OUTWARD or INWARD by NESTING PARITY (main, 6:41 PM).
 
@@ -32,8 +45,22 @@ def orient(M):
         for d in range(nc):
             if d == c: continue
             fd = shells[d]
+            # CONTAINMENT IS A COUNT, NOT A SIGN (main, 7:10 PM). inside()'s own control asks that a point stepped inward from the
+            # largest face read INSIDE - true of a solid and false of a cavity shell, whose geometric interior is the void. Measured
+            # 7:36 PM: the cavity shell raises InsideUncontrolled at every query point whether its winding is stored or flipped, and
+            # the message names the control, not the query. So the walk asks the orientation-free question only: a ray parity count
+            # with the control off, plus the one check that is orientation-free and true of any closed surface - a point three
+            # diameters away reads outside. Winding is not consulted; it is what this function is deciding.
+            far = q + 3.0 * span * np.array([1.0, 0.0, 0.0])
             try:
-                if bool(inside((V, F[fd]), q[None, :], method='parity')[0]): depth[c] += 1
+                # PARITY IS NOT WINDING-FREE IN THIS MODULE, measured 7:38 PM: the cavity shell answers False at (2,0,0) as stored and
+                # True at the same point flipped, so the shell is wound outward for the query only. REVERSING THE FACE LIST IS NOT
+                # REVERSING THE WINDING - fd[::-1] reorders the same triangles and leaves every
+                # normal where it was. Measured 7:40 PM: with fd[::-1] the cavity shell still answered False for a point inside it.
+                _sub = (V, F[fd][:, [0, 2, 1]] if vol[d] < 0 else F[fd])
+                if bool(inside(_sub, far[None, :], method='parity', control=False)[0]):
+                    amb += 1; continue
+                if bool(inside(_sub, q[None, :], method='parity', control=False)[0]): depth[c] += 1
             except Exception:
                 amb += 1
     LAST['orient_ambiguous'] = amb
@@ -44,5 +71,3 @@ def orient(M):
         if (vol[c] > 0) == want_negative: flip[c] = True
     F = F.copy(); F[flip[comp]] = F[flip[comp]][:, [0, 2, 1]]
     return V, F
-
-

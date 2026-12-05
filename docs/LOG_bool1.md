@@ -2202,3 +2202,33 @@ because it is a cavity to prove it is a solid, and inside() refuses. The walk an
 
 Measured on the union body with the query shell flipped to outward: STILL depth [0,1,1], amb 2, volume 4744. So the flip alone does not
 clear it and the next step is to print WHICH (shell, shell) pair raises and what the query point is - not to guess again.
+
+## 7:36-7:44 PM - control 3 PASSES: containment is a count, and the winding flip was reversing a list
+
+MAIN'S PROBE HYPOTHESIS IS REFUTED, plainly: on a body whose shells are all wound outward, all three probe rules - the stored-normal one,
+an inside-own-surface one, and a fixed known-interior point - return depth 0 / 1 / 2 where the geometry demands 0 / 1 / 2. The walk is
+right; the oracle was what failed. Built as the case where the suspect cannot be at fault (scripts/control3_probe.py).
+
+TWO FAULTS, both in the oracle call and both found by printing the pair and the point:
+  1. inside()'s own control steps a point inward from the largest face and requires it to read INSIDE. That is true of a solid and false
+     of a cavity shell, whose geometric interior is the void - so the cavity shell raised InsideUncontrolled at every query point, with the
+     message naming the control and not the query. The walk now asks the orientation-free question: a ray parity count with control off,
+     plus the one orientation-free check that holds for any closed surface - a point three diameters away reads outside.
+  2. `fd[::-1]` reverses the face LIST and leaves every normal where it was. With it, the cavity shell still answered False for a point
+     inside it. The flip that works is F[fd][:, [0, 2, 1]].
+
+LANDED. All four controls, closed form:
+
+    CONTROL 0 hollow shell A            609.204150 -> 609.204150   depth [0, 1]   amb 0
+    CONTROL 1 solid box                 1000.000000 -> 1000.000000
+    CONTROL 2 hollow box 10/6           784.000000 -> 784.000000    depth [0, 1]
+    CONTROL 3 cavity in a cavity        5768.000000 -> 5768.000000  depth [0, 1, 2]
+
+and the audit, repair off, every solid-body scene unchanged against the raw baseline while the known-bad row moves:
+
+    pair union 11473 4/4/51 | eagle A 11496 1/1/67 | eagle B 11345 2/2/43 | fin 11345 2/2/43 |
+    hollow then cut 9221 0/0/3 | perm operand 3522 0/0/6 | stair RAISED 0/0/6
+    hollow shell into a union with an interior solid: MOVED raw [96,0,0,0] -> [144,0,0,0], volume 5768.0000
+
+A body with a cavity can now enter a boolean. The published cavity numbers, 8184.39 included, are measurable again from here and are not
+settled until re-measured on this path.
