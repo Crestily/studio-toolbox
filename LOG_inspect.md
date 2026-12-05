@@ -137,3 +137,25 @@ Camera: the view buttons framed the posed body with the BUILT bounds, which is w
 fell outside the frame in every view. Fit now uses the posed bounds in whichever view is chosen,
 the narrower of the two fields, and a 1.45 margin. Four views of the posed body, top, front, side
 and three-quarter, each show one connected piece.
+
+## 2026-12-05 02:59 - the second assertion, and where it stops
+
+Added to selfCheck(), one frame at load: move one joint at a time and require that exactly the
+parts whose declared node is in that joint's subtree change, and no others. Proven by negative
+test: forcing one part to a stale identity matrix makes the check report two failures and the
+banner names both joints and the part (j_base did not move arm2; j_elbow did not move arm2).
+
+Where it stops, stated so nobody trusts it further than it goes: the check reads the hierarchy out
+of the file, so a wrong DECLARED PARENT passes it - the expectation moves with the error. Only a
+geometric check can see that, and the obvious one is wrong: I tried requiring that two regions
+touching at the built pose still touch after a joint moves, and it failed on the real lamp at
+3.9 mm between arm1 and arm2 when the elbow bends 30 degrees, which is correct behaviour for two
+abutting shells, not a fault. A guard that cries wolf is worse than no guard, so it was removed
+rather than shipped. The version that would work constrains the contact point to the joint axis
+(within a millimetre of the pivot) so only points that cannot separate are tested.
+
+Rule added to the tool, not just to the log: every edge count now names its pose. The viewer's
+info line reads "sharp 1,280 open 0 non-manifold 128 AT THE BUILT POSE", with the sentence that
+the same body reads 128 built and 2 at base -15 / elbow 90 / head 30. The inspection sheet says
+built pose in the edge-display caption, in the facts row and in panel 11d. An edge count without
+its pose is meaningless because the weld depends on where the surfaces sit.

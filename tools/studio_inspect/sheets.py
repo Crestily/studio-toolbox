@@ -222,7 +222,7 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
     def p(mode, title, sub, clip=None, a=az, e=el):
         im = rd.shot(a, e, ppm, mode, clip); caption(im, title, sub); scalebar(im, ppm); return im
     S.append(p('wire', '1  WIREFRAME', 'every triangle edge, %d triangles' % A['tris']))
-    S.append(p('edges', '2  EDGE DISPLAY', 'dark: crease > %d deg (%d)  red: open (%d)  magenta: non-manifold (%d)' % (A['sharp_deg'], A['n_sharp'], A['boundary_edges'], A['nonmanifold_edges'])))
+    S.append(p('edges', '2  EDGE DISPLAY', 'dark: crease > %d deg (%d)  red: open (%d)  magenta: non-manifold (%d) - all three counted at the built pose' % (A['sharp_deg'], A['n_sharp'], A['boundary_edges'], A['nonmanifold_edges'])))
     im = p('regions', '3  PART BOUNDARIES', 'colour = region, teal = region seam (%d), orange = part seam (%d)' % (len(A['seg_region']), len(A['seg_part'])))
     proxy_labels(im, P, c, az, el, ppm); S.append(im)
     csub = 'plane z = %.3f, upper half removed' % c[2]
@@ -252,7 +252,7 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
     prop = table([('bounding box (m)', 'x %.4f   y %.4f   z %.4f' % tuple(dims)), ('ratios long : mid : short', '%.3f : %.3f : %.3f' % (srt[0] / srt[2], srt[1] / srt[2], 1.0)),
                   ('mesh volume (m3), signed sum', '%.5f' % A['volume']), ('surface area (m2)', '%.5f' % A['area']), ('volume / bbox volume', '%.4f' % (A['volume'] / float(np.prod(dims)))),
                   ('triangles / vertices / edges', '%d / %d / %d' % (A['tris'], A['verts'], A['edges'])),
-                  ('open edges / non-manifold / winding-inconsistent', '%d / %d / %d' % (A['boundary_edges'], A['nonmanifold_edges'], A['inconsistent_edges'])), ('boundary loops (holes in the skin)', str(A['boundary_loops'])),
+                  ('open edges / non-manifold / winding-inconsistent (built pose)', '%d / %d / %d' % (A['boundary_edges'], A['nonmanifold_edges'], A['inconsistent_edges'])), ('boundary loops (holes in the skin)', str(A['boundary_loops'])),
                   ('through-holes (sum of genus over closed components)', str(int(sum(x['genus'] or 0 for x in A['comps'])))), ('enclosed cavities (closed components with negative volume)', str(sum(1 for x in A['comps'] if x['cavity'])))],
                  ('measure', 'value'), (560, 520), '7  PROPORTIONS AND OPENINGS (computed from the mesh as shipped)', fs=16)
     ct = table([(x['id'], x['tris'], x['verts'], 'yes' if x['closed'] else 'NO', 'yes' if x['manifold'] else 'NO', '-' if x['genus'] is None else int(x['genus']), '%.5f' % x['volume'], 'CAVITY' if x['cavity'] else '',
@@ -330,7 +330,7 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
                 for x in seams]
         rows.append(('every other region pair', '0', 'no other pair of regions shares a non-manifold edge'))
         blocks.append(table(rows, ('seam (region | region)', 'non-manifold edges', 'what it is'), (360, 190, 730),
-                            '11d  NON-MANIFOLD EDGES, NAMED (a count with no names reads as a defect; the names make it a seam)', fs=15))
+                            '11d  NON-MANIFOLD EDGES, NAMED (a count with no names reads as a defect; the names make it a seam). Every count here is at the BUILT pose: the same body reads 128 non-manifold edges built and 2 at base -15 / elbow 90 / head 30, because the seam welds differently once the joint moves', fs=15))
     if P.get('_refusals'):
         rrows = [(r['cell'] or '-', r['state'] or '-', 'yes' if r['pending'] else '-',
                   str(r['value']) if r['value'] is not None else '-', (r['would_change'] or '-')[:130], (r['settle'] or '-')[:100]) for r in P['_refusals']]
