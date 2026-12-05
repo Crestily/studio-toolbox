@@ -3488,3 +3488,39 @@ on sys.path. That is all - two lines, and I am not making them in someone else's
 Reproduction bench ready for the real operands: /tmp/repro_passthrough.py A.npz B.npz [subtract|union|intersect] - loads the exact meshes
 (no rebuilding), prints the raw _bool_once result with its retj counters, the defect sites, FIX_LAST's refusal reasons, and then the ladder
 result or the exception. It needs only the two files.
+
+## 12:12 AM - THE PASS-THROUGH CASE REPRODUCES AT PRODUCTION RESOLUTION, AND IT IS A THIRD CLASS: BOUNDARY EDGES ON A PLANE THE CUT ITSELF CREATES
+
+Operands as files from the buildings agent through main (production resolution, M_SECTION 600 / N_RAIL 300, OPEN_H 1.20):
+  /downloads/op_stone-243ee3c4.npz    180002 verts / 360000 faces, keys v, f
+  /downloads/op_cutter-ca0942ea.npz   10 verts / 16 faces, keys v, f
+  op_meta: P0 (15.699628, -6.265113, 33.0), n0 (0.860295, -0.509797, 0), tan (0.509797, 0.860295, 0), DEEP 29.4, PROUD 0.25,
+           OPEN_W 2.40, OPEN_H 1.20
+
+CALL: bool1._bool_once(stone, cutter, 'subtract', None), defaults, no tol, no wmult. Raw boolean, no ladder.
+  RAW: 360277 faces, 33 boundary edges, 0 non-manifold, 0 flipped
+  WALL: 88.3 s including loading both files; the boolean is about 85 s. It fails without the ladder.
+
+THE GUARD ON REAL DATA: first repair pass took boundary edges 45 -> 33 (LAST retj_b0 45, retj_b1 33), then two further attempts ROLLED BACK
+(33 -> 35, 33 -> 34). It removes 12 of 45 and cannot close the rest. It is not a fix for this case.
+
+EVERY SITE IS AT z = 32.400000 EXACTLY:
+  (2.734276, 0.209306, 32.4)  (2.737187, 0.207885, 32.4)  (2.739127, 0.206938, 32.4)  (15.228441, -7.031744, 32.4)
+z = 32.4 is THE CUTTER'S OWN BOTTOM PLANE: its vertices are exactly {32.4, 33.0, 33.6} in z. The boundary edges are on the floor of the
+tunnel the cut just made.
+
+AND IT IS NOT A COPLANAR CONTACT WITH THE STONE. Stone faces lying in the plane z = 32.400 (|nz| = 1, centroid at 32.4 within 1e-6): ZERO of
+360,000. Only 12 faces have a centroid within 1 mm of it. There is no pre-existing stone plane for the cutter's bottom to graze.
+
+THREE CLASSES, and this is the third (main, 12:11 AM: say so in the log):
+  1. a coplanar contact set at a face - the pinned case, now green (299d293)
+  2. a transversal exit
+  3. a boundary that sits on a plane the cut itself creates and is spread along that plane - at least two sites 12.5 m apart on the same
+     z = 32.4 plane, one of them 13.4 m short of the exit. This case.
+
+REFUSALS: FIX_LAST why = {no_channel: 25, dupe_directed_edge: 34, dupe_key: 1}. Sixty refusals, dominated by the directed-edge duplicate
+clause - the clause the code itself records as doing real work whose purpose nobody has measured. That is where I would look next for this
+class, and it is a different change from the guard.
+
+THE OPERANDS ARE ONE DECISION STALE (OPEN_H 1.20; the decision is 1.00). The failure reproduces on them, so the reproduction is real. Re-run
+on the 1.00 meshes when they arrive; the numbers to compare are 33 raw and 45 before the guard.
