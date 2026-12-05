@@ -2486,3 +2486,49 @@ degrees; the neck's crest bend is 54 degrees and is the sections'; and what is s
 (the "tube socketed into the barrel" reading) and everything at x > 1.000.** The correction's sentence "the bend is
 OPEN" is left standing rather than edited, because the record of what was known at 20:38 is worth more than a
 tidy file.
+
+## 2026-12-04 20:41 - Defect entry 5: the tail is 1.05 hoof-lengths of VISIBLE tail, and 256 mm of it is buried
+
+Entry 5 as written: "About one hoof-length, straight, pointing back."
+
+Instrument: `core/tail1.py`. The tail's own RAW field is sampled on its surface - 5 mm stations along the bone
+polyline (and 50 mm PAST the last bone point, so a cap dome can be seen at all), 16 angles around the axis, radius
+bisected to the field's zero - and each surface point is then asked whether it is OUTSIDE the trunk's raw field.
+The part of the tail's surface outside the trunk is the part a render can show, and that is the noun the entry is
+about: a tail buried in the barrel is not a short tail, it is a tail whose root is inside.
+
+**The bone** (from the scene): 352.1 mm over two segments of 158.2 and 193.9 mm, a 20.4 degree bend between them,
+tip direction 72.6 degrees below horizontal and 3.19 m of drop per m of x backward.
+
+**The thickness** (mean ring radius, mm): 72.9 at s = 0, 71.4 at 60, 65.6 at 90, 57.4 at 120, 49.2 at 150, 42.4 at
+180, 36.9 at 210, 32.5 at 240, 28.8 at 270, 25.4 at 300, 22.0 at 330, 19.4 at the bone end (352.1).
+
+**The visible part**: the ring is 0.00 visible up to s = 240 mm and 1.00 visible from s = 270 mm; the visible surface
+spans s = 255.0 to 370.0 mm. So the VISIBLE tail is **115.0 mm**, and a front hoof is 109.8 mm from coronet to sole
+(also from the scene). The tail is **1.05 hoof-lengths**, and the entry's "about one hoof-length" is exact to 5 per
+cent. The rest of the tail - 256 mm of it - is inside the trunk.
+
+**Prediction, and what it did.** P1 (visible tail under 250 mm): HELD, 115.0 mm. P2 (the tip runs no further past
+the last bone point than its own radius, i.e. it is capped and not spiked): HELD - the surface runs 17.9 mm past
+the bone end against a 19.4 mm radius there, which is a round dome. P3 (the polyline bends under 30 degrees and the
+tip is at least 15 mm thick): HELD, 20.4 degrees and 19.4 mm.
+**And one of my own numbers did not move because it was never the right number**: I wrote "must not move: the
+section's root radius, 55.0 mm". The scene's tail_section(0.0) returns 72.3 mm, because the swell term is already
+non-zero at u = 0, and the measured ring at s = 0 is 72.9 mm. 55.0 mm is the base coefficient, not the section. A
+prediction naming the wrong number cannot be refuted by the run, so it is recorded here as a transcription fault of
+mine rather than as a pass.
+
+**What it says.** The tail is not a shape defect and no kernel setting will change it: it is 352.1 mm of bone with
+256 mm of it inside the barrel, so what shows is 115.0 mm, straight to within 20.4 degrees, blunt-ended with a 19.4
+mm dome, and pointing 72.6 degrees down and back. Making it a tail means moving its ROOT out of the body or
+lengthening the bone - a scene decision for the user, in the same class as the jaw's root size, and not something
+the toolbox should decide.
+
+**Law, from tonight's P2 in the bend run and confirmed here: A PREDICTION IS A CLAIM ABOUT A RANGE AS WELL AS A
+VALUE, AND THE RANGE HAS TO BE THE ONE YOU MEANT.** bend1 asked for the largest slope change in the whole range and
+the largest in the whole range was an identical 1.400 at both settings - true of the place it was about, false of
+the range it was measured over.
+
+**And the wording rule that goes with it: a number at an instrument's floor is quoted WITH the floor.** The
+shoulder's 11.3 degrees over 20 mm is at the 2 mm z grid's resolution floor, not above it, and the sentence that
+quotes it says so.
