@@ -38,8 +38,11 @@ function buildParts(){
    const idx=unpack16(C.i,C.ni,1);
    const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,pos,gl.STATIC_DRAW);
    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);
-   chs.push({vb,ib,ni:C.ni,idx,eb:null,ne:0});}
-  parts.push({rid:P.rid,state:P.state,comp:P.comp,ri:P.ri,node:(P.node==null?-1:P.node),chs});}
+   chs.push({vb,ib,ni:C.ni,idx,eb:null,ne:0,pts:pos});}
+  let lo=[1e30,1e30,1e30],hi=[-1e30,-1e30,-1e30];
+  for(const ch of chs){const pos=ch.pts;for(let i=0;i<pos.length;i+=3){for(let k=0;k<3;k++){if(pos[i+k]<lo[k])lo[k]=pos[i+k];if(pos[i+k]>hi[k])hi[k]=pos[i+k];}}}
+  const bb=(lo[0]<=hi[0])?[lo[0],lo[1],lo[2],hi[0],hi[1],hi[2]]:null;
+  parts.push({rid:P.rid,state:P.state,comp:P.comp,ri:P.ri,node:(P.node==null?-1:P.node),chs,bb});}
 }
 const ov={};
 function buildOverlays(){
@@ -189,6 +192,22 @@ function computeWorld(){
    WORLD[i]=mul4(base,A);}
   if(!open)break;}
 }
+function fitPosed(){
+ if(!WORLD||S.ortho)return;
+ let lo=[1e30,1e30,1e30],hi=[-1e30,-1e30,-1e30];
+ for(const p of parts){if(!vis[p.rid]||!p.bb)continue;const M=partM(p),b=p.bb;
+  for(let k=0;k<8;k++){const x=(k&1)?b[3]:b[0],y=(k&2)?b[4]:b[1],z=(k&4)?b[5]:b[2];
+   const wx=M[0]*x+M[4]*y+M[8]*z+M[12],wy=M[1]*x+M[5]*y+M[9]*z+M[13],wz=M[2]*x+M[6]*y+M[10]*z+M[14];
+   if(wx<lo[0])lo[0]=wx;if(wy<lo[1])lo[1]=wy;if(wz<lo[2])lo[2]=wz;
+   if(wx>hi[0])hi[0]=wx;if(wy>hi[1])hi[1]=wy;if(wz>hi[2])hi[2]=wz;}}
+ if(lo[0]>hi[0])return;
+ tgt=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];
+ const rad=.5*Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]);
+ const asp=cv.width/cv.height;
+ const vf=FOV, hf=2*Math.atan(Math.tan(vf/2)*asp);          /* a portrait viewport is limited by the horizontal field */
+ const f=Math.min(vf,hf);
+ dist=Math.max(rad/Math.sin(f/2)*1.2,rad*1.05);
+}
 function partM(p){
  if(p.node==null||p.node<0||!WORLD||!WORLD[p.node])return IDENT;
  const c=D.centre,m=WORLD[p.node].slice();
@@ -217,7 +236,7 @@ function jointBar(){
  bar.querySelectorAll('input[type=range]').forEach(inp=>{
   inp.addEventListener('input',()=>{const i=+inp.dataset.j,j=J[i];JOINT[j.node].val=+inp.value;
    document.getElementById('jv'+i).textContent=(+inp.value).toFixed(1)+'\u00b0';
-   computeWorld();poseReadout();draw();});});
+   computeWorld();poseReadout();fitPosed();draw();});});
  poseReadout();
 }
 function poseReadout(){
@@ -246,7 +265,8 @@ function header(){const B=D.build,g=B.gate==='closed';
  let h='<b class="gate '+(g?'closed':'open')+'">GATE '+B.gate.toUpperCase()+(g?' &middot; PROVISIONAL':'')+'</b><b>'+esc(D.name)+'</b>'+
   '<br>commit <span class="m">'+esc(String(B.commit).slice(0,12))+'</span>'+(B.tree_clean?'':' <b style="color:#b3261e">(tree dirty)</b>')+
   ' &nbsp; sha256 <span class="m">'+esc(String(B.mesh_sha256).slice(0,16))+'&hellip;</span> &nbsp; spec <span class="m">'+esc(B.spec_table)+'</span>'+
-  '<br>tool studio_inspect <span class="m">'+esc(String(D.tool||'').slice(0,12))+'</span>';
+  '<br>tool studio_inspect <span class="m">'+esc(String(D.tool||'').slice(0,20))+'</span>'+
+  (String(D.tool||'').indexOf('UNVERSIONED')===0?' <b style="color:#b3261e">this copy of the tool is not in a git checkout, so it cannot name itself</b>':'');
  if(g&&D.refusals&&D.refusals.length)h+='<br><span style="color:#b3261e">'+D.refusals.map(r=>esc(r.text)).join(' &middot; ')+'</span>';
  if(D.notes&&D.notes.length)h+='<br><span style="color:#8a5a00">'+D.notes.map(esc).join(' &middot; ')+'</span>';
  const hd=document.getElementById('hdr');hd.innerHTML=h;

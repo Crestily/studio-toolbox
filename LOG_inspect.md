@@ -88,3 +88,22 @@ Evidence: the engine lamp at commit a6296dfd, mesh sha256 a2461288..., gate CLOS
 refusals. Sliders move base -15 to 100, elbow 0 to 135, head -90 to 30, limits from the table;
 top view at base -15 rotates the whole body rigidly about the base pivot; elbow 90 swings the
 forearm in the horizontal plane with the edges still on it.
+
+## 2026-12-05 02:50 - an artifact that cannot name its instrument, and a commit that could not run
+
+Two faults, same class as the tree-dirty flag.
+
+1. glbio.py with read_scene was never copied into the clone, so commit 0955ae3 could not import
+   its own reader on a fresh checkout. Every file in tools/studio_inspect is now compared against
+   the working copy before a commit, not just the ones edited.
+2. The tool line read "unknown" when the tool ran outside a git checkout. tool_commit() now reads
+   HEAD of the tool's own directory, appends -dirty when the tool files themselves have
+   uncommitted changes, falls back to $STUDIO_TOOL_COMMIT, and otherwise returns UNVERSIONED-COPY,
+   which is printed in red on the sheet and in the viewer header instead of a quiet "unknown". The
+   tool commit is also written into the PNG text chunks, so an image carries it even when cropped.
+
+Camera fit: moving a joint now refits the camera to the posed bounds, using the narrower of the
+vertical and horizontal fields (a portrait viewport is limited horizontally, which is why the shade
+was clipped off the bottom of the frame). Verified: at base -15, elbow 90, head 30 the whole body
+is in frame, and the adjacent regions still touch - min vertex distance 0.0000 m at base|arm1,
+arm1|arm2 and arm2|head, measured on the posed body.
