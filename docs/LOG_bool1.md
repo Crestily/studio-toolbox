@@ -4653,3 +4653,77 @@ them by nothing.
 
 Corollary that made the density probe work and this one fail: density was NOT invariant under the operation, because a loss that grows
 with input density changes the unrecorded-loss figure. That is the whole reason the density probe could return a meaningful zero.
+
+## 4:58 AM - THE 4:22 FINDING IS WITHDRAWN: one sentence carried two bodies. The closed pinned body does not lose unrecorded surface.
+
+Main set the condition at 4:47: reconcile the pass-accounting area against the body-level area, same body, one session, both sets named,
+and if the 2.355501e-02 turns out to be a frame artifact, say so in those words. Done, both constructions side by side, PASS_ACCOUNTING
+on, one session:
+
+RAW CAPTURED PAIR, A union B (A 1536 faces, B 1850 faces):
+  result 5391 faces, 21 boundary edges, NOT closed, pass exit no-splits-found with 20 open half-edges remaining
+  pass 1: 4372 -> 5383, area 4.261463475e+03 -> 4.261427697e+03, delta -3.577796e-02, lost 291 faces 1.141185e+02 tiled 1.029729e+02
+          UNTILED 1.114560e+01
+  pass 2: 4372 -> 5392, area 4.261463475e+03 -> 4.261427433e+03, delta -3.604279e-02, lost 301 faces 1.151633e+02 tiled 1.049163e+02
+          UNTILED 1.024697e+01
+  pass 3: 5389 -> 5391, area unchanged, lost 2 faces 5.389408e-02, all tiled, untiled 0
+
+PINNED TARGET PASS, A union union_many(cutters 165/174/175):
+  result 7382 faces, 0 boundary, 0 non-manifold, CLOSED
+  pass 1: 5537 -> 7381, area 2.887092689e+03 -> 2.887092814e+03, delta +1.248906e-04, lost 503 faces 6.101415e+02 all tiled,
+          UNTILED 3.797916e-05 over 1 face
+  pass 2: 5537 -> 7382, area 2.887092689e+03 -> 2.887092689e+03, delta -4.547474e-13, lost 504 faces all tiled, UNTILED 2.273737e-13
+  pass 3: 7381 -> 7382, area unchanged, lost 1 face 1.193835e-01 all tiled, UNTILED 0
+
+WHAT I WROTE AT 4:22 AND WHAT IS TRUE. The 4:22 entry says "pinned target pass total surface 4.261463475e+03 -> 4.261427433e+03
+DELTA -3.604e-02 ... the body stays closed and manifold at the end, 7382 faces, 0 boundary edges ... so 2.355e-02 of surface left the
+body without passing through the loss record". Every number in that sentence is real. They are not numbers about one body. The area pair
+is the RAW PAIR's pass 2 - a body that is 5391 faces with 21 boundary edges and is NOT closed. The 7382 faces / 0 boundary / closed
+facts are the pinned target's. The sentence stitched the second body's health onto the first body's area, and the "loss on a closed
+body" that the whole night's register was built on does not exist in that form.
+
+ON THE CLOSED PINNED BODY THERE IS NO UNRECORDED LOSS OF THAT SIZE, OR ANY SIZE IN THESE PASSES: +1.248906e-04, -4.547474e-13,
++0.000000e+00, with untiled residues 3.797916e-05, 2.273737e-13 and 0.
+
+AND THE INSTRUMENT IS WORSE THAN THE FINDING IT REPLACED. On the raw pair's pass 2 the two instruments disagree by two and a half orders
+of magnitude about the SAME pass: the pass-end area comparison says the surface fell by 3.604279e-02, the pass accounting says 301 faces
+left totalling 1.151633e+02 with 1.024697e+01 of it untiled. Ten units of untiled surface cannot leave a body whose area drops by 0.036.
+A third figure, "8 lost face(s) totalling 1.249e-02", is the counter that survives to pass end, against the accounting's 301 faces for
+the same pass. Three counters, one pass, three populations. At least one is wrong, and the 4:22 triple was built by subtracting two of
+them as if they were the same population.
+
+## 4:58 AM - FAMILY MEMBER 13: A NUMBER IS ATTRIBUTED TO A BODY, AND THE ATTRIBUTION IS PART OF THE NUMBER
+
+13. A FIGURE THAT IS CORRECT AND ABOUT THE WRONG BODY. Looks like: a real area delta from one construction stitched to a real closed/
+manifold result from another, in one sentence, which then reads as "surface left a closed body". Caught by: printing the construction
+and the face count beside every figure, in the same session, for both bodies, side by side. Cheapest earlier test: before writing a
+before/after pair into a finding, print the identity of the body each side came from - operand faces, cutter set, result face count,
+boundary count - and check they are the same body. Here the two bodies differed by construction, by face count (5391 against 7382) and
+by closedness (21 boundary edges against 0), and the only thing they shared was the variable name.
+
+Related and already in the family at 2:55: member 4, a count over the wrong set; member 12, an instrument invariant under the operation.
+This one is distinct from both: the number was right, the set it was computed on was right, and the sentence about it was about a
+different object.
+
+WHAT STAYS ON THE LIST, for its own merits, unaffected by this withdrawal:
+- DOUBLE-CLAIMED SURFACE on the pinned target: pass 2 adds 2 pieces claiming 2.639e-05 of surface twice inside a face that survived the
+  pass (first (2786, 2868, 342) inside (2888, 342, 2868)); pass 3 adds 4 pieces claiming 7.060e-05 twice. Every closure check stays
+  green while it happens. Wrong regardless of what the residue turns out to be.
+- THE (2836, 2453, 849) IDENTITY QUESTION, still open.
+- THE ACCOUNTING INSTRUMENT'S INTERNAL DISAGREEMENT, above: the untiled figure and the pass-end area delta cannot both be right, and
+  until that is settled no unrecorded-surface number from this log should be quoted as a measurement of anything.
+
+## 4:59 AM - the rule that comes out of it, and why finding this is the best outcome of the night
+
+THE RULE, reusable and not specific to booleans: a residue is never computed by subtracting a figure from one frame from a figure from
+another frame. Every figure names its frame - the construction, the face count and the moment - in the same sentence as the number. The
+moment problem and the frame problem caught me in the same night and they are the same defect wearing different clothes: a number is
+only a measurement together with the set it was taken over and the instant it was taken at, and a number missing either is a number
+that will eventually be read as being about the wrong thing. Tonight it was read as being about a closed body when it came from an open
+one.
+
+AND WHY THIS IS THE GOOD OUTCOME, stated plainly because the log will be read by someone deciding whether the night was wasted: the
+alternative was a register full of numbers nobody had checked, all pointing at a defect that was not there, with the real defect - a
+counter that cannot agree with itself about a single pass - sitting underneath and unmeasured. Finding that the instrument is broken is
+worth more than the finding it replaced. The cost of tonight is that a defect report has to be withdrawn; the value is that everything
+from here is measured with an instrument whose two halves are now required to agree.
