@@ -1333,3 +1333,34 @@ blend driven by the junction curve with a local parameterisation), not another b
 
 So the column's last item changes from "the toolbox cannot fair a sheet to a solid" to "the toolbox can fair it and cannot
 afford it, and it already owns the pieces that would make it affordable".
+## THE PRIMARIES ARE NOT ON THE TRUNK AT ALL: EVERY ROOT RING IS ON `handR`
+
+The nearest bone field for every root-ring point of all six primaries, cell 10.0 mm, EH=0.010:
+
+| part | nearest bone | points | nearest-field median |
+|---|---|---|---|
+| 11 | handR | 12 of 12 | 1.9 mm |
+| 12 | handR | 12 of 12 | 1.3 mm |
+| 13 | handR | 8 of 8 | 2.3 mm |
+| 14 | handR | 6 of 6 | 1.8 mm |
+| 15 | handR | 4 of 4 | 0.1 mm |
+| 16 | handR | 6 of 6 | 1.6 mm |
+
+**Not one point of any primary's root is nearest the trunk.** They are all on the hand bone, 0.1 to 2.3 mm from its
+field. So the feather row has no sheet-to-solid gap at all: it is rooted on the wing it belongs to, and the "87 degree
+junction with the trunk" in the entry above is a junction with the WING TUBE around `handR`, which is where a primary
+should come out.
+
+This also reframes the exam's headline. `junction_probe scenes/eagle.py humerus trunk` measures the HUMERUS's root
+against the TRUNK - the shoulder - not the feather roots, and its 65 mm / 201 of 224 is a statement about the shoulder
+bone's root ring. The primaries were never in that measurement, and neither the 65 mm nor the fraction says anything
+about them.
+
+**What is left of the fairing item**: nothing at the feather row. If there is a sheet-to-solid instance on this bird it is
+the shoulder, which the skin engine owns through its FILLET, not a feather-to-body junction. The next check is whether the
+humerus's root ring sits inside the built body mesh - the same instrument used above - and if it does, the fairing item
+closes as "no instance on this bird" rather than "one instance, 65 mm".
+
+The lesson, and it is the sharpest of the night: several hours went into a junction whose host was never the host. The
+root-ring points were never compared with the bone they are actually rooted on until now, and one `argmin` over the bone
+fields would have said so at any point.
