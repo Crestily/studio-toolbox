@@ -43,7 +43,9 @@ def carrier(nu=48, nv=20):
     v = np.linspace(-1.0, 1.0, nv)
     U, V = np.meshgrid(u, v, indexing='ij')
     x = U * L
-    y = V * 0.5 * W * (1.0 + 0.4 * U)          # the fan widens along its length
+    y = V * 0.5 * fanw()                       # THE CARRIER SPANS THE FAN, NOT ONE VANE: a 46 deg fan of 300 mm vanes
+    #                                           # is 240 mm across at the tips, and a one-vane-wide carrier leaves the
+    #                                           # outer vanes off the surface entirely (they then read as clear at 9 mm)
     amp = float(os.environ.get('FR_AMP', '1'))
     cmb = float(os.environ.get('FR_CAMBER', '0.012'))    # camber across the chord, m
     drp = float(os.environ.get('FR_DROOP', '0.05'))      # spanwise droop, m
@@ -79,22 +81,28 @@ def row_independent(C, n=N, spread=SPREAD, gap=GAP):
     return out
 
 
+def fanw():
+    """The carrier has to be as wide as the FAN."""
+    return 2.0 * L * np.sin(np.radians(0.5 * SPREAD)) + W
+
+
 def row_inherited(C, n=N, spread=SPREAD, gap=GAP):
-    """Every vane a slice of ONE offset family of the carrier: vane k is the carrier's surface over its own rectangle in
-    the carrier's parameter domain, lifted by k*(th + gap). Crossing is impossible by construction."""
-    P = C['P']
-    nu, nv = P.shape[:2]
+    """Every vane a slice of ONE offset family of the carrier: vane k is the carrier's surface over its own band in the
+    carrier's parameter domain, lifted by k*(th + gap). Crossing is impossible by construction.
+
+    A FAN IS WEDGES, NOT PARALLEL SLICES: the vane's band walks across the carrier as u grows, so adjacent vanes overlap
+    at the tips and not at the root - which is what a primary row does, and what a fixed band cannot say."""
+    FW = fanw()
     rects = []
     for k in range(n):
         s = k / (n - 1.0)
-        # the vane's span along u, its angular share of the fan across v: the fan is a set of wedges in the carrier's
-        # own parameter domain, so the whole row is one surface family
-        u0, u1 = 0.02, 1.0
-        half = 0.5 * (0.5 * np.radians(spread) * L) / (0.5 * W)
-        v0 = -1.0 + 2.0 * s
-        v0 = np.clip(v0 - 0.12, -1.0, 1.0)
-        v1 = np.clip(v0 + 0.24, -1.0, 1.0)
-        rects.append((u0, u1, v0, v1))
+        a = np.radians(-0.5 * spread + spread * s)
+        half = (0.5 * W) / (0.5 * FW)          # the vane's half width in the carrier's v units
+
+        def band(uu, a=a, half=half):
+            c = np.asarray(uu, float) * L * np.sin(a) / (0.5 * FW)
+            return c - half, c + half
+        rects.append((0.02, 1.0, band))
     grids, rep = I.from_carrier(C, rects, gap=gap, nu=26, nv=8)
     return grids, rep
 
