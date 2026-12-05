@@ -1196,7 +1196,7 @@ VIEW_ORDER = [('front', 'FRONT'), ('left', 'LEFT'), ('back', 'BACK'),
               ('right', 'RIGHT'), ('top', 'TOP'), ('three_quarter', 'THREE-QUARTER')]
 
 
-def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=None, shading='flat', split_deg=None, unit_label='units'):
+def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=None, shading='flat', split_deg=None, unit_label='units', Nc=None):
     """Six orthographic clay views at one scale and one light on one flat background. Returns (PIL image, masks, scale).
 
     Every view is centred on ITS OWN projected bounds and all six share ONE scale, taken from the largest projected
@@ -1214,7 +1214,9 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
     ext = max(max(p[1] - p[0], p[3] - p[2]) for p in pb.values())
     scale = 0.94 * cell / max(ext, 1e-12)
     masks, imgs, ctr, graz, tone, fitm = {}, {}, {}, {}, {}, {}
-    Nc = sheet_normals(M, shading, split_deg)      # built once for the whole sheet, reused by every view
+    # corner normals are built ONCE per mesh and passed in when a caller draws the same mesh twice (analyse draws the
+    # sheet before and after the verdict); rebuilding them per draw cost 13 s on a 287k-face mesh each time
+    Nc = Nc if Nc is not None else sheet_normals(M, shading, split_deg)
     for v, _ in VIEW_ORDER:
         x0, x1, y0, y1 = pb[v]
         ctr[v] = M.centre + 0.5 * (x0 + x1) * Rv[v][0] + 0.5 * (y0 + y1) * Rv[v][1]
@@ -1452,6 +1454,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
             junction_mask=None, out_prefix=None, title='', footer=None, h=None, shading='flat', split_deg=None, unit_label='units'):
     """Full validation of one mesh. Writes <out_prefix>_sheet.png, _sections.png, _creases.png and returns the numbers."""
     M = Mesh(V, F)
+    NC = sheet_normals(M, shading, split_deg)      # once, for both draws of the sheet
     rep = dict(mesh=dict(vertices=len(M.V), faces=len(M.F), components=int(M.n_comp), closed=M.all_closed,
                          boundary_edges=M.n_boundary_edges, nonmanifold_edges=M.n_nonmanifold_edges,
                          volume=M.volume, area=M.area, bbox_min=M.bmin.tolist(), bbox_max=M.bmax.tolist(),
@@ -1461,7 +1464,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
              'left': 'D %.4g x H %.4g   D/H %.3f' % (pr['left'][0], pr['left'][1], pr['left'][0] / max(pr['left'][1], 1e-12)),
              'top': 'W %.4g x D %.4g   W/D %.3f' % (pr['top'][0], pr['top'][1], pr['top'][0] / max(pr['top'][1], 1e-12))}
     sheet, masks, scale = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=footer,
-                                         shading=shading, split_deg=split_deg, unit_label=unit_label)
+                                         shading=shading, split_deg=split_deg, unit_label=unit_label, Nc=NC)
     if out_prefix:
         sheet.save(out_prefix + '_sheet.png')
     rep['silhouette'] = silhouette_numbers(M, up, front, masks, scale)
@@ -1591,7 +1594,7 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
             v['fold_backs'], v['resolution_floor'], v['self_intersection'], v['creases'])
         full = vline + '   [' + units_line(h, M.edge_median) + ']' + (('   ' + footer) if footer else '')
         sh2, _, _ = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=full,
-                                  shading=shading, split_deg=split_deg, unit_label=unit_label)
+                                  shading=shading, split_deg=split_deg, unit_label=unit_label, Nc=NC)
         sh2.save(out_prefix + '_sheet.png')
     return rep, M
 

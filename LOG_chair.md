@@ -287,3 +287,22 @@ other direction - text inside a drawing either covers the subject or is too smal
 markers L1..Ln only, and the caption line under each panel carries the areas at caption size, wrapped to two lines when
 there are more than four loops. The area progression's largest section is annotated with its position and value
 ("largest section at 48%: 0.1802"), so the step in the curve is named rather than left for the reader to interpret.
+
+## Pass 11: the two-cell sheet
+
+Pass 11 is the same geometry at BOTH cells with the split shading: reference h=3.0 mm, second cell h=4.0 mm, and the
+verdict carries both cells' crease populations in one clause.
+VERDICT pass 11 bf1a7b04 | fold-backs PASS | resolution floor PASS, thinnest opposed pair 5.58 mm = 1.86 cells at
+h=3.0 mm | self-intersection PASS, 0 crossing pairs, plane-straddle-only 185 | creases 8724 of 766200 (1.14%) at
+h=3.0 mm and 7161 of 430620 (1.66%) at 4.0 mm, concave 6903 and 5445.
+The pair narrows with the cell as it must - 6.62 mm at a 4.0 mm cell, 5.58 mm at 3.0 mm - and the verdict holds at both.
+
+WHY IT TOOK THREE ATTEMPTS, AND THE FIX. A two-cell report exceeds a single call's limit unless the work is cached and
+nothing is computed twice. Two things were being computed twice: the corner normals (rebuilt on every draw of the sheet,
+13 s each on a 287k-face mesh - analyse draws the sheet once before the verdict and once after) and the crease
+populations (recomputed per run). Normals are now built once per mesh and passed into both draws; crease counts and
+builds are cached by mesh hash, with the cache line printed so a reader knows where the number came from. The report
+driver also prints a timestamp per stage, because "it timed out" is not a diagnosis.
+
+CELL NOTE FIXED. The auto cell note read "5.58 mm = 0.00 cells" because it looked up a key sheet_separation does not
+set; it now divides by the cell it is quoting.

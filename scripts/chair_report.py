@@ -72,6 +72,7 @@ for v in ('front', 'left', 'back', 'top', 'three_quarter'):
         png(img, '%s %s h=%.1f mm' % (name, v, 1000 * href), '%s_%s_%s.png' % (TAG, v, 'colour' if col else 'clay'), col)
 
 # ---- numbers
+print('t=%.0fs views done' % (time.time() - t0), flush=True)
 R = {}
 R['pass'] = PASS; R['hash'] = H8; R['h_reference_mm'] = 1000 * href
 R['shading'] = dict(mode=SHADING, split_deg=(None if SHADING == 'flat' else (180.0 if SHADING == 'smooth' else SPLIT)),
@@ -106,9 +107,11 @@ def crease_cached(V_, F_, tag, inner=None):
         os.makedirs(CCACHE, exist_ok=True); json.dump(dict(cp=cp, faces=len(F_), mesh=key), open(fn, 'w'))
     return cp, extra
 
+print('t=%.0fs analyse done' % (time.time() - t0), flush=True)
 R['creases_global'] = {}
 for h, (V_, F_) in meshes.items():
     cp, _ = crease_cached(V_, F_, 'h%.1f' % (1000 * h)); R['creases_global']['%.1f mm' % (1000 * h)] = cp
+print('t=%.0fs global creases done' % (time.time() - t0), flush=True)
 # local joint (leg to seat underside, front-left leg) at finer cells
 lo, hi = (-0.300, -0.300, 0.340), (-0.070, -0.070, 0.500)      # mesh box; creases are counted only in the inner box below
 inner = ((-0.25, -0.25, 0.36), (-0.12, -0.12, 0.47))
@@ -148,6 +151,7 @@ meas['back_rake_deg_from_post_axis'] = float(np.degrees(np.arctan(sl_)))
 meas['loops_at_z0.65 (2 posts + slats)'] = int(FC.section(M, np.array([0, 0, 1.]), 0.65)['loops'])
 R['measured'] = meas
 
+print('t=%.0fs local creases done' % (time.time() - t0), flush=True)
 # ---- sections: x=0 through the seat centre (side), and plan at z=seat mid
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 fig, ax = plt.subplots(1, 3, figsize=(18, 7), gridspec_kw=dict(width_ratios=[1.0, 0.8, 1.0]))
@@ -164,6 +168,7 @@ ax[2].set_aspect('equal'); ax[2].set_title('plan section z = 0.434 (seat mid-thi
 fig.suptitle('%s   pass %d   %s   h = %.1f mm' % (name, PASS, H8, 1000 * href)); fig.tight_layout()
 fig.savefig(os.path.join(D, TAG + '_section.png'), dpi=90); plt.close(fig)
 
+print('t=%.0fs sections figure done' % (time.time() - t0), flush=True)
 # ---- joint detail: local mesh at the finest local h, two cameras
 hj = min(H_LOCAL); Vj, Fj = jm[hj]
 def cam_dir(d, up=(0, 0, 1)):
@@ -179,6 +184,7 @@ for lab, d in (('below_front_left', (0.55, -0.7, -0.45)), ('above_front_left', (
     for col in (False, True):
         png(img, 'leg-seat joint %s h=%.2f mm' % (lab, 1000 * hj), '%s_joint_%s_%s.png' % (TAG, lab, 'colour' if col else 'clay'), col)
 
+print('t=%.0fs joint renders done' % (time.time() - t0), flush=True)
 # ---- verdict line
 g = R['creases_global']; k = '%.1f mm' % (1000 * href); k2 = '%.1f mm' % (1000 * max(HS))
 cr = g[k]; cr2 = g[k2]
@@ -210,7 +216,7 @@ if os.path.exists(_sp):
         if _ss.get('min_separation'):
             _note = ('CELL RANGE: thinnest opposed pair %.2f mm = %.2f cells at h=%.1f mm (the finest cell on this sheet); '
                      'second cell h=%.1f mm. A PASS holds only over the cells it was measured at.' % (
-                         1000 * _ss['min_separation'], _ss.get('min_separation_cells') or 0.0, 1000 * href, 1000 * max(HS)))
+                         1000 * _ss['min_separation'], (1000 * _ss['min_separation']) / (1000 * href), 1000 * href, 1000 * max(HS)))
     _parts = textwrap.wrap(line, 148) + ([_note] if _note else [])
     _bh = 20 * len(_parts) + 14
     _out = _I.new('RGB', (_im.width, _im.height + _bh), (252, 252, 252))
