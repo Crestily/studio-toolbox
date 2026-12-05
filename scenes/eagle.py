@@ -50,7 +50,8 @@ TAIL_SCALE = float(os.environ.get('ETAL', '1.0'))
 SHAPE_ON = int(os.environ.get('ESHAPE', '1'))
 TAIL_FAN = int(os.environ.get('ETAILFAN', '1'))
 TAIL_DROOP = float(os.environ.get('EDROOP', '12.0'))
-WING_CHORD = tuple(float(x) for x in os.environ.get('ECHORD', '0.200,0.175,0.135,0.105').split(','))
+PRIMARIES = int(os.environ.get('EPRIM', '1'))
+WING_CHORD = tuple(float(x) for x in os.environ.get('ECHORD', '0.230,0.185,0.120,0.080').split(','))
 
 
 def _g(u, c, w):
@@ -82,7 +83,9 @@ def airfoil_unit(thick=0.15, camber=0.05, m=64, bone_at=0.30, te=0.0025):
     # A TRAILING EDGE OF FINITE THICKNESS BELOW A CELL. Closed to zero, the two surfaces meet on a line and a cell grid
     # renders that line as a staircase - the comb along the wing's trailing edge. A wall thinner than a cell is not
     # resolvable, so the edge reads smooth: the same rim-thinning law the vanes got, applied to a section instead.
-    yt = yt + 0.5 * te * (1.0 - xc)
+    # the offset GROWS toward the trailing edge (xc -> 1): written as (1 - xc) it vanished exactly where it was
+    # needed and left the edge closed to zero
+    yt = yt + 0.5 * te * xc
     # NORMALISED, AND THAT IS THE CONTRACT: the kernel scales the outline by the section's (w, h), so a unit outline
     # must span +-1 in BOTH axes for those numbers to mean what the section says. The thickness form's peak is
     # 0.075 chords at 15%, so an un-normalised 2*(yc +- yt) spans only 0.15 and the built wing comes out 6.7x too
@@ -517,10 +520,44 @@ def tail_fan(n=9, L=0.330, W=0.058, th=0.0012, gap=0.0002, spread=40.0, stagger=
     return out
 
 
+def wing_primaries(n=6, L=0.300, W=0.055, th=0.0012, gap=0.0002, spread=46.0, stagger=0.34, nu=18, nv=6):
+    """THE TIP BREAKS INTO PRIMARIES. A wing tip that ends on one smooth edge has no tip at all; five or six slots with
+    the outermost longest is the silhouette a bird of prey is recognised by. Same law as the tail fan: vanes in one
+    plane, separated in rank along that plane's normal by rank*(th + gap) so crossing is impossible by construction,
+    staggered lengths, rounded tips. Only the frame differs - the wing's plane is horizontal."""
+    out = []
+    for sgn in (1.0, -1.0):
+        p0 = np.array([WING_ROOT['hand'][0], sgn * WING_ROOT['hand'][1], WING_ROOT['hand'][2]])
+        p1 = np.array([WING_ROOT['wrist'][0], sgn * WING_ROOT['wrist'][1], WING_ROOT['wrist'][2]])
+        ax = (p0 - p1); ax /= np.linalg.norm(ax)
+        nrm = np.array([0.0, 0.0, 1.0])
+        lat = np.cross(nrm, ax) * sgn; lat /= np.linalg.norm(lat)
+        s = np.linspace(0.0, 1.0, nu)
+        q = np.linspace(0.0, 1.0, nv)
+        for i in range(n):
+            a = np.radians(-0.5 * spread + spread * i / (n - 1))
+            d = np.cos(a) * ax + np.sin(a) * lat
+            rank = (n - 1 - i)
+            off = nrm * (rank * (th + gap))
+            Li = L * (1.0 - stagger * i / (n - 1))
+            wq = W * (1.0 - 0.35 * s[:, None]) * (1.0 - 0.15 * (2 * q[None, :] - 1) ** 2)
+            tipf = np.where(s > 0.86, np.sqrt(np.clip(1.0 - ((s - 0.86) / 0.14) ** 2, 0.0, 1.0)), 1.0)
+            wq = wq * tipf[:, None]
+            P = (p0[None, None, :] + off[None, None, :] + s[:, None, None] * Li * d[None, None, :]
+                 + (q - 0.5)[None, :, None] * wq[:, :, None] * np.cross(d, nrm)[None, None, :])
+            Tv = th * np.sqrt(np.clip(1.0 - (2 * q[None, :] - 1) ** 2, 0, 1)) * (1.0 - 0.7 * s[:, None]) + 0.12 * th
+            out.append(_vane(P, Tv))
+    print('wing primaries: %d per wing, %.0f mm long (outermost) to %.0f mm (innermost), %.0f mm wide, %.0f deg spread'
+          % (n, 1000 * L, 1000 * L * (1 - stagger), 1000 * W, spread))
+    return out
+
+
 NET, V, F = build()
 EXTRA_PARTS = (eye_parts() if STAGE >= 2 else [])
 if STAGE >= 1 and TAIL_FAN:
     EXTRA_PARTS = EXTRA_PARTS + tail_fan()
+if STAGE >= 3 and PRIMARIES:
+    EXTRA_PARTS = EXTRA_PARTS + wing_primaries()
 if SOCKET > 0 and STAGE >= 2:
     for s2 in (1.0, -1.0):
         NET.cuts.append((np.array([0.196, s2 * EYE_Y, 0.431]),

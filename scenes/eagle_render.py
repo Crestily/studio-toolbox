@@ -120,7 +120,11 @@ def main():
     t = time.time()
     V, F = m.V, m.F
     print('mesh %d verts %d faces  built in %.1f s' % (len(V), len(F), time.time() - t))
-    lo, hi = V.min(0), V.max(0)
+    # THE FRAME INCLUDES THE EXTRA PARTS: feathers live outside the body mesh, and a bbox taken from the body alone
+    # crops the wing tips out of the picture (margins went negative at p40).
+    _all = [V] + [v for v, f in (getattr(m, 'EXTRA_PARTS', None) or [])]
+    lo = np.min([a.min(0) for a in _all], axis=0)
+    hi = np.max([a.max(0) for a in _all], axis=0)
     if box:
         q = [float(t) for t in box.split(',')]
         lo = np.array(q[0::2]); hi = np.array(q[1::2])
