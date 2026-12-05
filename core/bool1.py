@@ -1042,7 +1042,6 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
 
     Replaces drop_fins' index-only test where vertices are distinct: drop_fins removes 0 pairs on the tower mesh, which carries 10
     coincident faces (4 same-normal pairs + 1 cancelling pair at 0.0156 m2)."""
-    import itertools
     V, F = _asmesh(M)
     if len(F) == 0: return dict(sheet=[], fold=[], stacked=[], duplicate=[], partial=[], sliver=[], rejected=0, tol=0.0,
                                median_edge=0.0, median_area=0.0)
@@ -1050,29 +1049,33 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
     med = float(np.median(el)); tol = tol_factor * med
     cen = tri.mean(1); cr = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     ar = np.linalg.norm(cr, axis=1) / 2; nrm = cr / np.maximum(2 * ar, 1e-300)[:, None]
-    key = np.floor((cen - cen.min(0)) / max(tol, 1e-300)).astype(np.int64)
-    buckets = {}
-    for i, k in enumerate(map(tuple, key.tolist())): buckets.setdefault(k, []).append(i)
+    # CANDIDATES: a KD-tree on centroids at the tolerance. No grid, so there is no cell boundary for a true pair to fall across
+    # (the fault main named in the rounded-hash plan, and the reason the int64 flat key before it collided silently).
+    cand = cKDTree(cen).query_pairs(tol, output_type='ndarray') if len(F) > 1 else np.zeros((0, 2), np.int64)
     amed = float(np.median(ar)) if len(ar) else 0.0
     sheet = []; fold = []; stacked = []; dup = []; part = []; sliv = []; rejected = 0
-    for i in range(len(F)):
-        kx, ky, kz = key[i]
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for dz in (-1, 0, 1):
-                    for j in buckets.get((kx + dx, ky + dy, kz + dz), ()):
-                        if j <= i: continue
-                        if float(np.linalg.norm(cen[j] - cen[i])) > tol: continue
-                        tol_v = 0.1 * min(el[i].min(), el[j].min())
-                        if min(max(np.linalg.norm(tri[i] - tri[j][list(p)], axis=1)) for p in itertools.permutations(range(3))) > tol_v:
-                            rejected += 1; continue      # centroid near, triangles NOT the same triangle: sliver neighbourhood
-                        dot = float(nrm[i] @ nrm[j])
-                        if min(ar[i], ar[j]) < SLIVER_AREA_REL * amed: sliv.append((i, j, float(ar[i]))); continue
-                        if abs(ar[j] - ar[i]) > area_rel * max(ar[i], ar[j]): part.append((i, j, float(ar[i])))
-                        elif dot < -1 + 1e-6:
-                            sh = len(set(F[i].tolist()) & set(F[j].tolist()))
-                            (sheet if sh == 3 else fold if sh == 2 else stacked).append((i, j, float(ar[i])))
-                        elif dot > 1 - 1e-6: dup.append((i, j, float(ar[i])))
+    if len(cand):
+        pi, pj = cand[:, 0], cand[:, 1]
+        # DECISION, exact and vectorised: the vertex sets must agree within 10% of the shorter face's shortest edge, in some order
+        best = None
+        for perm in ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)):
+            d = np.linalg.norm(tri[pi] - tri[pj][:, list(perm)], axis=2).max(1)
+            best = d if best is None else np.minimum(best, d)
+        keep = best <= 0.1 * np.minimum(el[pi].min(1), el[pj].min(1))
+        rejected = int((~keep).sum())
+        pi, pj = pi[keep], pj[keep]
+        dot = np.einsum('ij,ij->i', nrm[pi], nrm[pj])
+        amax = np.maximum(ar[pi], ar[pj]); amin = np.minimum(ar[pi], ar[pj])
+        equal = (amax - amin) <= area_rel * amax
+        is_sliv = amin < SLIVER_AREA_REL * amed
+        shared = np.array([len(set(F[a].tolist()) & set(F[b].tolist())) for a, b in zip(pi.tolist(), pj.tolist())], np.int64) \
+            if len(pi) else np.zeros(0, np.int64)
+        for a, b, d_, eq, sl, sh, aa in zip(pi.tolist(), pj.tolist(), dot.tolist(), equal.tolist(), is_sliv.tolist(),
+                                            shared.tolist(), ar[pi].tolist()):
+            if sl: sliv.append((a, b, float(aa))); continue
+            if not eq: part.append((a, b, float(aa))); continue
+            if d_ < -1 + 1e-6: (sheet if sh == 3 else fold if sh == 2 else stacked).append((a, b, float(aa)))
+            elif d_ > 1 - 1e-6: dup.append((a, b, float(aa)))
     return dict(sheet=sheet, fold=fold, stacked=stacked, duplicate=dup, partial=part, sliver=sliv, rejected=rejected, tol=tol,
                 median_edge=med, median_area=amed)
 

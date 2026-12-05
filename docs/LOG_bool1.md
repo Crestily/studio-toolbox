@@ -823,3 +823,14 @@ WELD LAW, logged with its tolerance as part of the law and not as a footnote: 1e
 volume unchanged; 1e-5 x scale merges 236, 6 non-manifold, 12 flipped, volume -2.3e-04; 1e-4 x scale merges 2245, 24 non-manifold,
 48 flipped, volume -1.4e-02. A weld that joins the distinct vertices of a coincident pair does not repair the pair, it creates the
 non-manifold edge; and a weld is not volume-neutral.
+
+## 4:33 PM - the grid is gone: a KD-tree on centroids nominates, and the check is 12x cheaper
+
+The 26-neighbour grid worked but was slow (0.80 s on 70600 faces, 0.028 s on a 3060-face box union = 19% of a 0.146 s build, over
+the no-common-case-slowdown line). A cKDTree on centroids at the same tolerance has NO cell boundary at all, so the boundary fault
+main named cannot happen by construction, and it is C: tower 0.067 s (12x faster), fin union 0.008 s, box union 0.0026 s against a
+0.117 s build = 2.2%. The exact decision is vectorised too (six vertex permutations, one array op). Same answers before and after:
+tower fold 1 / sliver 1, fin union partial 1 / sliver 4, both tests ALL OK.
+
+DECISION ON THE GATE, made on the ratio as main asked: the check stays UNCONDITIONAL and prints every time. 2.2% of a small build
+and 0.067 s on 70k faces is affordable, and the tower is exactly the case a gate would have skipped - a clean result carrying a fold.
