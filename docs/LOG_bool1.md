@@ -2566,3 +2566,10 @@ produce a number, because arithmetic does not know what is on the body.
 
 NOT FIXED. Nothing changed tonight. The one-line change that would clear it is depth = wall + margin (or wall - margin) at the call site, but
 that changes the reveal depth in every window in the scene, so it is a decision, not a repair.
+
+## 8:27 PM - the second symptom is the SAME cause: the "2 duplicate faces" plane is the inner box's face too
+
+The x-,y+ failure reports duplicate faces "first near [-11.18, 5.0009, 53.6857]". x -11.18 is cx - hx + wall = -11.1847: the inner box's x- face,
+which is also every x- cutter's back face, because depth = wall. So both symptoms - the slivers at union_many level 7 and the duplicate faces in
+the cutter operand - sit on the same four planes: the inner box's four faces, each coincident with the back face of the cutters on that side.
+One cause, two places it gets caught.
