@@ -1205,3 +1205,42 @@ UNEXPLAINED AND NEXT: the render shows the hind hoof widening 41 -> 67 -> 80 px 
 section's own flare is 40 per cent over the whole 110 mm bone, so neither accounts for it. The
 next measurement is a per-foot vertical profile at 5 mm steps with the field and the mesh beside
 each other. No render until that is printed.
+
+## The mesh's flat sole is not short by a bias. It is short past a threshold.
+
+One hoof bone, the horse's own section, the ground plane named - the same field and the same
+extractor, with no blend to confuse either. The field's sole at z = 0.5 mm is 150.0 x 133.0 mm
+and the field does not know h.
+
+  h        verts   mesh fore-aft   shrink   shrink/h   mesh across
+  0.0400      40       40.0        110.0     2.75         0.0
+  0.0200     206      100.0         50.0     2.50        80.0
+  0.0100     898      120.0         30.0     3.00       100.0
+  0.0050    3708      147.2          2.8     0.56       132.0
+  0.0025   14654      148.6          1.4     0.56       132.0
+
+At h <= 0.005 the mesh is within 1.4 to 2.8 mm of the field and shrink/h is a constant 0.56 -
+converged. At h = 0.010 the same sole is 30 mm short, at 0.020 it is 50 mm short, and at 0.040
+the sole is 40 mm across, four cells. THE SHRINK IS NEITHER LINEAR IN h NOR ONE CELL PER SIDE:
+1.4, 2.8, 30, 50, 110 is a threshold between 0.005 and 0.010 where it jumps by a factor of ten.
+
+THE OBVIOUS CAUSE WAS TESTED AND REJECTED: the sole lies exactly on z = 0, which is a grid plane,
+so the plane was moved to 0.3, 1.1, 2.3 and 3.7 mm and all three cells re-run. The footprint did
+not move - 100.0 x 80.0 at every offset at h = 0.020, 120.0 x 100.0 at h = 0.010, 144.2 x 132.0
+at h = 0.005. A SURFACE ON A GRID PLANE IS NOT THE PROBLEM; h is the only variable.
+
+THE LAW, and it applies to every size check in the tree: A FLAT FEATURE READS SHORT BY AN AMOUNT
+THAT GROWS AS THE CELL COARSENS, AND PAST A THRESHOLD IT IS NOT A MEASUREMENT. At h = 0.010 a
+149 mm sole reads 20 per cent short - more than the whole 15 per cent acceptance budget - so a
+declared-versus-measured size check at that resolution is decided by the cell and not by the
+shape. Same class as the pairing that reads an 8.30 mm wall as 10.04: a number that looks like a
+measurement and is a property of the instrument.
+
+The correction is the table above, quoted with its h and never as a percentage, and it belongs
+beside any size check that uses it rather than in this log. Interpolating the crossing is the
+other option and it probably does not help the coarse end, because the loss is a threshold in
+how a rim is sampled and not an error in where one crossing is placed.
+
+Also settled here: FIELD for the analytic sole, MESH for anything a picture can show, and the
+whole-horse mesh at h = 0.010 (128 mm) differs from the isolated bone's (120 mm) only because
+the pastern's blend adds material the isolated bone does not have. Three numbers, three objects.
