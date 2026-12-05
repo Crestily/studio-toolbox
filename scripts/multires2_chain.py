@@ -283,6 +283,15 @@ def main():
         rows.append(cut_row('control: no fine band', 4, Vt4, Ft4, lambda Vt: band1(Vt) + band2(Vt)))
     if 'none' in want:
         rows.append(cut_row('control: no detail at all', 4, Vt4, Ft4, lambda Vt: np.zeros(len(Vt))))
+    # THE CONTROLLED SWEEP the log queues: four surface states at ONE triangle count, so "more triangles", "more curvature"
+    # and "two bands interacting" are separated instead of moving together. Split across two runs because each level-4 row
+    # spends tens of seconds inside the engine's retries.
+    if 'sweep1' in want:
+        rows.append(cut_row('sweep: no detail', 4, Vt4, Ft4, lambda Vt: np.zeros(len(Vt))))
+        rows.append(cut_row('sweep: 0.25 alone', 4, Vt4, Ft4, lambda Vt: band2(Vt)))
+    if 'sweep2' in want:
+        rows.append(cut_row('sweep: broad alone', 4, Vt4, Ft4, lambda Vt: band1(Vt)))
+        rows.append(cut_row('sweep: broad + 0.25', 4, Vt4, Ft4, lambda Vt: band1(Vt) + band2(Vt)))
     print('   carrier  level  tris    boolean s   verdict    faces lost   unrecorded surface change')
     for r in rows:
         print('   %-22s L%-4d %-7d %9.2f   %-9s %12s   %s   %s'

@@ -389,3 +389,49 @@ NOT COVERED: one extrusion at one face, at one height; nearest point on the old 
 and not the only one (a closest-point-on-the-old-BASE transfer, or a harmonic map, were not tried); re-synthesis is measured on
 analytic bands, so its cost is a lower bound; no boolean in this run, so the transferred-field bodies were checked by
 `bool1.check` only and no loss record was read because no body was cut; no unit.
+
+### The falsified prediction, stated as the headline, with the corrected reasoning beside it
+
+I predicted the projection floor would be above 0.5 relative on the 0.09 band. Measured: 1.12e-02 at L2 and 6.40e-03 at L3.
+Two orders of magnitude out, on all three bands, in the same direction (broad predicted below 1e-2, measured 1.32e-2 at L2 and
+4.81e-3 at L3; 0.25 predicted order 1e-1, measured 2.25e-2 and 1.77e-2).
+
+A PROJECTION IS NOT A RESAMPLING AT A COARSER RATE. That was the error in the reasoning, and it is the reasoning anyone would
+have given: "the band is finer than the sampling, so a projection cannot beat the sampling". But the projection is not
+sampling anything - it finds the nearest point on the surface that exists and reads the field there, so it recovers the field
+the surface ACTUALLY HAS, including whatever the sampling already aliased, to about 1e-2. The sampling loss is a different
+number - the representation error measured in the section above - and the transfer does not charge it a second time. The floor
+is therefore not where detail dies, and that sentence replaces the assumption that used to be in the design.
+
+### Two different failures in the edited region, and only one of them is a loss
+
+In the edited region the detail is not killed, it is DISPLACED: amplitude 1.87 and 1.81 at L2 (correlation 0.088 and 0.292),
+2.47 and 3.00 at L3 (correlation 0.512 and 0.167) on the 0.25 and 0.09 bands. Amplitude at or above its authored value with
+correlation near zero is the ALIASING SIGNATURE - the energy is conserved and the structure is lost, the same signature the
+carrier itself shows below Nyquist (correlation 0.055 and 0.250 in the section above). That is a different failure from a band
+whose amplitude is attenuated, and the fix is different too: an aliased band has to be re-synthesised on the edited region,
+whereas an attenuated one only has to be scaled. No band in this run is attenuated by the transfer - every failure here is
+displacement, and the broad band is not even displaced (0.401 relative, correlation 0.954).
+
+### Three things settled by this run
+
+1. THE FLOOR IS NOT WHERE DETAIL DIES. The projection recovers 4.8e-3 to 2.3e-2 on every band at every carrier; the loss is in
+   the edited region, at 1.8-3.0 relative.
+2. THIS IS A DEFORMATION TOOL. A vertex-moving edit carries the detail to 3e-15. An edit that changes topology needs a
+   transfer plus a re-synthesis on the touched region. Those are different products and the roadmap should say which one it is
+   promising.
+3. THE COST IS TRANSFER-DOMINATED, AND THE TRANSFER IS QUADRATIC IN DENSITY: 0.58-0.68 s at L2 against 8.2-9.4 s at L3, about
+   14x for 4x the triangles. Re-synthesis of the edited region is 0.000029 s and 0.000055 s. The intuition that re-synthesising
+   detail is the expensive part of an edit is wrong by four orders of magnitude here.
+
+### The controlled boolean sweep, two rows of four
+
+The sweep the log queued is running at a fixed 27,648 triangles, so surface variation is the only variable. Measured so far,
+same cutter, loss record read from stdout and stderr:
+
+    sweep: no detail      SOLID    2 faces lost, 3 unrecorded (-1.109585e-05)   36.25 s
+    sweep: 0.25 alone     REFUSED  12 boundary edges, first bad edge [0.5104539678672829, -0.15000000000000002, 0.5371689364013088]   53.65 s
+
+The remaining two rows - broad alone, and broad plus 0.25 - are queued, not inferred. Note the refusal's bad edge is at a
+DIFFERENT place from the earlier two-band refusal (0.5105, -0.15, 0.5372 against 0.9677, -0.15, 0.1339), so the sweep is
+producing different defects, not the same defect at a different count.
