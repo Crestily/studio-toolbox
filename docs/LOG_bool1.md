@@ -3524,3 +3524,21 @@ class, and it is a different change from the guard.
 
 THE OPERANDS ARE ONE DECISION STALE (OPEN_H 1.20; the decision is 1.00). The failure reproduces on them, so the reproduction is real. Re-run
 on the 1.00 meshes when they arrive; the numbers to compare are 33 raw and 45 before the guard.
+
+## 12:14 AM - CORRECTION TO THE z = 32.4 CLAIM IN THE 12:12 SECTION
+
+Re-ran the same raw call on the same operands (87.7 s, 360277 faces / 33 bnd / 0 nm) and read every boundary edge endpoint instead of the
+clustered sites:
+
+  66 boundary edge endpoints. 14 at z = 32.400000 exactly. The rest at z = 32.761272, 32.789522, 33.181246, 33.308850, 33.575670,
+  33.575727, 33.589339, 33.589469, 33.600000 ...
+
+THE EDGES SPAN THE FULL CUTTER HEIGHT. 32.400000 is the cutter's bottom plane and 33.600000 its top plane (its vertices are exactly
+{32.4, 33.0, 33.6}). So the 12:12 statement "every site is at z = 32.4" is true of the four sites `_defect_sites` reports and FALSE of the
+edges; `_defect_sites` clusters, and the four cluster centres landed on the floor.
+
+WHAT SURVIVES: there are ZERO stone faces in the plane z = 32.400 (checked on all 360,000), so the tunnel floor is a plane the cut itself
+creates and the failure sits on it, not on a pre-existing coplanar contact. WHAT DOES NOT SURVIVE: "every edge is on that one plane". Correct
+statement: the edges are on the cutter's floor and head planes and between them - on the tunnel's own new surfaces.
+
+The third class stands. The single-plane phrasing does not.
