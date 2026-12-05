@@ -3774,3 +3774,21 @@ GATE STAMP (parent, 11:20): a gate stamp that says matched is evidence only if s
 statement about the scoper, not about the change.
 STANDING LIMITATION, unchanged and not owed: the near-180 antiparallel crevice case is exercised by no real body - horse reaches 110,
 chair spine reaches 157 only as tilted piercing - and it is an untested edge, not a gap owed.
+
+## 2026-12-05 11:24 - THE CHAIR EXPORT CHANGED UNDER THE 11:12 NUMBERS: SEAT-BACK READS 97.0 mm, NOT 84.3 mm (same verdict)
+Cause: origin/main moved while the pin was being built. 3b8d7e0 collapses the singular corner cell and moves the rims (seat B 0.60,
+back B 0.75 at wall 24); 9ef81e8 re-exports data/desk_chair. seat.npz and back.npz are now 20716 triangles each (were 20732). The 11:12
+entry measured the PREVIOUS export. Re-read on the export at HEAD, same instrument, same three levels, both directions:
+ seat -> back SEPARATED, min|d| 96.966 mm at x 0.0247 y -0.1804 z 0.4807. back -> seat SEPARATED, min|d| 96.965 mm at x 0.0295 y -0.2251 z 0.5691.
+WHAT THAT NUMBER IS: both directions report ZERO candidate triangles (valid 0, h None) - nothing of A lies within the 30 mm band of B - so
+the value is the exact distance from the A vertex nearest B taken over the whole body. It is an upper bound by vertex sampling, not a
+surface distance, and the three "levels" are that one number copied three times, not three refinements. The 11:12 84.27 mm had the same
+shape (it was already called an upper bound there). Identical rows across "levels" here are legitimate and still indistinguishable from a
+bug by eye: the pin's identical-outputs guard exists for exactly that ambiguity.
+12 mm of movement in a separation with the verdict unchanged. That is what a rim change does to a pair that never met.
+JUNCTIONS UNCHANGED IN KIND on the new export: seat<->spine CROSSING, finest flips 394 (spine->seat 694), nu pctl [39.2, 42.9, 86.6, 134.4,
+145.5], frac>120 0.414, frac<60 0.416. spine<->back CROSSING, finest flips 360 (back->spine 254), nu pctl [20.7, 30.5, 87.7, 151.5, 155.0],
+frac>120 0.378. Bimodal both, both directions agree within 2 deg on every percentile. Real-body crevice coverage stands; the near-180
+antiparallel case still is not exercised (highest 155, as tilted piercing).
+WITHDRAWN IN PLACE: the 84.27 / 84.26 mm seat-back separation above. It described the export that was at HEAD at 11:12, which is no longer
+the body at HEAD. Anyone confirming that separation against a stale mesh would confirm a number for a body that no longer exists.
