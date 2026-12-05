@@ -2126,3 +2126,23 @@ budget it buys that by shrinking the crown. Restoring the crown with more nodes:
 Best candidate so far: 24k nodes at rate 0.80 - crown height within 7 per cent of the original, occupancy doubled
 (2.3 -> 4.5), density +50 per cent (11.57 -> 17.36 m/m2). Target 30-60 still 1.7x away, so the next axis is rate at
 fixed crown size, not budget.
+
+## Rate paired with the budget that restores a 12 m crown: where occupancy stops
+Every candidate is (rate, budget, crown H, occupancy, density), because a result that took two numbers must not be
+attributed to one:
+  rate  budget  built nodes  branches  length    crown H  footprint  occupancy  m/m2   m/m3
+  0.40   12,000    12,294     1,492      983.0    12.12 m    84.9 m2     2.3%    11.57  0.95
+  0.80   24,000    24,555     2,654    1,981.5    11.32 m   114.1 m2     4.5%    17.36  1.53   <- best
+  1.20   36,000    36,161     4,569    2,854.2    11.50 m   170.7 m2     3.4%    16.72  1.45
+  1.60   48,000    26,561     3,919    2,047.6     9.52 m    93.8 m2     3.4%    21.84  2.29
+OCCUPANCY STOPS AT 4.5 PER CENT and falls back to 3.4 at higher rates. The reason is visible in the footprint column:
+past rate 0.80 the laterals crowd the same parents, so length grows 1,981 -> 2,854 m while the footprint grows 114 -> 171
+m2 and then collapses to 94 m2. Length per unit area keeps climbing (to 21.84) but the crown is being filled by
+concentrating shoots, not by spreading them: occupancy is a distribution measure, not a length measure, and it turns over
+before the density does.
+A STRUCTURAL LIMIT FOUND: at rate 1.60 with a 48,000 node budget the build STOPPED at 26,561 nodes. The growth exhausts
+before the budget does, so above some rate the node budget is no longer the binding constraint - max_order, the per-lineage
+fork budget or the attractor shell is. That has to be identified before any further rate is tried, or every candidate
+above it is measuring the same ceiling.
+KNOB MADE LOUD: fork_len now raises when set while the lateral-density law is active, and TIP_FORK is out of the working
+config. Verified: the normal build is byte-identical (983.0 m, 1,492 branches) and TIP_FORK=0.85 raises.
