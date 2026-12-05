@@ -2532,3 +2532,58 @@ the range it was measured over.
 **And the wording rule that goes with it: a number at an instrument's floor is quoted WITH the floor.** The
 shoulder's 11.3 degrees over 20 mm is at the 2 mm z grid's resolution floor, not above it, and the sentence that
 quotes it says so.
+
+## 2026-12-04 20:43 - Entry 4's last clause: the neck's width does NOT step - it tapers 240.0 to 115.0 mm over 190 mm
+
+The other reading of "the neck reads as a tube socketed into the barrel" is a step in WIDTH. `core/neck1.py`
+measures the body's widest y-extent over z levels 1.00-1.70 m, every 10 mm in x from 0.300 to 0.950, at FILLET 0.75
+against 0.0. That is the silhouette seen from above, which is the view a socketed tube would show in.
+
+| x mm | width 0.75 | width 0.0 | diff | widest at z |
+|---|---|---|---|---|
+| 320 | 240.0 | 240.0 | 0.0 | 1.15 |
+| 400 | 230.0 | 230.0 | 0.0 | 1.10 |
+| 430 | 205.0 | 200.0 | +5.0 | 1.10 |
+| 440 | 195.0 | 175.0 | **+20.0** | 1.15 |
+| 460 | 180.0 | 175.0 | +5.0 | 1.25 |
+| 500 | 170.0 | 170.0 | 0.0 | 1.25 |
+| 560 | 150.0 | 150.0 | 0.0 | 1.25 |
+| 600 | 115.0 | 115.0 | 0.0 | 1.20 |
+| 700 | 80.0 | 80.0 | 0.0 | 1.50 |
+
+**Prediction, and what it did.** P1 (the widest width falls from at least 250.0 mm on the barrel to under 160.0 mm
+on the neck, over less than 100 mm of x) is REFUTED ON BOTH CLAUSES: the barrel is 240.0 mm, not 250.0, and the
+fall takes 190 mm of x (x 0.400 to 0.590), not 100. P2 (the largest 40 mm change in width is larger at FILLET 0.0,
+because the fillet softens the step) HELD: 55.0 mm at x 0.420 against 40.0 mm at x 0.430, ratio 1.37. P3 (beyond
+x 0.750 the two profiles agree within 2 mm) HELD to 0.0 mm over 21 stations. Must-not-move: the barrel's widest
+width is 240.0 mm at x 0.320 at both settings.
+
+**What it says.** The body narrows from 240.0 mm at the barrel to 115.0 mm at x 0.600 over 190 mm of length, which
+is 0.66 mm of width per mm of x - a cone, not a socket. The fillet's whole contribution to this silhouette is
++20.0 mm at x 0.440 and +5.0 mm at three neighbouring stations; everywhere else in 650 mm it is exactly 0.0 mm. So
+the neck does not read as a socketed tube because of its width either.
+
+## Entry 4 closed: both clauses, and neither one is a defect in the geometry
+
+- **The dip**: refuted. No local minimum in the top line at the scene's setting anywhere in x 0.400-1.000.
+- **The bend**: measured at 0.200 over 20 mm, which is 11.3 degrees AT the instrument's resolution floor, and it is
+  the fillet's own ramp (FILLET 0.0 holds 1.000 at the same place).
+- **The width step**: refuted. A 190 mm taper from 240.0 to 115.0 mm, with the fillet adding at most 20.0 mm.
+- **The one hard bend that does exist** is at x 0.930 - 1.400 over 20 mm, 54 degrees - and it is identical at both
+  fillet settings, so it is the sections' and it is at the HEAD end, not the shoulder.
+
+**So entry 4 is closed with NO defect found by these instruments, and that is the claim, not a bigger one.** What
+it says is that the top line and the width do not contain a dip or a step. It does not say the render is clean: the
+crest bend at x 0.930 is real and 54 degrees, the shoulder's ramp is 11.3 degrees at the floor, and a defect that
+shows in a picture but not in either of these two measurements would need a third instrument - curvature in the
+direction these do not sample, or the render path itself, which is where entry 6's two dark pixels already went.
+
+## Law, the fifth route: A PREDICTION THAT NAMES A NUMBER THE CODE DOES NOT PRODUCE CANNOT BE REFUTED BY ANY RUN
+
+The tail run's must-not-move named "the section's root radius, 55.0 mm". The scene's tail_section(0.0) returns
+72.3 mm, because its swell term is non-zero at u = 0; 55.0 mm is the base coefficient. The run then printed 72.9 mm
+and the prediction was neither held nor refuted - it was about a number nothing computes. The four routes already
+banked tonight are a stale citation, a caption that outlives its number, an instruction that describes a different
+job, and a seed that carries a withdrawn value. This is the fifth, and it is the only one that can happen with
+nobody having said anything untrue: check every named constant in a prediction against what the function actually
+returns BEFORE writing it down.
