@@ -97,6 +97,25 @@ chk('the raw pair count is the search radius, not the threshold: it exceeds the 
 chk('chunk size does not move the answer',
     got1['min_separation'] == ref1['min_separation'] and got2['min_separation'] == ref2['min_separation'])
 
+# THE RESULT ITSELF, NOT ONLY THE AGREEMENT. Everything above pins the driver against the instrument; two wrong things
+# agreeing would pass all of it. What was unprotected is the stair's own floor number: the threshold (which is the 40 mm
+# plate, because the threshold IS the mesh's median edge), the word at two sample counts, the count of pairs, and the
+# closest approach - asserted as the distance, not as the ratio, because a ratio is recomputed from whatever pair set
+# the next change produces and the distance is the thing that was measured.
+STAIR = os.path.join(os.path.dirname(_HERE), 'renders', 'stair_rail', 'p01_1a8318f6', 'mesh_stair_coarse.npz')
+chk('the saved stair mesh is present', os.path.exists(STAIR), STAIR)
+if os.path.exists(STAIR):
+    Ms = SMC.load_mesh(STAIR)
+    for n_s, word in ((60000, 'UNPROVEN'), (95000, 'PASS')):
+        g = SMC.chunked(Ms, n_s, 2000000, verbose=False)
+        chk('stair n %d: the word is %s' % (n_s, word), g['verdict'] == word, g['verdict'])
+        chk('stair n %d: the threshold is 40.0000 mm' % n_s, abs(g['threshold'] - 0.040000) < 5e-7,
+            '%.4f mm' % (1e3 * g['threshold']))
+        chk('stair n %d: nothing is closer than the threshold' % n_s, g['n_pairs'] == 0, '%d pairs' % g['n_pairs'])
+        chk('stair n %d: the closest opposite-facing pair is the plate itself, 40.000 mm' % n_s,
+            g['min_separation'] is not None and abs(g['min_separation'] - 0.040000) < 5e-6,
+            '%.4f mm' % (1e3 * g['min_separation']))
+
 # the sizing is the instrument's own, so a sample count it would clip is clipped here too
 thr, n_eff, sp = SMC.sizing(M1, 120000)
 chk('sizing clips to the instrument default', n_eff <= 120000 and n_eff >= 20000, 'n_eff %d' % n_eff)

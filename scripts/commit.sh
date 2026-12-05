@@ -60,6 +60,7 @@ mask() { sed "s#$(cat "$TOKEN_FILE")#***#g"; }
 G=(git -C "$ROOT" -c user.name="$NAME" -c user.email="$MAIL")
 export GIT_TERMINAL_PROMPT=0
 
+tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | git hash-object --stdin; } | git hash-object --stdin ); }
 BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
 "${G[@]}" add -A
 if ! "${G[@]}" diff --cached --quiet -- docs/LOG.md; then
@@ -129,8 +130,41 @@ elif [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/pins.py" ]; then
   # around it. The pass line says how many were skipped, so a scoped pass never reads as a full one. STUDIO_PINS_SCOPE=all runs everything.
   _scope_arg="--scope origin/main"
   [ "${STUDIO_PINS_SCOPE:-}" = "all" ] && _scope_arg=""
+  # THE PIN SET RUNS AS UNITS, NOT AS ONE INVOCATION. --gates was 114 s of wall (26 s mesh + 88 s scoped pins) against a 118 s call
+  # window: a four-second margin on a box that swings 2.1x on the same binary is a coin flip with a green face on it. Each unit gets
+  # its own invocation and its own bound, and a unit whose annotated cost is within 30 per cent of the window is REFUSED by pins.py
+  # before it runs (exit 8) rather than killed mid-way.
+  _units="${STUDIO_PIN_UNITS:-3}"
+  _budget="${STUDIO_GATE_BUDGET:-85}"
+  # RESUMABLE, A UNIT PER INVOCATION'S WORTH OF WALL. One --gates call was 114 s against a 118 s window. Each unit is well inside it, so
+  # a unit that hangs is the only thing lost, and a unit whose annotated cost is within 30 per cent of the window is refused by pins.py
+  # before it starts. The state file remembers which units ran ON THIS TREE: another tree resets it, and --push cannot happen until every
+  # unit has run, because the stamp is only written when the set is complete.
+  _state="$ROOT/.git/pin_units_state"
+  _ts="$(tree_stamp)"
+  if [ ! -s "$_state" ] || [ "$(head -1 "$_state")" != "$_ts" ]; then printf '%s\n' "$_ts" > "$_state"; fi
+  _t_pin_start=$(date +%s)
   _pin_rc=0
-  pin_out="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check $_scope_arg 2>&1)" || _pin_rc=$?
+  pin_out=""
+  for _u in $(seq 1 "$_units"); do
+    grep -qx "$_u" <(tail -n +2 "$_state") && continue
+    if [ $(( $(date +%s) - _t_pin_start )) -ge "$_budget" ]; then
+      echo "PIN UNITS: ${_budget}s budget reached, unit(s) still to run. Run --gates again - it resumes where it stopped." >&2
+      break
+    fi
+    _one="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check $_scope_arg --group "$_u" --of "$_units" 2>&1)" || _pin_rc=$?
+    pin_out="${pin_out}${_one}
+"
+    [ "$_pin_rc" = "0" ] && printf '%s\n' "$_u" >> "$_state"
+    [ "$_pin_rc" = "0" ] || break
+  done
+  _pin_rc=${_pin_rc:-0}
+  _missing="$(comm -13 <(tail -n +2 "$_state" | sort -n) <(seq 1 "$_units" | sort -n) | tr '\n' ' ')"
+  if [ "$_pin_rc" = "0" ] && [ -n "$_missing" ]; then
+    printf '%s\n' "$pin_out" | grep -E '^ALL OK|^GROUP' | tail -2
+    echo "GATES INCOMPLETE: pin unit(s) ${_missing}have not run on this tree. Run --gates again to finish them; --push refuses until every unit has run, because the stamp is only written on a complete set." >&2
+    exit 0
+  fi
   if [ "$_pin_rc" = "7" ]; then
     printf '%s\n' "$pin_out" | tail -4 >&2
     echo "PUSH BLOCKED BY A TIMEOUT (exit 7), NOT BY A WRONG NUMBER. Nothing about the timed-out file(s) above was measured; the box is shared (nproc $(nproc 2>/dev/null || echo '?'), load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')). Re-run that file alone - 'python3 scripts/pins.py --check --group K --of N' runs one unit - and push when it is green." >&2
@@ -150,7 +184,6 @@ fi
 
 # THE STAMP: what the gates were run on. --push refuses when the tree has moved since, because a gate that ran on a different tree
 # is a gate that ran on nothing. The escape exists (--allow-drift) and it is RECORDED in the push line, rather than impossible.
-tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | git hash-object --stdin; } | git hash-object --stdin ); }
 
 if [ "$MODE" = "gates" ]; then
   tree_stamp > "$STAMP"

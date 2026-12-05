@@ -562,9 +562,13 @@ The 120000 row of the entry above is now reproducible from the repo instead of f
   --check running formcheck1.sheet_separation itself at the same n and diffing every reported field.
 - renders/stair_rail/p01_1a8318f6/mesh_stair_coarse.npz - the body the floor was measured on (parts['stair'], 3455 verts,
   6906 tris), so the number can be re-read without rebuilding.
-- core/test_sheet_min_chunked.py, in scripts/pins.txt (3 s): a 2.0 mm wall against a 1.0 mm threshold must PASS, a 0.5 mm
+- core/test_sheet_min_chunked.py, in scripts/pins.txt (7 s): a 2.0 mm wall against a 1.0 mm threshold must PASS, a 0.5 mm
   wall must FAIL, and the chunked path must agree with the instrument on all 7 fields in both, with the pair set split
-  across 655 chunks in the failing case.
+  across 655 chunks in the failing case. It also pins THE RESULT, not only the agreement: on mesh_stair_coarse.npz it
+  asserts the word at n 60000 (UNPROVEN) and at n 95000 (PASS), the threshold at 40.0000 mm, zero pairs, and the closest
+  opposite-facing pair at 40.000 mm - asserted as the DISTANCE, because the ratio is recomputed from whatever pair set a
+  later change produces and the distance is what was measured. Two things agreeing would have passed a pin that only
+  compared them; the number neither of them was compared against is now watched.
 
 Re-read through the script from the saved file: n 60000 UNPROVEN, spacing 20.6337 mm, ratio 1.939, min_sep 40.0000 mm;
 n 95000 PASS, spacing 16.3980 mm, ratio 2.439, min_sep 40.0001 mm - both AGREE with the instrument on all 7 fields; n 120000
@@ -575,6 +579,12 @@ the count inside WIDE*thr = 3*thr, not inside thr. On the thin-wall pin that is 
 inside the threshold. The driver keeps the instrument's field verbatim so the diff can see it, and reports the count the
 name describes separately as 'pairs_inside_threshold'. A count carries three names - what it counts, the stage and the
 instrument - and this one has carried the wrong first name since it was written.
+
+AND THIS IS WHY THE FLOOR PASS SURVIVES IT: the field counts inside 3*thr = 120 mm, so this body's zero is a zero inside
+120 mm, not inside 40. A zero at the wider window implies a zero at the narrower one, so the verdict is not merely
+unaffected by the misnaming - it stands on a STRICTER condition than the words claim. Read the PASS as stronger than its
+own label, not as suspect. (The instrument's field is left as it is; renaming it would change the vocabulary every caller
+reads, for a fault whose only cost is this paragraph.)
 
 Also stamped, not rewritten: renders/stair_rail/p01_1a8318f6/report.md now opens with SUPERSEDED, naming hash 2d995239 and
 25722 tris and pointing at fourview/fourview.json. Its verdict line still says what the pre-repair study found at 15:33;
