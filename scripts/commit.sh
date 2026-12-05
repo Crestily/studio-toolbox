@@ -256,9 +256,6 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   _t_gates_start=$(date +%s)
   _ts="$(tree_stamp)"
   if [ ! -s "$_state" ] || [ "$(head -1 "$_state")" != "$_ts" ]; then printf '%s\n' "$_ts" > "$_state"; fi
-  if [ "${STUDIO_PINS:-on}" = "off" ]; then
-    echo "NOTE: PIN GATE SKIPPED (STUDIO_PINS=off). The pins were NOT run for this push." >&2
-  fi
   _estline=""
   for _u in $_seq; do _estline="${_estline} ${_u}~$(_est_of "$_u")s"; done
   echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates from measurement). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
@@ -359,6 +356,35 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   [ -n "$_pin_out" ] && printf '%s\n' "$_pin_out" | tail -1
 fi
 
+# A BYPASS MUST NOT BE IDENTICAL TO A GATE IN THE RECORD. STUDIO_PINS=off printed one line to a terminal and left nothing in the
+# commit, and in --push mode it printed NOTHING AT ALL - the gates block above is skipped when the mode is push, so the note lived
+# in the one path a bypassing agent does not take. A bypassed push was therefore indistinguishable from a gated one to anyone
+# reading the log afterwards, and the agent that took it had to say so in prose for it to exist at all.
+# The plan executes nothing (it reads the cost table and the diff), so the bypass now ENUMERATES what it skipped: every unit and
+# every pin in it, on stderr AND in the commit body. Warning only, exit code unchanged - a record, not a block.
+BYPASS_NOTE=""
+if [ "${STUDIO_PINS:-on}" = "off" ]; then
+  _bp_plan="$(cd "$ROOT" && STUDIO_WINDOW=118 timeout 20 python3 scripts/pins.py --plan --of "${_units:-3}" 2>&1)"
+  _bp_rc=$?
+  _bp_body="PIN GATE BYPASSED (STUDIO_PINS=off): no pin unit ran for this commit."
+  if [ "$_bp_rc" = "0" ] && printf '%s\n' "$_bp_plan" | grep -q '^group '; then
+    _bp_body="${_bp_body}"$'\n'"$(printf '%s\n' "$_bp_plan" | awk '$1=="group"{split($2,a,"/"); printf "DID NOT RUN: unit pin%s (~%s s):", a[1], $3; for(i=5;i<=NF;i++) printf " %s", $i; printf "\n"}')"
+  else
+    _bp_body="${_bp_body}"$'\n'"DID NOT RUN: the whole pin set (the plan itself failed: $(printf '%s' "$_bp_plan" | head -1))"
+  fi
+  printf '%s\n' "$_bp_body" >&2
+  if [ "${COMMITTED:-0}" = "1" ]; then
+    if "${G[@]}" commit -q --amend -m "$MSG" -m "$_bp_body"; then
+      echo "RECORDED: the bypass is in the commit body at $(git -C "$ROOT" rev-parse --short HEAD), not only in this terminal." >&2
+    else
+      echo "WARNING: the commit body could NOT be amended with the bypass record. The bypass exists in this terminal only." >&2
+    fi
+  else
+    echo "NOTE: this run made no commit, so no commit body carries the bypass. It is in this terminal and in the push line." >&2
+  fi
+  BYPASS_NOTE=" [PINS BYPASSED: STUDIO_PINS=off, no pin unit ran, see the commit body]"
+fi
+
 # THE STAMP: what the gates were run on. --push refuses when the tree has moved since, because a gate that ran on a different tree
 # is a gate that ran on nothing. The escape exists (--allow-drift) and it is RECORDED in the push line, rather than impossible.
 
@@ -411,7 +437,7 @@ if [ ! -s "${TOKEN_FILE:-}" ]; then
   exit 2
 fi
 TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
-if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then PUSHED="1"; echo "pushed to $BRANCH: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0; fi
+if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then PUSHED="1"; echo "pushed to $BRANCH: $MSG${DRIFT_NOTE:-}${BYPASS_NOTE:-}"; post_push_checks; exit 0; fi
 mask < "$ERR" >&2
 
 if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
@@ -454,7 +480,7 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
       echo "RETRY $try rebased onto origin/$BRANCH (was $(git -C "$ROOT" rev-parse --short "$PRE2"))" >&2
     fi
     if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then
-      PUSHED="1"; echo "pushed to $BRANCH after $try attempts: $MSG${DRIFT_NOTE:-}"; post_push_checks; exit 0
+      PUSHED="1"; echo "pushed to $BRANCH after $try attempts: $MSG${DRIFT_NOTE:-}${BYPASS_NOTE:-}"; post_push_checks; exit 0
     fi
     mask < "$ERR" >&2
     if ! grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
