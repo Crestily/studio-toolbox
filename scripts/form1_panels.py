@@ -35,6 +35,7 @@ H = float(sys.argv[1]) if len(sys.argv) > 1 else 0.0045
 GAP = float(sys.argv[2]) if len(sys.argv) > 2 else 0.018
 DEPTH = float(sys.argv[3]) if len(sys.argv) > 3 else 0.009
 COVE = float(sys.argv[4]) if len(sys.argv) > 4 else 2.0 * H   # cove radius; 0 = hard max
+WIDEN = 0.83        # MEASURED widening of a cove as a fraction of its nominal radius (2x2: 1.50 mm at k = 9.00 mm)
 STATIONS = 3                     # ring seams at 1/(STATIONS+1) .. STATIONS/(STATIONS+1) of the body's x extent
 
 m, repE, Vf, clear = ENV.build()
@@ -192,7 +193,7 @@ def carve(Q):
     # A SMOOTH UNION WITH RADIUS k MOVES THE FEATURE'S EDGE BY ABOUT k, so the tube is built SHORT by the cove radius:
     # the finished lip is what the declared gap describes, not the hard-geometry edge. Measured without this
     # correction: 46.5 mm median opening for a declared 18.00 mm, min 33.0 - the cove had widened both lips by 9 mm.
-    tube = max(0.5 * GAP - COVE, 0.5 * H)
+    tube = max(0.5 * GAP - WIDEN * COVE, 0.5 * H)
     groove = np.maximum(d - tube, -(g + DEPTH))               # inside the tube AND within `depth` of the surface
     return smax(g, -groove, COVE) if COVE > 0 else np.maximum(g, -groove)   # cove at both lips and at the floor
 

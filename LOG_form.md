@@ -955,3 +955,33 @@ number attached to it.
 Two things this changes in the scene: the cove floor of two cells has to be enforced in the panels scene as it is in
 the plate scene (I dropped it when wiring the sweep argument, which is how a 1.00-cell cove got built at all), and the
 gap correction becomes gap/2 - 0.83*COVE with the coefficient measured, not the parameter.
+
+## 18:48 the residual table, computed: no single coefficient, and the correction is a one-step solve
+
+Every row measured the same way (fan-min perpendicular walk, 10 stations per seam, 4 seams), tube = gap/2 - cove
+(WIDEN never took effect - the tube line still carries the nominal cove, so every row below is nominal):
+
+  gap    cove (cells)  tube    measured median   shortfall (measured - declared)
+  18.00  4.50 (1.00)   4.50    18.75             +0.75  over
+  24.00  4.50 (1.00)   7.50    25.50             +1.50  over
+  36.00  4.50 (1.00)  13.50    37.50             +1.50  over
+  24.00  9.00 (2.00)   3.00    21.00             -3.00  under
+  36.00  9.00 (2.00)   9.00    34.50             -1.50  under
+  36.00 13.50 (3.00)   4.50    37.50             +1.50  over
+
+THE SHORTFALL CHANGES SIGN ACROSS THE PARAMETERS, so it is not a scale error and no coefficient on the cove alone can
+fix it - and the arithmetic in my previous message was wrong too (I called 24.00 -> 21.00 a 1.50 mm shortfall; it is
+3.00).
+
+SOLVED FOR THE WIDENING: delivered = 2*(tube + alpha*cove) gives alpha = 1.17 at cove 4.50, 0.83-0.92 at cove 9.00,
+1.06 at cove 13.50. alpha is NOT constant: it falls then rises across the cove size, which is exactly what a residual
+with two effects looks like, and a single coefficient fitted anywhere in this table is wrong at both ends of it.
+
+SO THE CORRECTION IS NOT A COEFFICIENT. The response of the delivered gap to the tube is 2 to one across every row
+above, so the correction is a ONE-STEP SOLVE: build, measure the median, adjust the tube by half the residual, rebuild
+once. That is a correction applied as the MEASURED effect rather than as the parameter that causes it, and it needs no
+coefficient to be assumed or fitted.
+
+Also recorded: the spread is 33.00 to 52.50 around a 36.00 declared gap. A blend that is over at some stations and
+under at others has no single delivered gap, and the median hides that - so the solve runs on the median and the spread
+is reported beside it, not folded into it.
