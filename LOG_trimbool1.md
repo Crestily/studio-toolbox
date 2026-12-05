@@ -255,3 +255,23 @@ THE RIM COUNT, and my first attempt at it was invalid: the diagnostic built the 
 with it at levels 1 and 2, so the 0 -> 96 boundary edge jump it showed is my diagnostic's fault and NOT a code finding. It
 does not yet answer whether the two rims are coincident-but-never-joined (the constant-count lead) or differ on a few
 samples. That measurement has to be redone with the base built at z = c1 at every level.
+
+## 05:54 - the flat step is a cancellation coincidence, the stale-array hypothesis is dead, and the real limit is the rim
+
+1. STALE ARRAY: KILLED. The face array's sha1 is different at every level (9bf0409f / 8179a13a / e03d68ae / 1e742c54 /
+d34bd803 for 2, 4, 12, 44, 172 faces), so the integral never reads the previous level's array, and the per-face rows printed
+at level 2 sum to 0.400000000 exactly - the total and its own rows agree.
+
+2. THE FLAT STEP IS THIS BODY'S SYMMETRY, and it took the x^2 test to say so rather than assume it. At the four spoke
+midpoints the surface is 0.65 / 0.55 / 0.55 / 0.65 where the level-1 pyramid is 0.60 at all four, so the deviations are
++0.05 and -0.05 on equal areas and cancel to nine digits. Adding a 0.25 x^2 term breaks the antisymmetry and level 2 moves:
+row-sums 0.420833333 at level 1 and 0.424739583 at level 2. My earlier claim that it was the body's symmetry was right in
+substance and unsupported when I made it; this is the evidence.
+
+3. THE REAL DEFECT, now measured on a body that does not cancel: h = sin(pi x) sin(pi y) (1 + 0.4x + 0.25x^2), truth
+0.520115409. Errors 9.9282e-02 / 9.5376e-02 / 5.6880e-02 / 2.5734e-02 at levels 1..4, ratios 0.191 / 0.961 / 0.596 / 0.452.
+That is NOT second order: after the first step it converges at about 0.5, i.e. first order. CAUSE, structural: interior-only
+bisection never shortens a RIM edge, so the first ring of triangles keeps an O(h) edge along the boundary and its
+interpolation error does not shrink however much the interior is refined. The convergence of this refinement is therefore
+limited by the rim's own sample spacing, and for the four-patch shell the rim is the intersector's loop - so densifying the
+interior cannot fix the shell on its own; the loop sampling or a boundary-aware refinement has to.
