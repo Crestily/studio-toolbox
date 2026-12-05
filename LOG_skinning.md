@@ -494,3 +494,29 @@ A big enough CHILD blend removes the slab outright, which is the same conclusion
 other side: the slot closes by FILLING, not by tapering. 0.20 is a swollen jaw joint and is not the answer by itself; it
 bounds the search. **Every number in this section is measured on the field with the deleted hypot correction missing, so
 it is provisional until the fix lands and the region readout is re-run on the corrected field at the fine grid.**
+
+## The acceptance test is the cell, not the distance
+
+The gap number was never the test. **A slot narrower than one build cell cannot be represented by the mesh: the two
+sheets collapse onto each other along a line, and that line is the crease.** So at a junction the geometry passes in
+exactly two ways - the slot CLOSES completely (one surface, the buried-root rule) or it OPENS past the cell (two surfaces
+the mesh keeps apart). Any width in between is a seam, and 75 um in a 10 mm cell is 0.0075 of a cell, which is the worst
+place to be. Chasing the last micrometres of a sub-cell slot is chasing a number that cannot change the render; closing
+it, or opening it, can.
+
+## The gap is a chord across an OPEN slot, not trapped outside between two masses
+
+Moving the gradient normal from the grid point to the slab midpoint exposed a fault the old placement was hiding: at the
+narrowest site on both regions the outside run along the normal does not close inside the search range (500 um on
+'narrow', 12 mm on 'wide', |g| 1.3). The point is in OPEN outside space, so there is no pocket between two masses there
+and the normal reading is the length of the search range, not a gap. The tool refuses to print a number now.
+
+So what the log has been calling "the gap" is **a chord across an open slot**: the slot between the jaw and the head is
+open at one end, the chord is its width where it is narrowest, and the surface-to-surface distance is at most that and
+could be less. A gradient at a pinch goes to zero, so the normal cannot settle which - the instrument that could have
+measured the perpendicular distance is ill-conditioned exactly where the answer is smallest.
+
+The proper readout of the 'narrow' region, at a 2 um step: 27 of 169 lines carry a positive slab, median width 1004 um,
+but **only 1 of 169 is under 100 um** and that one is the 75 um site. Most of the 27 are the open outside seen edge-on,
+not a slot. A slab line count alone cannot tell those apart, which is why the distribution and not the fraction is the
+number to quote.
