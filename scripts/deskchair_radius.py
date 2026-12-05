@@ -44,13 +44,16 @@ import os
 CASE = os.environ.get('CASE', 'all')
 if CASE == 'two':
     fs = [J.hub_field(), J.arm_field(np.radians(90))]
+if CASE == 'off':   # hub + arm 0 + ONE more arm at 90+OFF deg: does the section converge as the third field moves away?
+    fs = [J.hub_field(), J.arm_field(np.radians(90)), J.arm_field(np.radians(90 + float(os.environ['OFF'])))]
+    CASE = 'two'
 Fb = corner1.fillet_union_n(fs, J.RAD)
 print('CASE', CASE, 'fields', len(fs))
 P, c0 = section_points(Fb, 0)
 c, r, mx = fit_circle(P)
 print('(a) field zero set: %d points, realised radius %.3f mm (nominal %.1f, %+.2f per cent), centre error vs nominal ball %.3f mm, circle fit residual max %.4f mm' % (len(P), r, J.RAD, 100 * (r / J.RAD - 1), np.hypot(*(c - c0)), mx))
 # (b) mesh sections
-for h in (2.0, 1.0):
+for h in tuple(float(x) for x in os.environ.get('HS', '2.0,1.0').split(',')):
     if CASE == 'two':
         Fq = corner1.fillet_union_n(fs, J.RAD); V, Fc, _ = core12.mesh_extract(Fq, Fq.bmin - 6, Fq.bmax + 6, h=h); V = np.asarray(V, float); Fc = np.asarray(Fc, np.int64)
     else:

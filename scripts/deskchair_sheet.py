@@ -15,7 +15,7 @@ def render(meshes, ex, ey, W, H, scale, center, ss=2):
     ez = np.cross(ex, ey)   # toward the viewer
     Wd, Hd = W * ss, H * ss
     depth = np.full(Wd * Hd, -1e18); col = np.zeros(Wd * Hd)
-    L1 = (0.35 * ex + 0.55 * ey + 0.75 * ez); L1 /= np.linalg.norm(L1)
+    L1 = (0.50 * ex + 0.60 * ey + 0.62 * ez); L1 /= np.linalg.norm(L1)
     L2 = (-0.7 * ex + 0.1 * ey + 0.7 * ez); L2 /= np.linalg.norm(L2)
     rng = np.random.default_rng(0)
     dens = float(__import__('os').environ.get('DENS', '14'))
@@ -40,7 +40,7 @@ def render(meshes, ex, ey, W, H, scale, center, ss=2):
             np.maximum.at(depth, idx, zz)
             win = zz >= depth[idx] - 1e-6
             nd = nn[win]
-            lam = 0.20 + 0.60 * np.clip(nd @ L1, 0, 1) + 0.28 * np.clip(nd @ L2, 0, 1) + 0.10 * np.clip(nd @ ez, 0, 1)
+            lam = 0.18 + 0.52 * np.clip(nd @ L1, 0, 1) + 0.22 * np.clip(nd @ L2, 0, 1)   # face-on = ~0.66, so a flat face stays mid-grey and curvature has headroom to read (rear view was blown out)
             col[idx[win]] = lam
     img = np.where(depth > -1e17, col, np.nan).reshape(Hd, Wd); d = depth.reshape(Hd, Wd)
     # silhouette / depth-edge line

@@ -39,7 +39,7 @@ def operand_band(f, bmin, bmax, r, h=0.5, n=600, seed=0, region=None):
     if region is not None: lo = np.maximum(lo, region[0]); hi = np.minimum(hi, region[1])
     S = lo + rng.random((200000, 3)) * (hi - lo); v = f(S); S = S[(v > 0.2) & (v < r)][:n]
     d = exact_dist(S, V, F); e = np.abs(f(S) - d)
-    return dict(n=len(S), max=float(e.max()), mean=float(e.mean()), p99=float(np.percentile(e, 99)), rel_max=float((e / d).max()), worst=S[np.argmax(e)].tolist())
+    return dict(n=len(S), max=float(e.max()), mean=float(e.mean()), p99=float(np.percentile(e, 99)), max_pct_of_R=float(100 * e.max() / r), mean_pct_of_R=float(100 * e.mean() / r), worst=S[np.argmax(e)].tolist())
 
 if __name__ == '__main__':
     import deskchair_junction as dj
