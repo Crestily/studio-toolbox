@@ -43,6 +43,8 @@ P = base[:, None, :] + ts[None, :, None] * np.array([0.0, 1.0, 0.0])
 V = np.asarray(F(P.reshape(-1, 3)), float).reshape(len(base), len(ts))
 
 pos = V > 0
+print('slab present on %d of %d lines (a line is one (x,z) site across the full t range)'
+      % (int(pos.any(axis=1).sum()), len(base)), flush=True)
 best = (1e9, None)
 for i in range(len(base)):
     if not pos[i].any():
