@@ -80,3 +80,32 @@ recovered field), not on a property both paths are expected to keep (closure).
 A cage-TOPOLOGY-CHANGING edit is to be attempted BEFORE Level 3. The hierarchy here only survives edits that move the cage's
 vertices; a hierarchy that survives a topology change is a stronger claim, and the weaker claim should be stated as the limit
 rather than discovered later. Nothing in this commit attempts it, and the limit is now written down rather than implied.
+
+## Level 2 detail finer than the base: COST STATED BEFORE THE MEASUREMENT
+
+This section is written and committed BEFORE any measurement of a band finer than the level-2 base exists. That ordering is
+the point: the cost and the prediction below cannot be a justification written after the answer was known.
+
+THE QUESTION. The field is sampled at the level-2 vertices (1728 triangles, mean edge to be measured). A band whose
+wavelength approaches that spacing is not represented by it - it aliases. What does representing it properly cost?
+
+COST, PREDICTED (arithmetic where it is exact, estimate where it is not):
+
+    quantity            L2 (base)        L3               ratio
+    triangles           1728             6912             exactly 4x  (Catmull-Clark quadruples cells per level)
+    vertices            866              3458             exactly 4x
+    detail field        6.9 KB           27.7 KB          4x           (one float64 per vertex)
+    mesh storage        ~103 KB          ~415 KB          4x           (V 3 doubles + F 3 int64)
+    apply + recover     ~1e-3 s         ~4e-3 s          4x, and negligible against the boolean's seconds
+
+The real cost is not bytes or seconds. It is that every downstream operation runs at four times the triangles, and the L4
+measurement showed the boolean's cost is not linear in faces - it is set by the retry path its own defects force (8.91 s at
+L4 against 0.30 s at L3).
+
+THE PREDICTION, stated so it can be wrong in public:
+- At L3 the fine band (wavelength 0.09, amplitude 0.0015) should survive a primary-form edit at amplitude 1.000 and relative
+  error ~1e-14, the same as the coarse bands, because the correspondence holds at every level.
+- At L2 the same band should NOT survive. A 0.09 wavelength on a ~0.07 mean edge is fewer than two samples per wavelength,
+  so the pattern cannot be represented at all: the predicted amplitude ratio is far from 1 (anywhere from 0 to 1.5 - the
+  width of that prediction is the point) and the predicted surface error is of the order of the band's own amplitude. That
+  is detail replaced by noise of the same size, which is exactly the failure the hierarchy exists to prevent.
