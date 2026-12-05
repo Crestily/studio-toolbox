@@ -2959,3 +2959,37 @@ eagle's shape is wrong at these addresses, and the fix is in the construction - 
 they approach inside the cell - not in the surface Mohamed authored.
 
 That distinction is the one that decides who pays for it, and it is why the trace came before any shape question.
+
+## The body's surface SELF-INTERSECTS at four points, and only the fan test sees it (Saturday 5 December, 08:29)
+
+SAID PLAINLY, because it is the sentence that matters: the eagle's body surface PASSES THROUGH ITSELF at four points - 840,
+1027, 3309, 3374 - and every other topology instrument in the tree reports it clean: boundary edges 0, non-manifold edges 0,
+chi +0, 47 parts, 48 shells. The vertex-fan test is the only one that sees it. At each of the four the surface sits INSIDE
+its own section by 3.5 to 6.3 mm, which is what a fold through the surface looks like from inside.
+
+THIS IS THE INTERPENETRATION RULE'S OWN CLASS, WITH ONE BODY IN PLACE OF TWO PARTS: two parts passing through each other and
+one part passing through itself are the same fault - a set of closed surfaces that is not the boundary of a solid - and no
+count of edges reports either. What differs is only that the second can hide inside a single part.
+
+WHICH SIDES THE FANS ARE, AND WHAT THE FRAME RECONSTRUCTION COULD NOT SETTLE. Rebuilding the section frame from the bone's
+control polyline and its up vector puts the thickness coordinate at 2.6 to 3.5 half-thicknesses, outside the section's own
++-1, so that frame is NOT the sweep's frame and the absolute chord/thickness positions from it are not quotable. What it does
+establish is relative and it holds under either scale: at every one of the four, BOTH FANS SIT AT THE SAME CHORDWISE STATION
+and differ ACROSS THE THICKNESS AXIS - wing pair chord +0.84 / +0.84 (left, mirrored to -0.85 / -0.83 on the right), thickness
++3.50 / +2.62; shoulder pair chord -0.51 / -0.56 (mirrored +0.55 / +0.53), thickness -0.05 / +0.70. So the fold is a
+THICKNESS-DIRECTION fold, not a leading-edge or trailing-edge fold, and it is not at the root either: the path parameter
+sits at 0.11 to 0.25 of the bone, a fifth of the way along it.
+
+IS THE FOLD IN THE AUTHORED POLYGON OR DOWNSTREAM? NOT IN THE POLYGON. airfoil_unit's outline is a simple closed curve by
+construction: the upper and lower surfaces are separated by 2*yt/tk > 0 at every station except xc = 0 and xc = 1, where the
+NACA thickness form gives yt = 0 and the two surfaces meet at a single point each (the leading and trailing edges). A simple
+curve cannot fold through itself. So the self-intersection is introduced DOWNSTREAM of the authored polygon - by the section
+being swept along a curved path with chord and thickness changing from station to station - and that is the repair that does
+not touch a shape.
+
+THE VOLUME CARRIES ITS POPULATION NOW. 7,809,789 mm3 is the SIGNED VOLUME OF THE MESH, and a signed volume summed over a
+surface that folds through itself double-counts the region between the two sides at each fold, so it is not a clean solid
+volume. The term is not measured; it is bounded: at each fold the double-counted region is inside a ball of radius equal to
+the separation between the two sheets there - 15.10, 12.62, 11.12 and 1.40 mm - which sums to 28,530 mm3, 0.37 per cent of
+the reported figure. So the number is good to better than 0.4 per cent and is stated as a signed volume of the mesh, not as
+the solid's volume, until the folds are gone.
