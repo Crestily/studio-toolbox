@@ -297,7 +297,14 @@ def main():
             # each label sits on a filled strip at the top of ITS OWN panel, with the panel outlined, so a reader
             # never has to infer which panel a label belongs to
             d.rectangle([x, y, x + W - 1, y + H - 1], outline=(205, 205, 205))
-            lab = '%s  %.1f px/m  [%s]' % (vn, ppm_v, '+'.join(sorted(SHOW)))
+            # the layer tag used to print as a bare '[extras]': an unexplained token on a sheet is a fault, so it
+            # names what is drawn and what is missing from it
+            _names = {'body': 'body', 'extras': 'feathers on', 'layers': 'layer edges'}
+            _off = {'body': 'body hidden', 'extras': 'no feathers', 'layers': 'no layer edges'}
+            _have = [_names[t] for t in ('body', 'extras', 'layers') if t in SHOW]
+            _miss = [_off[t] for t in ('body', 'extras', 'layers') if t not in SHOW]
+            lab = '%s  %.1f px/m  (%s%s)' % (vn, ppm_v, ', '.join(_have),
+                                             ('; ' + ', '.join(_miss)) if _miss else '')
             d.rectangle([x, y, x + W - 1, y + 24], fill=(238, 238, 238))
             d.text((x + 10, y + 6), lab, fill=(30, 30, 30))
             # A SCALE BAR, so the number in the label can be checked against the picture without arithmetic

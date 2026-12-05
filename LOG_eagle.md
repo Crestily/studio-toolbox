@@ -527,3 +527,47 @@ with a different requirement, and the tool that builds one does not build the ot
 petal whorl. A FAN is not parallel slices: adjacent primaries overlap at the tips and not at the root, so each vane's
 band has to WALK across the carrier as u grows. A rect may now be (u0, u1, band) with band(u) -> (v0(u), v1(u)).
 Without it a fan could only be built as a different object.
+
+**Precondition, stated as one and not as a fix:** the carrier must be as wide as the FAN, not one vane. With a
+one-vane carrier the outer vanes leave the surface entirely, and the instrument then reports a clearance for a pair
+that is not a pair: 4.8 / 9.2 / 10.2 mm on the outer pairs, numbers that look like clearances and are not. With the
+carrier as wide as the fan the same row measures 1.00x on all five adjacent pairs (and 1.00x on all eight on a
+generic nine-vane carrier, against 6.74x per-sheet). The 1.00x means something only because the precondition holds.
+
+## A SHEET THAT CANNOT SHOW A PROPERTY MUST SAY SO ON THE SHEET
+
+No view in a four-view of a bird is across the span, so the wing's SECTION cannot appear in any of them: 33 mm of
+humerus is 11 px in the front view, 10.5 mm of hand is 3.5 px. The absence is a limitation of the projection, not a
+property of the bird. The caption band therefore carries the sentence, and the four-view is not re-rendered to chase
+it. This converts a defect into a stated limitation, which is the difference between a sheet that is wrong and a
+sheet that is honest.
+
+## THE SCALE BAR IS CHECKED BACK OUT OF THE SAVED FILE
+
+The printed px/m is not evidence; the bar in the saved PNG is. Measured on the delivered files:
+
+| sheet | panel | printed px/m | bar should be | bar measured | error |
+|---|---|---|---|---|---|
+| sheet_prim2_p53.png | three4 | 1416.2 | 70.81 px | 72 px | +1.7% |
+| sheet_prim2_p53.png | top | 1493.5 | 74.68 px | 76 px | +1.8% |
+| feather_row.png | A | 835 | 41.75 px | 42 px | +0.6% |
+| feather_row.png | B | 835 | 41.75 px | 42 px | +0.6% |
+
+Every bar is long by about one pixel at each end: antialiasing at the run's caps, not a scale error. The two panels of
+p53 differ in bar length (72 vs 76 px) because each was framed to its own subject, so each carries its own px/m - the
+bar shows that, it is not a fault. **A scale bar that is not measured back out of the saved file is a claim.**
+
+## THE MARK ON THE FEATHER ROW IS A SEAM, NOT AN ARTEFACT
+
+The dark mark near the outboard end of row B, unidentified on the first render, is one of the five vane seams: at each
+seam two cambered vanes meet at different surface orientations, so the shading steps across it. It is REAL geometry
+(a fan built from bands is faceted at its seams), and it is not the clearance: the step between the surfaces is
+0.2 mm = 0.17 px at 835 px/m, invisible. The seam is visible because of the shading crease, and the clearance is
+invisible because it is sub-pixel. Both facts are on the same sheet and only the caption separates them. The first
+render showed one seam because the others crossed the crop.
+
+## THE LAYER TAG ON A LABEL NAMES WHAT IS DRAWN
+
+The panel labels read `three4 1416.2 px/m [extras]`. `[extras]` was the renderer's layer-subset flag printed raw -
+an unexplained token on a rendered sheet is the same fault as an unlabelled green line. The label now says what is
+drawn and what is missing: `(body, feathers on, layer edges)`, `(feathers on; body hidden)`, and so on.

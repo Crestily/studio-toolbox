@@ -164,39 +164,64 @@ def slab(grid, T=TH):
 
 
 def render(A, B):
+    """Both rows from ONE camera and ONE scale - a comparison sheet - fitted to the points that are drawn, with a
+    caption that says the thing the picture cannot show."""
     from PIL import Image, ImageDraw
     from core16 import soft_render
     from core28 import rig
     sys.path.insert(0, os.path.join(ROOT, 'scenes'))
     from sample1 import sample_mesh_blue
     LIGHT = rig('overcast')
-    panels = []
-    for rows, lab in ((A, 'A  independent'), (B, 'B  inherited (inherit1)')):
+    clouds = []
+    for rows in (A, B):
         VV, FF, o = [], [], 0
         for g in rows:
             v, f = slab(g)
             VV.append(v); FF.append(f + o); o += len(v)
-        V, F = np.vstack(VV), np.vstack(FF)
-        lo, hi = V.min(0), V.max(0)
-        c = 0.5 * (lo + hi)
-        Wd = Hd = 620
-        d = 0.9
-        view = dict(pos=(c[0] - 0.15, c[1] - 0.55, c[2] + d), target=tuple(c), fov=32.0)
-        sp = 0.0006
+        clouds.append((np.vstack(VV), np.vstack(FF)))
+    lo = np.min([c[0].min(0) for c in clouds], axis=0)
+    hi = np.max([c[0].max(0) for c in clouds], axis=0)
+    Wd = Hd = 620
+    PAD = 0.06
+    tn = np.tan(np.radians(16.0))
+    u = np.array([0.25, -0.80, 0.55]); u /= np.linalg.norm(u)
+    up0 = np.array([0.0, 0.0, 1.0])
+    right = np.cross(-u, up0); right /= np.linalg.norm(right)
+    up = np.cross(right, -u)
+    c0 = 0.5 * (lo + hi)
+    Q = np.vstack([c[0] - c0 for c in clouds])
+    wx = wy = (1 - 2 * PAD) * Wd
+    d = max(float(np.max(Q @ u + np.abs(Q @ right) * Hd / (wx * tn))),
+            float(np.max(Q @ u + np.abs(Q @ up) * Hd / (wy * tn))))
+    target = c0 + right * float(0.5 * ((Q @ right).max() + (Q @ right).min())) \
+        + up * float(0.5 * ((Q @ up).max() + (Q @ up).min()))
+    view = dict(pos=tuple(target + d * u), target=tuple(target), fov=32.0)
+    ppm = (Hd / 2.0) / (d * tn)
+    panels = []
+    sp = 0.6 / ppm
+    for (V, F), lab in zip(clouds, ('A  each vane its own frame', 'B  inherited (inherit1)')):
         P = sample_mesh_blue(V, F, 1.0 / sp ** 2)
         img = soft_render(P['P'], P['N'], np.tile((0.66, 0.66, 0.65), (len(P['P']), 1)),
                           np.zeros(len(P['P']), int), view, Wd, Hd, LIGHT['light'], spacing=sp, ss=2, **LIGHT['clay'])
         panels.append((lab, img))
-    sheet = Image.new('RGB', (2 * 620, 620), (250, 250, 250))
+    CAP = 'the %.2f mm clearance is %.2f px at this scale and cannot be seen: the clearance is the number, not the look' % (
+        1000 * GAP, GAP * ppm)
+    sheet = Image.new('RGB', (2 * Wd, Hd + 26), (250, 250, 250))
     dr = ImageDraw.Draw(sheet)
     for k, (lab, img) in enumerate(panels):
-        sheet.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')), (k * 620, 0))
-        dr.rectangle([k * 620, 0, k * 620 + 619, 23], fill=(238, 238, 238))
-        dr.text((k * 620 + 8, 6), lab, fill=(30, 30, 30))
+        sheet.paste(Image.fromarray((np.clip(img, 0, 1) * 255).astype('uint8')), (k * Wd, 0))
+        dr.rectangle([k * Wd, 0, k * Wd + Wd - 1, 23], fill=(238, 238, 238))
+        dr.text((k * Wd + 8, 6), '%s   %.0f px/m' % (lab, ppm), fill=(30, 30, 30))
+        bar = 0.05 * ppm
+        bx, by = k * Wd + 16, Hd - 26
+        dr.line([bx, by, bx + bar, by], fill=(40, 40, 40), width=3)
+        dr.text((bx + bar + 8, by - 6), '50 mm', fill=(40, 40, 40))
+    dr.rectangle([0, Hd, 2 * Wd - 1, Hd + 25], fill=(232, 232, 232))
+    dr.text((10, Hd + 7), CAP, fill=(30, 30, 30))
     out = os.path.join(ROOT, 'renders', 'eagle', 'feather_row.png')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     sheet.save(out)
-    print('wrote %s' % out)
+    print('wrote %s at %.0f px/m' % (out, ppm))
 
 
 if __name__ == '__main__':
