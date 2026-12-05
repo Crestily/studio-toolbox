@@ -263,3 +263,18 @@ produces plateaus of 2-3 px. That is the correction to my own first attempt at t
 FIT MARGIN. Every panel's caption now carries "fit margin N px", the smallest gap between the subject and the panel edge.
 On this sheet: 70 px for the three orthographic views, 166 px for the top, and 19 px for the three-quarter - which is the
 panel where the fit is nearly exhausted, now visible on the sheet instead of being noticed later as a straight edge.
+
+## Section loops labelled with their own areas, and the dish contour identified by area
+
+loops_with_area(seg) chains a section's segments into closed polylines and takes the shoelace of each, and sections_sheet
+now labels every loop on every panel (L1, L2, ... with mm2, largest first). A panel with three loops and one total area
+cannot say which loop is the outline, which is the cavity and which is the feature a reader is trying to identify.
+
+THE DISH CONTOUR, BY AREA. At z = 0.443 m the plan section has three loops: the seat outline 209909 mm2, the back
+42631 mm2 (centroid y +180 mm), and a circle at the centre of 14144 mm2, equivalent radius 67.1 mm. The design's dish
+sphere has R = (0.19^2 + 0.008^2)/(2 x 0.008) = 2.2603 m and its centre 8 mm below the seat top, so a plane 7 mm below
+the top cuts it at r = 60 mm. Measured 67.1 mm against 60 mm predicted, on a 4 mm cell: that circle is the dish contour,
+and the identification rests on the area rather than on the eye.
+The circle at z = 0.434 m is NOT the dish: the same sphere has no intersection there at all (its lowest point is 0.442),
+so the 54389 mm2 loop with equivalent radius 132 mm at that height is some other feature and is not named here until it
+is measured. Naming it from a picture is how the "circle at 0.434 is the dish" claim would have gone wrong.

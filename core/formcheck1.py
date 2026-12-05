@@ -512,6 +512,39 @@ def section(M, a, t):
     return dict(seg=seg, area=area, length=float(length.sum()), loops=int(nl), open_length=float(length[~closed].sum()))
 
 
+def loops_with_area(seg, close_tol=1e-9):
+    """EACH LOOP OF ONE SECTION, WITH ITS ENCLOSED AREA. section() returns the loop count and the total signed area, which
+    is the right number for a progression and useless for saying WHICH loop a reader is looking at. Chains the segments
+    into closed polylines and takes the shoelace of each. Returns [(area, centroid_2d, n_points)] in the section plane's
+    own coordinates, largest first."""
+    from collections import defaultdict
+    key = lambda q: (round(float(q[0]), 9), round(float(q[1]), 9))
+    adj = defaultdict(list)
+    for k, (p_, q_) in enumerate(seg):
+        adj[key(p_)].append((k, q_)); adj[key(q_)].append((k, p_))
+    used, out = set(), []
+    for k, (p_, q_) in enumerate(seg):
+        if k in used:
+            continue
+        used.add(k); poly = [p_, q_]; cur = q_
+        while True:
+            nxt = None
+            for kk, r_ in adj[key(cur)]:
+                if kk not in used:
+                    nxt = (kk, r_); break
+            if nxt is None:
+                break
+            used.add(nxt[0]); cur = nxt[1]; poly.append(cur)
+            if np.linalg.norm(np.asarray(cur, float) - np.asarray(poly[0], float)) < close_tol:
+                break
+        P = np.asarray(poly, float)
+        if len(P) < 3:
+            continue
+        A = 0.5 * abs(float(np.dot(P[:-1, 0], P[1:, 1]) - np.dot(P[1:, 0], P[:-1, 1])))
+        out.append((A, P[:-1].mean(0), len(P)))
+    return sorted(out, key=lambda t: -t[0])
+
+
 def section_series(M, a, n=24, margin=0.03):
     a = unit(a)
     pr = M.V @ a
@@ -1293,6 +1326,13 @@ def sections_sheet(M, rows, a, lo, hi, prog, path, title='', ncol=6):
         for sp in ax.spines.values():
             sp.set_color('0.7')
         extra = '' if not r['open_length'] else ' (open)'
+        # EVERY LOOP LABELLED WITH ITS OWN AREA, largest first: a section with three loops and one total area cannot say
+        # which loop is the outline, which is the cavity, and which is a feature the reader is trying to identify.
+        if len(r['seg']):
+            for j, (A, c, _n) in enumerate(loops_with_area(r['seg'] @ np.stack([e1, e2], 0) if False else
+                                                          np.stack([r['seg'][:, :, :] @ e1 - cx, r['seg'][:, :, :] @ e2 - cy], -1)
+                                                          .reshape(-1, 2, 2))[:3]):
+                ax.text(c[0], c[1], '%s%.0f' % ('L%d ' % (j + 1), 1e6 * A), fontsize=5.5, ha='center', va='center', color='0.35')
         ax.set_title('%.0f%%  A=%.4g  loops %d%s' % (100 * r['frac'], r['area'], r['loops'], extra), fontsize=8)
     ax = fig.add_subplot(gs[nrow, :])
     fr = np.array(prog['fractions']) * 100
