@@ -854,3 +854,40 @@ after it was written.
 
 Next: fix the fold-backs, then settle the gap with (b) measured directly - the lip position as a function of the cove
 radius - before touching (a) or (c).
+
+## 18:38 the fold-backs are the coves outgrowing the groove, and the gap instrument now reads both ways
+
+TWO MECHANISMS, BOTH MEASURED, AND THE FOLD-BACK IS A DESIGN LAW RATHER THAN A MESHER ARTEFACT.
+
+1. FOLD-BACKS AT gap 18.00 mm, GONE AT gap 36.00 mm, same cove 9.00 mm, same h. A groove with a cove at each lip and
+   one at the floor carries THREE cove radii across it: 3k = 27.00 mm. At gap 18.00 mm the coves overlap and the
+   surface inverts - 12 fold edges in 2 chains. At gap 36.00 mm the same build is fold-back PASS. So:
+
+     A GROOVE MUST BE WIDER ACROSS THAN THE SUM OF THE COVE RADII IT CARRIES (gap > n*k, n = lips + floor = 3).
+
+   This is the same family as 2R >= g and as the two-cell corner rule: a feature whose fillets do not fit inside it is
+   not a feature, it is an inversion.
+
+2. THE GAP INSTRUMENT WAS ONE-SIDED AND THE MINIMUM WAS THE TELL. A walk in one fixed direction measures an arc that
+   can only be too long, so it never reads below the true gap: min 18.00 for a declared 18.00, median 27.75, max 72.00.
+   The walk now repeats over a fan of 11 directions about the across direction and keeps the SHORTEST on each side, so
+   it measures the perpendicular. Same build, same stations, gap 36.00 declared:
+
+     ring 25%   min 33.00  median 35.25  max 37.50
+     ring 50%   min 33.00  median 34.50  max 51.00
+     ring 75%   min 34.50  median 36.75  max 42.00
+     long.      min 31.50  median 33.00  max 46.50
+
+   The measurement now reads on BOTH sides of the declared value, which is what a measurement of the declared quantity
+   looks like. It lands 1.50 mm under on the median, which is 0.33 cells and exactly at the refusal tolerance - so the
+   tube-short-by-cove construction is right in direction and still 1.5 mm short in size.
+
+3. THE WRAP IS NOW CLEAN where the instrument is clean: ring 25% difference 0.000 mm, ring 50% 1.50 mm, ring 75%
+   7.50 mm. The 3.0 and 9.0 mm disagreements reported earlier were the chord instrument on a curved seam, not the frame.
+
+LAW FOR THE INSTRUMENT LOG: A MEASUREMENT THAT NEVER READS BELOW THE DECLARED VALUE IS MEASURING THE DECLARED QUANTITY
+PLUS A ONE-SIDED ERROR. Print min, median and max side by side; the minimum is the tell and the median alone hides it.
+
+GATE COVERAGE NOTE (for its owner, not for me to fix): commit 7107cbb touched only scripts/ and LOG_form.md and the
+pre-push gate reported green without examining any file in that commit. That is a gate passing on files it did not look
+at, which is the coverage hole the toolbox builder is enumerating.

@@ -237,28 +237,52 @@ on_surface = np.abs(G_V) < 0.6 * H
 floor_v = V[(np.abs(G_V + DEPTH) < 0.6 * H) & (D_V < 0.5 * GAP + 0.6 * H)]
 print('groove floor: %d vertices on the mesh' % len(floor_v))
 
-def lip_arc(p, a, sign):
-    """Walk the SURFACE from the seam in direction a until the carved field turns positive: the lip, at sub-cell
-    resolution, measured as arc length. A chord between the nearest mesh lip vertices is not a gap - the lip band is
-    thin, few vertices land in it, and the nearest one on each side can be a whole cell away along the seam
-    (measured: 28.1 mm median and a 367 mm outlier for a declared 18 mm)."""
-    step = H / 3.0
-    q = p.copy()
-    tot = 0.0
-    for _ in range(60):
-        q = project((q + sign * a * step)[None, :])[0]
-        tot += step
-        # AT THE SEAM THE CARVED FIELD IS POSITIVE (material removed), so the lip is where it turns NEGATIVE.
-        # The inverted test returned one step on each side and a 3.00 mm gap for a declared 18.00 mm: the walk stopped
-        # at the seam itself.
-        if float(np.asarray(carve(q[None, :]), float)[0]) <= 0.0:
-            return tot
-    return None
+def project_many(P):
+    """Move a batch of points onto the surface along the field gradient (batched: the envelope field refuses N=1)."""
+    P = np.asarray(P, float)
+    g = np.asarray(g_env(P), float)
+    n = grad_n(P)
+    return P - g[:, None] * n
 
-def gap_on_surface(p, a):
-    d1 = lip_arc(p, a, +1.0)
-    d2 = lip_arc(p, a, -1.0)
-    return None if (d1 is None or d2 is None) else (d1 + d2)
+def walk_to_lip(P0, A, step=None, max_steps=80):
+    """Walk a BATCH of surface points along their own directions until the carved field leaves the groove."""
+    step = step or (H / 3.0)
+    P = np.array(P0, float)
+    A = np.array(A, float)
+    tot = np.zeros(len(P))
+    out = np.full(len(P), np.nan)
+    active = np.ones(len(P), bool)
+    for _ in range(max_steps):
+        if not active.any():
+            break
+        P[active] = project_many(P[active] + A[active] * step)
+        tot[active] += step
+        f = np.asarray(carve(P), float)
+        done = active & (f <= 0.0)          # at a groove centre the field is positive: the lip is where it turns negative
+        out[done] = tot[done]
+        active &= ~done
+    return out
+
+# A WALK IN ONE DIRECTION MEASURES AN ARC THAT CAN ONLY BE TOO LONG: any obliquity between the walk and the lip adds
+# length, so the instrument never reads below the true gap (measured: min 18.00 for a declared 18.00, median 27.75, max
+# 72.00 - the minimum is the tell). The perpendicular is the SHORTEST arc, so the walk is repeated over a fan of
+# directions about the across direction and the shortest is kept, on each side.
+FAN = np.deg2rad(np.linspace(-50, 50, 11))
+
+def gap_on_surface(p, a, n):
+    ds = []
+    for sgn in (1.0, -1.0):
+        A = []
+        for th in FAN:
+            r = a * np.cos(th) + np.cross(n, a) * np.sin(th)
+            A.append(sgn * r)
+        A = np.asarray(A)
+        P0 = np.repeat(p[None, :], len(A), 0)
+        w = walk_to_lip(P0, A)
+        ds.append(np.nanmin(w) if np.isfinite(w).any() else np.nan)
+    if not (np.isfinite(ds[0]) and np.isfinite(ds[1])):
+        return None
+    return float(ds[0] + ds[1])
 
 widths = []
 for name, p, closed in seams:
@@ -276,12 +300,12 @@ for name, p, closed in seams:
         t = t / nt
         n = grad_n(q[i][None, :])[0]
         a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
-        g = gap_on_surface(q[i], a)
+        g = gap_on_surface(q[i], a, n)
         if g is not None:
             w.append(g)
     if w:
         widths.append((name, np.array(w)))
-        print('gap on %-14s walked across the surface: min %.2f mm, median %.2f mm, max %.2f mm over %d stations'
+        print('gap on %-14s perpendicular, fan-min on each side: min %.2f mm, median %.2f mm, max %.2f mm over %d stations'
               % (name, 1000 * min(w), 1000 * float(np.median(w)), 1000 * max(w), len(w)))
 
 for name, p, closed in seams:
@@ -297,7 +321,7 @@ for name, p, closed in seams:
         t = q[i + 1] - q[i - 1]; t = t / max(np.linalg.norm(t), 1e-12)
         n = grad_n(q[i][None, :])[0]
         a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
-        vals.append(gap_on_surface(q[i], a))
+        vals.append(gap_on_surface(q[i], a, n))
     if all(v is not None for v in vals):
         print('WRAP %-14s: gap at s just below L %.2f mm, just above 0 %.2f mm, difference %.3f mm'
               % (name, 1000 * vals[1], 1000 * vals[0], 1000 * abs(vals[1] - vals[0])))
