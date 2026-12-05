@@ -333,3 +333,25 @@ NOT DONE, and carried: the four-view sheet at 800x1096 with every number marked 
 detail view of a deck (a straight elevation shows a deck edge-on by construction, so the plate lip is what this view
 can show); the plate-edge field check prints 0.16 / 1.62 / 1.45 m against a target of 1.20 m and I have not yet
 established whether that predates this change; the two presentation notes.
+
+## pass 72 - the dotted rows in the elevation are the floor bands at the pixel limit, not damage
+
+Measured, not guessed. The scene has no seam geometry (no 'seam' anywhere in twr1.py); the only horizontal features on a
+drum face are the floor bands (FLOOR_BAND_W 0.32 m proud, FLOOR_BAND_H 0.24 m tall, one per floor).
+
+  dark rows down a column of drum 2, at 760 px for 120 m (6.33 px/m): rows at 397, 414, 431, 448, 465, 482, 500, 514 -
+  spacing 17, 17, 17, 17, 17, 18, 13 px = 3.75 m, which is FLOOR_H exactly. The rows ARE the floor bands.
+
+  band height in pixels: 0.24 m x 6.33 = 1.5 px at 760 px tall; 0.24 x 9.13 = 2.2 px at 1096 px tall.
+
+  the same crop rendered twice, SS=1 and SS=2, same view and camera: at SS=1 the band row is a continuous run of dashes;
+  at SS=2 the same row is sparse single pixels. So the dashing is sampling, not geometry - a feature thinner than a pixel
+  cannot be continuous, and supersampling changes how it breaks up without making it continuous.
+
+  the same view at 800 x 1096, which is 9.13 px/m and the scale the sheet is built at: the bands read as continuous
+  lines with a stipple, not as dotted rows. What is left is the point renderer's boundary stipple on a 2 px feature, the
+  same sub-pixel class as the sill edge.
+
+Verdict: geometry, correctly drawn, below the resolving power of a 760 px elevation and resolved at the sheet's own
+1096 px. No mesh change. The band is left at 0.24 m: growing it to 0.45 m would make it read at 760 px, but it would
+also change the object to suit one preview, and the sheet is the deliverable.
