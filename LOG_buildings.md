@@ -600,3 +600,52 @@ rim probes have more vertices. The test is the ordered refinement to a 300 mm ce
 **Loop chaining is an instrument too.** Keying section-segment endpoints in 3D produced a "loop" of 2 253 points from 1 207
 segments - a doubled path - and a mouth width of 0.000 m. Keyed in 2D it is a clean 1 202-point loop. A chaining routine
 that does not check its loop length against its segment count will report a width of zero and look like a real answer.
+
+## Pass 27-29: the reference plane was the answer, and the module does not close
+
+**The 426 was my detector, not the mesh.** The recess detector returns the first loop point more than 150 mm inside the
+wall, so the two "jamb points" it hands back sit 175 mm inside the wall, and the chord between them is not the wall.
+Depth from that chord: 425.5 mm. Depth from the wall plane (a line through the loop points 1.30-3.20 m out, flat to
+0.8 mm, circle fit R = 789 m): 600.7 mm. 425.5 + 175.3 = 600.8, so the declared 600 stands. AN INSTRUMENT'S THRESHOLD
+CAN BE ITS ANSWER: if a result depends on a number you chose, that number belongs beside the result.
+
+**Direction matters and this one broke the pattern.** Every other instrument fault tonight failed toward a clean-looking
+answer. This one failed toward a FAULT - it invented a 175 mm shortfall and cost a run. So the defence is not suspicion of
+good news; it is that the answer closes arithmetically against something independent. Only 425.5 + 175.3 = 600.8 caught it.
+
+**refine1 was the falsifier, not the fix.** Prediction written before the run: linear in cell predicts 0.64 m at 0.200
+cells; 0.426 again means the trend was coincidence. refine1 refined 1 479 of 361 328 faces (base 0.2956 -> nominal 0.1478,
+measured 0.0838 m), closed after, non-manifold 0, volume change exactly 0.00e+00 (the check that it is a refinement and
+not a rebuild), and a 9 x 6 depth grid across the whole mouth read 0.426 everywhere - the falsifier fired. The cause was
+the reference plane. Volume unchanged plus closure is what makes a refined count quotable.
+
+**Two more independent instruments agree at 601 mm.** Five wall-plane marches (top, bottom, left jamb, right jamb,
+centre) all 0.602. Jamb face area 0.721 m2 over the 1.200 m height = 0.601 m mean depth by area, from a face that already
+existed. The sill and soffit areas split 1.57 / 1.307 m2 (0.654 / 0.545 m of depth) and their MEAN is 0.5995: a wall that
+twists across the mouth is a different depth at sill height than at soffit height, so those two faces cannot be equal.
+
+**The split was predicted and the prediction held.** Predicted difference 0.109 m. Measured with exact ray-triangle
+intersections (no inside test, so no tolerance to argue about): the outer surface sits 0.1328 m further out at z = 33.70
+than at z = 32.30, over 1.40 m of height = 0.0949 m/m, so over the 1.20 m between sill and soffit 0.1138 m against 0.109
+predicted, 4.8 mm apart. The split measures the wall.
+
+**Reveal planes against vertical:** jambs 0.000 deg (group mean normal (+0.8603, -0.5098, -0.0000)), sill and soffit
+90.000 deg. Zero inherited from a level floor and an axis-aligned cutter, verified from the group mean and not the
+per-face medians, which read 0.000 for a tilted plane with symmetric faces.
+
+**The 3.00 m module does not close on any drum.** Step mode walks the loop's own arc length; arc spacing is exactly
+3.000 by construction, chord between centres median 3.000 (min 2.895 on drum 1, 2.691 on drum 4 - the curvature eating
+into the module). Perimeters and the seam they leave: drum 1 122.605 m, 40 modules, 2.605 m left (pier at the seam
+0.205 m against 0.600 declared); drum 2 106.200 m, 35 modules, 1.200 m left (a NEGATIVE pier of -1.200 m, the last
+opening does not fit); drum 3 90.393 m, 30 modules, 0.393 m left (-2.007 m); drum 4 53.501 m, 17 modules, 2.501 m left
+(0.101 m). The module is a straight-line convention on a closed curve of arbitrary perimeter: the seam has to be a
+DECISION (absorb it in one pier, or vary the module at one place), not a residue nobody looked at.
+
+**Measured drum radii against the declared setback.** Mean radius of the opening centres: 18.441, 15.907, 13.569, 8.062 m,
+so the steps are -2.533, -2.338, -5.507 m against SETBACK = 2.20 m per terrace. The top drum steps more than twice the
+declared setback. Unexplained; recorded here rather than smoothed over.
+
+**The scale bar's 2.3 per cent was a rounded denominator, not antialiasing.** 4-row window at a threshold counting partial
+coverage reads 115.0 px, the same as a strict threshold, so antialiasing was never the cause. The bar is 115.0 px/m; the
+sheet printed 1:17 from an exact 1:17.39. Print the unrounded denominator: a rounded scale on a drawing is a wrong scale
+that looks tidy.
