@@ -42,7 +42,7 @@ fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-30)
 e = 2e-4
 gr = np.stack([np.asarray(Fld(fcb + e * v), float) - np.asarray(Fld(fcb - e * v), float) for v in np.eye(3)], 1) / (2 * e)
 gmag = np.linalg.norm(gr, axis=1)
-gr /= np.maximum(gmag, 1e-30)
+gr = gr / np.maximum(gmag, 1e-30)[:, None]
 dotp = np.einsum('ij,ij->i', fn, gr)
 bad = dotp < 0
 print('inward-wound faces: %d of %d in the box (%.2f%%); dot of face normal with field gradient, median %.2f, min %.2f'

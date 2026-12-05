@@ -81,6 +81,28 @@ for (px, py) in pix:
         print('    ring r=%d px: t = %s' % (r, ', '.join('%.4f' % x if x is not None else 'NONE' for x in ring)), flush=True)
         if ok and t is not None and r == 1:
             print('    depth of the dot against its own ring: %+.1f mm' % (1000 * (t - float(np.median(ok)))), flush=True)
+# THE POINT COUNT AT THE PIXEL. In an opaque 1 px splat path a pixel's colour is the winning point's shaded colour, so
+# adding points cannot brighten a pixel and missing points can only darken one. A dark dot is then a pixel with no point
+# in it, and that is a count, not another image. Same camera, same radius rule as shade1.
+V = np.concatenate([np.asarray(p['verts'], float) for p in HH.PARTS])
+SP = np.concatenate([np.broadcast_to(np.asarray(p.get('spacing', 0.005), float), (len(p['verts']),)) for p in HH.PARTS])
+vv = V - pos
+zc = vv @ fw; xc, yc = vv @ rt, vv @ up
+sel = zc > 0.1
+px = np.round((xc[sel] / zc[sel] / sc) * H + W / 2 - 0.5).astype(np.int64)
+py = np.round(H / 2 - 0.5 - (yc[sel] / zc[sel] / sc) * H).astype(np.int64)
+rv = np.clip(np.ceil(SP[sel] * 0.9 / (zc[sel] * sc / H)), 1, 24).astype(np.int64)
+print('points projected: %d of %d in front of the camera; splat radius px median %d' % (int(sel.sum()), len(V), int(np.median(rv))), flush=True)
+cover = np.zeros((H, W), np.int32)
+for dx, dy in ((0, 0),):        # exact-centre count first: a point covers its own pixel
+    ok = (px + dx >= 0) & (px + dx < W) & (py + dy >= 0) & (py + dy < H)
+    np.add.at(cover, (py[ok] + dy, px[ok] + dx), 1)
+for (pxx, pyy) in pix:
+    win = cover[max(0, pyy - 3):pyy + 4, max(0, pxx - 3):pxx + 4]
+    print('dot pixel (%d, %d): %d point centres in its own pixel; 7x7 window: min %d median %d max %d'
+          % (pxx, pyy, int(cover[pyy, pxx]), int(win.min()), int(np.median(win)), int(win.max())), flush=True)
+    ring = [int(cover[pyy + dy, pxx + dx]) for dx in range(-2, 3) for dy in range(-2, 3) if (dx, dy) != (0, 0)]
+    print('    its 5x5 ring: min %d median %d max %d' % (min(ring), int(np.median(ring)), max(ring)), flush=True)
 try:
     print(prov.stamp(prov.snapshot()), flush=True)
 except Exception as e:
