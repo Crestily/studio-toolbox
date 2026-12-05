@@ -3356,3 +3356,31 @@ Softer, no hard corner, NOT ZERO - the transition is improved and it is not clea
 confirm or deny those edges, so the mesh count is the evidence for them and the render is not. And the scene's jaw-root
 DEFAULT is still 1.00: 0.75 is set by env as the working value, because a default is a body change and that is the main
 agent's call, not this log's.
+
+### 00:22 - SUPERSEDED IN PLACE: the residual ridge is GEOMETRY, not the sampler. Refining makes it sharper.
+
+The paragraph above says "ZERO over 40" and "no hard corner at any cell size we tested", and the second half of that is
+now FALSE and is corrected here rather than deleted. It was true at the two cell sizes it was written on (h=0.014 and
+h=0.010) and it is not true one step finer. The refinement the main agent asked for, same body (root 0.75, jaw joint
+60 mm), same box (x 0.860-1.000, z 1.470-1.590), one mesh each:
+
+  h=0.014   19 edges over 25,  0 over 40, sharpest 34.4 deg
+  h=0.010   17 edges over 25,  0 over 40, sharpest 37.8 deg
+  h=0.007   30 edges over 25,  1 over 40, sharpest 51.4 deg
+  h=0.005   attempted, did not complete inside the run's window - no reading, so the table stops at 0.007
+
+THE SHARPEST EDGE RISES MONOTONICALLY AS THE CELLS SHRINK, 34.4 -> 37.8 -> 51.4, and the first edge over 40 degrees
+appears at the finest size. That is the signature of a REAL CREASE BEING UNDER-READ, not of a sampler inventing one: a
+coarse surface net rounds a real ridge off, so coarse cells are the optimistic reading and the fine ones are closer to
+the surface. So the honest statement is the opposite of the one this log was about to make: THERE IS A REAL RIDGE OF
+ABOUT 50 DEGREES AT THE JAW'S REAR UNDERSIDE, and the 60 mm fillet does not reach it.
+
+WHAT THAT MEANS FOR THE FIX, stated and not acted on: the radius sweep showed the count falling from 31 to 17 between
+42.4 and 60 mm and the surface folding at 80, so the crease that the user sees at the jaw root WAS the fillet's own
+fade and 60 mm removes it - that part stands in the side and three-quarter renders. The ridge that remains is at the
+rear underside where the fillet's mask has already faded to nothing, so it is a GATING question (the mask's fade width
+or the joint's gate) and not a radius question, and gating is core blending that other agents depend on. That goes to
+the main agent before any change, per the standing rule. No radius was tuned further to make a number go away.
+
+ALSO CORRECTED: the "no hard corner at any cell size" phrasing is retired as a claim about the body and kept only as a
+claim about h=0.014 and h=0.010, where it was measured.
