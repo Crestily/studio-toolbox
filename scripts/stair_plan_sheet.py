@@ -13,6 +13,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(ROOT, 'core'), HERE, os.path.join(ROOT, 'scenes')]
 
+import repair_force                        # noqa: E402  forces bool1's repair ON
+from repair_capture import build_capturing, repair_line   # noqa: E402
+
 import stair_rail as R                     # noqa: E402
 import stair_section_panels as SP2         # noqa: E402
 
@@ -26,7 +29,9 @@ def main():
     ap.add_argument('--max-edge', type=float, default=0.03)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    solid, info, parts = R.build('coarse', union=False)
+    (solid, info, parts), btext = build_capturing(lambda: R.build('coarse', union=False))
+    REPAIR = repair_line(btext)
+    print('REPAIR VERBATIM: ' + REPAIR)
     BH = SP2.build_hash(parts)
     groups = [('newel', parts['stair_parts']['newel'], 0),
               ('treads', parts['stair_parts']['treads'], 2),
@@ -51,7 +56,8 @@ def main():
     ctr = np.array([0.0, 0.0, Z])
     s, region = SP2.render(out, ctr, 2.60, a.cell, os.path.join(a.out, 'section_plan.png'),
                            'stair_rail   pass 01   PLAN SECTION z = 1.885   build %s' % BH,
-                           ['PLAN SECTION, not a cutaway: each part cut and capped at z = 1.885; only the DARK faces '
+                           [REPAIR,
+                            'PLAN SECTION, not a cutaway: each part cut and capped at z = 1.885; only the DARK faces '
                             'are cut, most of the visible area is the top surfaces of material below the plane.',
                             'newel %.6f + treads %.6f + rail %.6f + %d posts x %.6f = %.6f m2, measured on this cut.'
                             % (areas['newel'], areas['treads'], areas['rail'], len(PV),

@@ -18,6 +18,10 @@ plan_scale = D_ELEV / D_PLAN
 _zz = np.load('/downloads/exports/twr1_mesh_cut.npz')
 _allV = np.vstack([_zz[k] for k in _zz.files if k.endswith('_V')])
 PLAN_W_M = float(_allV[:, 0].max() - _allV[:, 0].min())   # metres, the plan's own width - the length the plans are measured against
+# screen-space silhouette heights, projected through the scene's own pinhole (f = 1096/(2 tan 2 deg) = 15692.7 px,
+# target z 60). These are the exact numbers; the mask below is an approximation that adds about a pixel per edge.
+PROJ_PX = {'front': 796.8182, 'side': 797.5846, 'back': 797.5442, 'plan': 0.0}
+MASK_PX = {'front': 799, 'side': 800, 'back': 800, 'plan': 285}
 SRC = [('front', 'renders_adv1/p71_front.png', 'front  az 0 deg'),
        ('side', 'renders_adv1/p71_side.png', 'side  az 90 deg'),
        ('back', 'renders_adv1/p71_back.png', 'back  az 180 deg'),
@@ -75,7 +79,7 @@ for key, path, label in SRC:
 gap = 18
 pw = max(p[1].width for p in panels); ph = max(p[1].height for p in panels)
 W = 40 + 4 * pw + 3 * gap + 40 + 360
-Hh = 40 + 34 + ph + 510
+Hh = 40 + 34 + ph + 660
 img = Image.new('RGB', (W, Hh), 'white'); dr = ImageDraw.Draw(img)
 try:
     F1 = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
@@ -98,7 +102,7 @@ _RP = _prov['PANEL_REPAIR_FLAG']
 _PASSES = _prov['PASSES']
 _REPINV = _prov['REPAIR_INVOKED']
 _head = ('twr1  twisting terraced tower  |  three elevations at one scale, plan twice at its own scale  |  clay, SS %s  |  '
-         'REPAIR_ON_DEFECT=%s, %s passes, repair invoked: %s  |  %.3f px/m') % (_SS, _RP, _PASSES, _REPINV, px_per_m)
+         'REPAIR_ON_DEFECT=%s, %s passes, repair invoked: %s  |  %.3f px/m, elevations') % (_SS, _RP, _PASSES, _REPINV, px_per_m)
 assert dr.textlength(_head, font=F1) < W - 80, 'header %d px wider than the sheet' % dr.textlength(_head, font=F1)
 dr.text((40, 16), _head, font=F1, fill='black')
 base_y = 40 + 34 + ph
@@ -111,7 +115,15 @@ for i, (key, im, label, hpx, own) in enumerate(panels):
     if key == 'plan':
         dr.text((ox + 4, base_y + 24), 'plan AT SHEET SCALE: %.3f px/m, %.2f m across (resampled from %.3f)' % (px_per_m, PLAN_W_M, _own0), font=F2, fill='#555')
     else:
-        dr.text((ox + 4, base_y + 24), 'subject %d px = %.2f m at %.3f px/m' % (hpx, hpx / own, own), font=F2, fill='#555')
+        # THE SUPERSEDED NUMBER DOES NOT STAY ON THE SHEET UNLABELLED: the projection is exact, the mask is an
+        # approximation of it, and both are printed with which is which.
+        _proj = PROJ_PX[key]
+        _l1 = 'subject %.2f m by projection (%.3f px)' % (_proj / own, _proj)
+        _l2 = 'pixel mask %d px = %.2f m' % (MASK_PX[key], MASK_PX[key] / own)
+        # A CAPTION MUST FIT ITS OWN PANEL, not just the sheet: the first version of this line ran into the next panel's.
+        assert max(dr.textlength(_l1, font=F2), dr.textlength(_l2, font=F2)) < pw - 8, 'panel caption wider than its panel'
+        dr.text((ox + 4, base_y + 24), _l1, font=F2, fill='#555')
+        dr.text((ox + 4, base_y + 42), _l2, font=F2, fill='#777')
 # scale bar from the same px/m
 by = base_y + 62
 _bar_x = W - 40 - 10 * px_per_m - 70
@@ -126,15 +138,22 @@ lines = [
     'twist 4.5 deg per floor; module per drum 2.9901 / 3.0353 / 3.0130 m (stretched) and 3.0000 m constant on drum 4, seam pier 2.725 m',
     'opening 2400 x 1200 mm at z = 33.00 m: mouth 2401 mm measured, depth 601 mm from the wall plane against 600 declared, jambs vertical 0.000 deg',
     'body closed, manifold, 0 boundary edges, 0 non-manifold edges, 0 flipped edges, 83286.32 m3; duplicate faces 2 at 2 per cent of the 0.4101 m median edge',
-    'the elevations measure 122.04 and 122.20 m of subject: 120.00 m of floors plus the plinth below and the roof plate above, not a 2 m error',
-    'the three subject heights differ by 310 mm (799 against 800 px) because the near corner radius varies with azimuth under the twist, so the nearest point projects differently in each view; px/m is identical across the three (6.5385 / 6.5386), so it is not framing',
+    'the elevations measure %.2f / %.2f / %.2f m of subject BY PROJECTION through the renderer camera (f = 15692.7 px), not by pixel mask: 120.00 m of floors plus the plinth below and the roof plate above' % (PROJ_PX['front'] / px_per_m, PROJ_PX['side'] / px_per_m, PROJ_PX['back'] / px_per_m),
+    'the three subject heights differ by %.0f mm BY PROJECTION (%.3f px at %.4f px/m); the pixel mask reads %.2f / %.2f / %.2f px higher - %.0f to %.0f mm - which is the mask edge at 1.1 to 1.2 px per silhouette side, not the building' % (1000 * (max(PROJ_PX[k] for k in ('front','side','back')) - min(PROJ_PX[k] for k in ('front','side','back'))) / px_per_m, max(PROJ_PX[k] for k in ('front','side','back')) - min(PROJ_PX[k] for k in ('front','side','back')), px_per_m, *[MASK_PX[k] - PROJ_PX[k] for k in ('front','side','back')], 1000 * min(MASK_PX[k] - PROJ_PX[k] for k in ('front','side','back')) / px_per_m, 1000 * max(MASK_PX[k] - PROJ_PX[k] for k in ('front','side','back')) / px_per_m),
+    'the spread halves exactly when the camera distance doubles: 117 / 58 / 29 mm at 2400 / 4800 / 9600 m, ratio 2.00 at each step - so it is a perspective term, and px/m is identical across the three views',
+    'deck width at terrace 30: FOUR numbers, FOUR definitions, and only the first is what this panel draws between -',
+    '  1.702 m over z 30.06 / 29.94 (the panel) | 1.368 m on the mean-radius proxy at 30.05 / 29.95 | 1.07 m over z 29.4 / 29.9 at the plate rim |',
+    '  2.20 m the DECLARED setback at the drum top. Three of these are measurements over three intervals; the fourth is a parameter',
+    'the drum narrows 0.129 m per metre at the section frame; DRUM_TAPER contributes 0.020 of that and the rest is the declared R_KEYS profile',
+    '  (14.5 m at the foot to 11.4 m at the roof). The deck is the plate: top 30.00, bottom 29.40, 0.60 m thick, walking plane 30.00',
     'THIS SHEET IS ONE OBJECT: the tower with ONE instrument opening at z = 33.00 m. The 130-opening distribution belongs to',
     'the layout builder 32 m study (a different object) and is NOT in this build; nothing here is borrowed from it.',
     'the bright lines at z = 30 / 60 / 90 / 120 m are TERRACE slab edges catching the key light, not a shading artefact',
     'the terrace setback is keyed to HEIGHT: every build prints the height at which the section steps in, 30.00 / 60.00 / 90.00 m against the same declared; the earlier 0.16-0.45 m shortfall closed to 18 mm',
-    'the horizontal lines are the FLOOR BANDS, 0.24 m tall = 1.57 px at this scale, sub-2 px at every printable scale; they are correct geometry, not damage and not seams',
+    'at 6.539 px/m NEITHER the 0.24 m floor bands (1.57 px) nor the 0.42 m ring tessellation (2.75 px) is resolved; the horizontal texture in these elevations is ALIASING and is not a picture of either feature',
 ]
 for i, t in enumerate(lines):
+    assert dr.textlength(t, font=F2) < W - 80, 'caption line %d is %d px wide and would leave the sheet: %s' % (i, dr.textlength(t, font=F2), t[:60])
     dr.text((40, by + 54 + i * 24), t, font=F2, fill='#222')
 exp_h = hashlib.sha256(open('/downloads/exports/twr1_mesh_cut.npz', 'rb').read()).hexdigest()[:8]
 cm = subprocess.check_output(['git', '-C', '/downloads', 'rev-parse', '--short', 'HEAD']).decode().strip()

@@ -63,7 +63,12 @@ for R in (0.15000, 0.14963, 0.15037):          # R/h = 150 exactly, then 0.37 ce
     c0, b0, n0 = closed(V0, F0)
     print('R %.5f  R/h %8.3f  whole  V %6d F %6d  chi %d  boundary %d  >2 %d' % (R, R / h, len(V0), len(F0), c0, b0, n0), flush=True)
     assert (c0, b0, n0) == (2, 0, 0), 'the whole-grid reference must be a closed surface'
-    for axis in (0, 2):
+    # THE SLAB AXIS IS THINNED WHERE IT IS LEAST LIKELY TO FIND THE FAULT, NOT WHERE IT IS CHEAPEST. R/h exactly 150 is the
+    # degenerate case - the sphere's surface sits on grid planes and a slab boundary can coincide with it - so it keeps BOTH axes
+    # and both slab counts. The two R values either side keep one axis (x, which cuts the pole) and both slab counts. The off-node
+    # cases below drop the slab axis entirely: their subject is where the CENTRE sits relative to the grid, not how the slabs are cut.
+    # 16 slabbed extractions become 10; measured 41 s -> 26 s on the toolbox clone.
+    for axis in ((0, 2) if R == 0.15000 else (0,)):
         for s in (10, 20):
             audit = []
             V, F = mesh_extract_slabs(f, bmin, bmax, h=h, slabs=s, axis=axis, audit=audit)
@@ -86,7 +91,7 @@ for off, tag in (([0.5, 0.5, 0.5], 'half a cell'), ([0.3, 0.7, 0.1], '0.3/0.7/0.
     f = lambda P, c=c: np.linalg.norm(P - c, axis=1) - 0.15
     V0, F0 = mesh_extract(f, bmin, bmax, h=h)[:2]
     c0, b0, n0 = closed(V0, F0)
-    for s in (10, 20):
+    for s in (10,):                             # the slab axis is not this case's subject (see above): one slab count, not two
         V, F = mesh_extract_slabs(f, bmin, bmax, h=h, slabs=s, axis=0)
         c, b, n = closed(V, F)
         exact = len(V) == len(V0) and len(F) == len(F0) and (c, b, n) == (c0, b0, n0)

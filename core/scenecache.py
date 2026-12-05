@@ -14,7 +14,7 @@ under the previous boolean, so six renders agreed with each other because they w
 because six measurements agreed. The header prints the commit, the core hash and the boolean's default repair flag on
 BOTH paths, build and reload, because an artefact that does not name its build is an artefact about something else.
 """
-import ast, glob, hashlib, importlib, importlib.util, json, os, re, subprocess, sys, time
+import ast, contextlib, glob, hashlib, importlib, importlib.util, json, os, re, subprocess, sys, time
 import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -97,8 +97,120 @@ def _build_uses(path):
     return uses_cam, uses_clay, why
 
 
-def _env_axis():
-    return ' '.join('%s=%s' % kv for kv in sorted((k, os.environ[k]) for k in os.environ if k.startswith('STUDIO_'))) or '-'
+def _env_all():
+    return sorted(k for k in os.environ if k.startswith('STUDIO_'))
+
+
+# Variables that say where the process is running, not what it is computing. A build reads them for paths and locale and
+# they differ between shells, so putting them in the cut key would rebuild for a change that cannot change a mesh.
+_AMBIENT = set('PATH HOME PWD OLDPWD LANG LC_ALL LC_CTYPE TERM TMPDIR TEMP TMP USER LOGNAME SHELL SHLVL _ '
+               'PYTHONPATH PYTHONHASHSEED HOSTNAME COLUMNS LINES SSH_AUTH_SOCK SSH_CONNECTION DISPLAY'.split())
+
+
+def _is_interpreter(fname):
+    """Was this file part of the Python installation rather than part of a build? numpy and the import machinery read
+    their own variables (SCIPY_DEVICE, PYTHONDOCS, SOURCE_DATE_EPOCH, _PYTHON_SYSCONFIGDATA_NAME ...) and those are not
+    inputs to anyone's geometry. The test is on WHERE THE READ HAPPENED, not on the name, because the name proves nothing:
+    TEST_VARIANT is a build input and SOURCE_DATE_EPOCH is not, and neither is called STUDIO_something."""
+    f = str(fname)
+    if not f:
+        return True
+    for p in (sys.prefix, sys.base_prefix, getattr(sys, 'exec_prefix', sys.prefix)):
+        if p and f.startswith(p):
+            return True
+    return 'site-packages' in f or '/lib/python' in f
+
+
+def _env_axis(keys=None, extra=()):
+    """The variables that can reach the thing this key is about, with their values.
+    keys=None means EVERY STUDIO_* variable, which is the answer when there is no evidence about the build yet.
+    extra carries the non-STUDIO_ variables the build was SEEN to read: a build input outside the STUDIO_ prefix is
+    invisible to a key that only globs STUDIO_*, and this tree has one (scenes/shade1_test_tube.py reads TEST_VARIANT and
+    its mesh changes with it), so the prefix is not the boundary - what the build reads is."""
+    keys = list(_env_all() if keys is None else sorted(keys)) + [k for k in sorted(extra) if k not in _AMBIENT]
+    return ' '.join('%s=%s' % (k, os.environ[k]) for k in keys if k in os.environ) or '-'
+
+
+@contextlib.contextmanager
+def _watching_env():
+    """RECORD WHICH STUDIO_* VARIABLES THE BUILD READS. This is how a knob gets attributed to the build or the draw: not by
+    guessing from its name, but by watching the build's own reads of os.environ and letting the answer be measured. A knob
+    the build never reads cannot change the mesh, so it does not belong in the cut key - and a knob it does read always
+    does, whatever it is called.
+
+    The CLASS is patched, not the instance: os.environ is an os._Environ and every module in this tree reaches it through
+    the same class. Restored in a finally, so a build that raises leaves nothing patched behind it."""
+    seen = {}
+    E = os._Environ
+    orig = {n: getattr(E, n) for n in ('__getitem__', '__contains__', 'get')}
+    ogetenv = os.getenv
+
+    def rec(k):
+        # EVERY name is recorded with the file that read it, not only the STUDIO_* ones: the prefix is a convention, not
+        # the boundary of what can reach a build (scenes/shade1_test_tube.py reads TEST_VARIANT and its mesh changes with
+        # it). The reading file matters: numpy and the import machinery read a pile of their own variables (SCIPY_DEVICE,
+        # PYTHONDOCS, SOURCE_DATE_EPOCH ...) and those are not inputs to this tree's geometry, so only reads made from a
+        # file inside the repo count as build inputs.
+        if isinstance(k, str):
+            try:
+                f = sys._getframe(2).f_code.co_filename
+            except Exception:
+                f = ''
+            if k not in seen:
+                seen[k] = f
+
+    def g(self, k, *a):
+        rec(k); return orig['__getitem__'](self, k)
+
+    def c(self, k):
+        rec(k); return orig['__contains__'](self, k)
+
+    def gt(self, k, *a):
+        rec(k); return orig['get'](self, k, *a)
+
+    def ge(k, *a):
+        rec(k); return ogetenv(k, *a)
+
+    E.__getitem__, E.__contains__, E.get = g, c, gt
+    os.getenv = ge
+    try:
+        yield seen
+    finally:
+        E.__getitem__, E.__contains__, E.get = orig['__getitem__'], orig['__contains__'], orig['get']
+        os.getenv = ogetenv
+
+
+def _recorded_env(mod_name, out_dir=None):
+    """The variables any RECORDED build of this module actually read, as (studio, other). None means no evidence, which
+    keeps every variable in the cut key: an axis is dropped only on evidence that the build never reads it.
+
+    The union across every recorded entry, not just the newest one, is what covers a build whose reads depend on its data:
+    a variable read by any observed build of this module stays in the cut key. What is NOT covered is a variable read only
+    on a path no recorded build has taken yet - named in LOG_render.md rather than assumed away."""
+    out_dir = out_dir or CACHE_DIR
+    if not os.path.isdir(out_dir):
+        return None, set()
+    studio, other, watched = set(), set(), False
+    now = code_stamp()
+    for f in os.listdir(out_dir):
+        if not f.endswith('.json'):
+            continue
+        try:
+            m = json.load(open(os.path.join(out_dir, f)))
+        except Exception:
+            continue
+        if m.get('module') != mod_name or not m.get('env_watched'):
+            continue
+        code = m.get('code') or {}
+        # EVIDENCE ABOUT ANOTHER BUILD IS NOT EVIDENCE ABOUT THIS ONE. An entry built under a different core hash or module
+        # describes reads made by code that is no longer running, so it is skipped rather than unioned in - otherwise a
+        # variable recorded by a fix that has since been replaced stays in the cut key for ever.
+        if (code.get('commit'), code.get('core')) != (now['commit'], now['core']):
+            continue
+        watched = True
+        studio |= set(m.get('env_reads') or [])
+        other |= set(m.get('env_reads_other') or [])
+    return (studio, other) if watched else (None, set())
 
 
 def _cam_axis(cam_pos):
@@ -106,7 +218,7 @@ def _cam_axis(cam_pos):
     return '(%s)' % ', '.join('%.4g' % v for v in np.asarray(cam_pos, float).ravel())
 
 
-def _axes(mod_name, cam_pos, clay, code=None):
+def _axes(mod_name, cam_pos, clay, code=None, env_keys=None, env_extra=()):
     """THE AXES OF THE TWO KEYS, BY NAME, so a miss can say WHICH key moved and on which axis instead of only that it
     missed. A miss that names nothing is a miss you have to re-derive by hand."""
     path = _module_path(mod_name)
@@ -117,7 +229,7 @@ def _axes(mod_name, cam_pos, clay, code=None):
     cut = {'module bytes': mod,
            'code': '%s/%s' % (code.get('commit'), code.get('core')),
            'repair': str(code.get('repair')),
-           'env': _env_axis()}
+           'env': _env_axis(env_keys, env_extra)}
     if uses_cam:
         cut['cam'] = _cam_axis(cam_pos)
     if uses_clay:
@@ -140,7 +252,7 @@ def _digest(axes):
     return hashlib.sha256(repr(sorted(axes.items())).encode()).hexdigest()[:16]
 
 
-def _key(mod_name, cam_pos, clay, code=None):
+def _key(mod_name, cam_pos, clay, code=None, env_keys=None, env_extra=()):
     """THE CUT KEY: what the POINT SET is made of - the code that computes it, and the camera/clay only where the module
     declares that its geometry depends on them. This is the entry point it always was, so every caller and the pin keep
     working; the draw key is its own (see _draw_key), because the camera is not part of what the mesh is.
@@ -148,14 +260,14 @@ def _key(mod_name, cam_pos, clay, code=None):
     Measured fault: one key for both meant a camera move, or a look knob, rebuilt an unchanged point set - 48 s of build
     for a change that only affects how the points are drawn. A CACHE KEYED MORE BROADLY THAN ITS SUBJECT IS A CACHE THAT
     NEVER HITS, AND ITS COST IS PAID BY WHOEVER EDITS LAST."""
-    cut, draw, path = _axes(mod_name, cam_pos, clay, code=code)
+    cut, draw, path = _axes(mod_name, cam_pos, clay, code=code, env_keys=env_keys, env_extra=env_extra)
     return _digest(cut), path
 
 
-def _draw_key(mod_name, cam_pos, clay, code=None):
+def _draw_key(mod_name, cam_pos, clay, code=None, env_keys=None, env_extra=()):
     """THE DRAW KEY: how the point set is drawn - the camera, clay, and the render knobs. A change here must not touch
     the cut, and a change to the cut must not be able to hide behind it."""
-    cut, draw, path = _axes(mod_name, cam_pos, clay, code=code)
+    cut, draw, path = _axes(mod_name, cam_pos, clay, code=code, env_keys=env_keys, env_extra=env_extra)
     return _digest(draw)
 
 
@@ -198,7 +310,8 @@ def _header(verb, stem, key, path, secs, parts, meta, draw=None, draw_axes=None)
         sum(len(p['verts']) for p in parts), stamp, draw_line), flush=True)
 
 
-def save(parts, names, info, key, out_dir=None, cam=None, module=None, draw_key=None, cut_axes=None, draw_axes=None):
+def save(parts, names, info, key, out_dir=None, cam=None, module=None, draw_key=None, cut_axes=None, draw_axes=None,
+         env_reads=None, env_watched=False, env_reads_other=None):
     out_dir = out_dir or CACHE_DIR
     os.makedirs(out_dir, exist_ok=True)
     stem = os.path.join(out_dir, key)
@@ -216,9 +329,31 @@ def save(parts, names, info, key, out_dir=None, cam=None, module=None, draw_key=
                 keys[k] = repr(v)
         index.append(keys)
     np.savez_compressed(stem + '.npz', **arrays)
+    # THE READ SET IS A UNION, NOT THE LATEST BUILD'S ANSWER. Two builds of the same code can take different paths through
+    # it (a knob, a file on disk) and read different variables; if the second one's set replaced the first's, a later
+    # switch back to the first path would serve the second path's mesh - a permanent stale serve, not one bad render.
+    # A variable that mattered once can matter again, so an entry keeps every variable any build of this code has been
+    # seen to read. Only an entry built under the SAME code is merged with: another build's reads are not evidence here.
+    if os.path.exists(stem + '.json'):
+        try:
+            prev = json.load(open(stem + '.json'))
+            if (prev.get('code') or {}).get('core') == code_stamp().get('core') and prev.get('env_watched'):
+                if env_reads is None:
+                    # THIS BUILD COULD NOT BE WATCHED (the module was already imported, or the caller forced a rebuild in
+                    # the same process). The evidence from a watched build of the SAME code still stands, so it is carried
+                    # forward rather than erased: without this, one forced rebuild silently widens the key back to every
+                    # variable and the narrowing is undone by the next person who re-runs the scene.
+                    env_reads, env_reads_other, env_watched = set(prev.get('env_reads') or []), set(prev.get('env_reads_other') or []), True
+                else:
+                    env_reads = set(env_reads) | set(prev.get('env_reads') or [])
+                    env_reads_other = set(env_reads_other or []) | set(prev.get('env_reads_other') or [])
+        except Exception:
+            pass
     json.dump(dict(key=key, names=list(names), parts=index, info=info,
                    cam=(None if cam is None else list(map(float, cam))), module=module,
                    draw_key=draw_key, cut_axes=cut_axes, draw_axes=draw_axes,
+                   env_reads=(sorted(env_reads) if env_reads is not None else None), env_watched=bool(env_watched),
+                   env_reads_other=(sorted(env_reads_other) if env_reads_other is not None else None),
                    code=code_stamp(), built_at=time.strftime('%Y-%m-%dT%H:%M:%S')), open(stem + '.json', 'w'))
     return stem
 
@@ -297,7 +432,8 @@ def find_cached(mod_name, out_dir=None):
 
 
 def build_or_load(mod_name, cam_pos, clay=False, force=False, quiet=False):
-    cut_axes, draw_axes, path = _axes(mod_name, cam_pos, clay)   # before any import: importing can BE the build
+    env_keys, env_extra = _recorded_env(mod_name)    # what earlier builds of this module were SEEN to read, if any
+    cut_axes, draw_axes, path = _axes(mod_name, cam_pos, clay, env_keys=env_keys, env_extra=env_extra)  # before any import: importing can BE the build
     cut, draw = _digest(cut_axes), _digest(draw_axes)
     stem = os.path.join(CACHE_DIR, cut)
     if not force and os.path.exists(stem + '.npz'):
@@ -309,19 +445,49 @@ def build_or_load(mod_name, cam_pos, clay=False, force=False, quiet=False):
     # A MISS NAMES WHICH KEY MOVED. The cut key is the only key that can force a rebuild, so it is the one to explain;
     # the draw key is compared in the header on every reload, so a draw-only change is visible without costing a build.
     _moved('CUT KEY', cut_axes, (_newest_entry(mod_name) or {}).get('cut_axes'))
-    importlib.import_module(mod_name)
+    already = mod_name in sys.modules        # an import that already happened ran its build where we could not watch it
+    reads, watched = {}, False
+    if not already:
+        with _watching_env() as reads:
+            importlib.import_module(mod_name)
+        watched = True
     S = sys.modules[mod_name]
     t = time.time()
     # Two shapes exist in this tree and both are supported: a module with assemble(cam_pos, clay) that builds on demand,
     # and a module that builds at IMPORT time into a module-level PARTS. The second is the one whose build time is the
     # wall, and it is exactly the case the cache exists for.
     if hasattr(S, 'assemble'):
-        parts, names, info = S.assemble(cam_pos, clay=clay)
+        with _watching_env() as reads2:
+            parts, names, info = S.assemble(cam_pos, clay=clay)
+        reads.update(reads2)
+        watched = True
     elif hasattr(S, 'PARTS'):
         parts, names, info = S.PARTS, list(getattr(S, 'NAMES', [])), dict(getattr(S, 'INFO', {}))
     else:
         raise RuntimeError('%s exposes neither assemble() nor PARTS' % mod_name)
-    save(parts, names, info, cut, cam=cam_pos, module=mod_name, draw_key=draw, cut_axes=cut_axes, draw_axes=draw_axes)
+    # THE ENTRY IS SAVED UNDER THE KEY ITS OWN BUILD EARNED. If the build was watched, the cut key carries only the
+    # STUDIO_* variables it actually read, so the next lookup - which reads the same evidence - finds it.
+    studio_reads = sorted(k for k in reads if k.startswith('STUDIO_'))
+    # A non-STUDIO_ name counts as a build input only when THIS TREE read it: a variable read inside numpy or the import
+    # machinery is part of the interpreter's environment, not of the geometry.
+    other_reads = sorted(k for k, f in reads.items()
+                         if not k.startswith('STUDIO_') and k not in _AMBIENT and not _is_interpreter(f))
+    if watched:
+        cut_axes, draw_axes, path = _axes(mod_name, cam_pos, clay, env_keys=studio_reads, env_extra=other_reads)
+        cut, draw = _digest(cut_axes), _digest(draw_axes)
+        allk = _env_all()
+        print('scenecache: the build read %d of %d STUDIO_* variables (%s); the cut key carries only those' % (
+            len([k for k in studio_reads if k in allk]), len(allk), ', '.join(studio_reads) or 'none'), flush=True)
+        print('scenecache: cut key env: %s' % cut_axes['env'], flush=True)
+        if other_reads:
+            print('scenecache: the build also read %s, which is NOT a STUDIO_* name - carried in the cut key too, because '
+                  'a build input the prefix does not cover is still a build input' % ', '.join(other_reads), flush=True)
+    else:
+        print('scenecache: the build ran before it could be watched (the module was already imported), so the cut key '
+              'carries every STUDIO_* variable', flush=True)
+    stem = save(parts, names, info, cut, cam=cam_pos, module=mod_name, draw_key=draw, cut_axes=cut_axes,
+                draw_axes=draw_axes, env_reads=studio_reads if watched else None, env_watched=watched,
+                env_reads_other=other_reads if watched else None)
     if not quiet:
         _header('BUILT %s' % mod_name, stem, cut, path, time.time() - t, parts, json.load(open(stem + '.json')),
                 draw=draw, draw_axes=draw_axes)

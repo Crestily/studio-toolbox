@@ -493,7 +493,11 @@ scene = Scene([], lights, bbox=BBOX, floor_pool=0.0, floor_gloss=0.0)
 
 # The orthographic set is near-orthographic on purpose: a long lens a long way off, so a horizontal disc projects as a
 # line rather than as an ellipse seen from underneath. A perspective camera at mid height makes every roof a mushroom.
-_D, _F = 2400.0, 4.0
+# THE CAMERA DISTANCE IS A KNOB, NOT A CONSTANT. Hardcoded at 2400 the scene could not be asked a question about its own
+# projection, and the 310 mm spread across the three subject heights is a perspective term whose test is that it HALVES
+# when the distance doubles. A number the scene cannot vary is a question the scene cannot answer.
+_D = float(os.environ.get('CAM_D', 2400.0))
+_F = 4.0
 VIEWS = {'front': dict(pos=(0.0, -_D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
          'side': dict(pos=(-_D, 0.0, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
          'back': dict(pos=(0.0, _D, 60.0), target=(0.0, 0.0, 60.0), fov=_F),
@@ -524,12 +528,18 @@ VIEWS['detail'] = dict(pos=(_MX + _UX * _DD, _MY + _UY * _DD, _MZ + float(os.env
 # point, which is what made three oblique attempts read as a wall with a strip in it. The camera sits over the band's
 # centre, so the target is INSIDE the wall and no outward target is needed.
 _BZ = float(os.environ.get('BZ', TERRACE_Z[0]))          # the terrace the band belongs to, metres (30.0)
-_BIN = radius(u_at_z(_BZ + 0.05))                        # inner edge: the drum above the terrace
-_BOUT = radius(u_at_z(_BZ - 0.05))                       # outer edge: the plate rim of the drum below
-_WNH = np.array([_WNX, _WNY]) / np.hypot(_WNX, _WNY)     # the wall's outward normal, unit
-_R33 = float(np.hypot(_MX, _MY))
-_PIN = np.array([_MX, _MY]) + _WNH * (_BIN - _R33)       # inner datum, on the same ray as the wall point
-_POUT = np.array([_MX, _MY]) + _WNH * (_BOUT - _R33)     # outer datum
+# THE DATUMS ARE THE SECTION'S OWN POINTS AT THIS AZIMUTH, not the mean radius at that height. radius() returns the MEAN
+# radius; at a corner azimuth the section's local radius is up to 1.5 m from it, so a frame built on the mean circle is
+# aimed at a line that is inside the wall on one side and outside it on the other. That is the fault the plan panel had:
+# a proxy used as if it were the measured thing.
+_WNH = np.array([_WNX, _WNY]) / np.hypot(_WNX, _WNY)   # the wall's outward normal, unit
+_TH0 = float(np.arctan2(_MY, _MX))                       # the azimuth of the wall point, in the section's frame
+_PIN3 = surface_point(u_at_z(_BZ + 0.06), _TH0)          # inner datum: the wall of the drum above the terrace
+_POUT3 = surface_point(u_at_z(_BZ - 0.06), _TH0)         # outer datum: the envelope below, at the plate's rim height
+_BIN = float(np.hypot(_PIN3[0], _PIN3[1]))
+_BOUT = float(np.hypot(_POUT3[0], _POUT3[1]))
+_PIN = np.array([_PIN3[0], _PIN3[1]])
+_POUT = np.array([_POUT3[0], _POUT3[1]])
 _PMID = 0.5 * (_PIN + _POUT)
 _BW = float(np.linalg.norm(_POUT - _PIN))                # the band's width in metres, measured between its own datums
 _BH = float(os.environ.get('BH', max(2.0, 3.0 * _BW)))   # camera height above the deck

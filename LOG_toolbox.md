@@ -1180,3 +1180,45 @@ QUEUED, IN THIS ORDER: the repair sweep script (four classes - REPAIR NOT IN PAT
 GEOMETRY - with the stage printed beside every boundary count and the N-reach-bool1 / M-do-not count); the env-knob sweep
 (os.environ in core/ scenes/ scripts/, classified body / instrument / neither, with which defaults have a stated reason); the
 confession-comment sweep (comments that explain why a value was NOT chosen).
+
+## 19:18 - THE GATE IS SCOPED, AND THE SEAM'S COST IS THE HARDWARE'S
+1. `pins.py --check --scope <base>` runs only the pins the diff can reach: changed files vs the base, transitive import closure, pin
+   selection by intersection. commit.sh passes --scope origin/main by default; STUDIO_PINS_SCOPE=all runs the full set. Measured
+   selection: core/precond1.py -> 3 pins, core/bool1.py -> 3, core/sheet1.py -> 5, a docs-only diff -> 0, and a diff touching the
+   gate's own files -> FULL RUN ALWAYS (a scope that could be scoped away would be worse than no scope). The pass line names the
+   scope: "ALL OK, 3 FILES IN SCOPE, 17 SKIPPED BY SCOPE, 0 EXPECTED RED". A scripts-only push went from 110 s to 25 s.
+2. `scripts/seam_cost.py`: the seam pin's build-vs-accounting split, for the clone that times out. On this clone (75.9 s): whole-grid
+   extract 5 calls 6.1 s, slabbed 16 calls 41.1 s, everything else (chi / boundary / non-manifold over ~850k faces) 28.7 s. BUILD
+   62 PER CENT, ACCOUNTING 38 PER CENT - so the exact-equality demand is not the cost class and nothing about it needs loosening.
+   A TEST WHOSE COST IS MEMORY-BANDWIDTH-BOUND IS NOT A SLOW TEST, IT IS A TEST WHOSE COST IS THE HARDWARE'S, AND IT WILL ALWAYS BE
+   GREEN ON THE MACHINE THAT WROTE IT. The lever that removes work rather than precision is a cached reference mesh: the whole-grid
+   reference does not depend on R, and it is four of the five extractions.
+3. commit.sh --push now refuses when the tree moved since --gates (a stamp of HEAD plus the working tree), with --allow-drift
+   recording the drift in the push line. A gate that ran on a different tree is a gate that ran on nothing.
+
+## 19:22 - THE COUNTER SHIPS NON-BLOCKING, THE SEAM IS 53 s, AND THE PER-FILE BOUND IS THE REAL ONE
+1. `pins.py` now runs every pin through `core/pinrun.py`, which rewrites each `assert` and each `chk(...)` to bump a counter before it
+   runs, and reports per file: "N checks, M of K sites", with a CHECK line naming the lines that never ran. NON-BLOCKING, by main's
+   call: the baseline has never been read, and a gate that goes red for everyone over an unread finding is the same fault as one that
+   never fires. The aggregate is on the pass line: "ALL OK, 20 FILES, 0 EXPECTED RED, N ASSERTIONS EXECUTED, F file(s) with
+   unexecuted sites, Z not counted".
+2. THE 185/185 DOUBLE COUNT WAS THE INSTRUMENT, NOT THE TEST: my block walker yielded an ExceptHandler's body once as the Try's
+   handler and again when ast.walk visited the handler itself, so that block got two bump sites on one line and the second could
+   never run. Fixed with a seen-set on block identity; test_sheet1 went from 64 sites / 5 missing to 60 / 4. A TRAVERSAL THAT BOTH
+   DESCENDS EXPLICITLY AND USES A GENERIC WALK VISITS SOME NODES TWICE, AND THE SECOND SITE IT CREATES IS DEAD BY CONSTRUCTION - the
+   symptom looks like a dead check in the test and sends the reader to the wrong object.
+3. THE SEAM IS 53.2 s, DOWN FROM 80.7 s, by thinning the slab axis where it is least likely to find the fault (main's call, the
+   eagle's claim still carried on all three R values): R/h exactly 150 keeps both axes and both slab counts, the two R values either
+   side keep one axis, the off-node cases drop the slab axis entirely - 16 slabbed extractions to 10. The reason is in the test.
+4. THE PER-FILE BOUND IS THE REAL BOUND: PER_PIN_TIMEOUT is now 100 s and it is the thing that catches a seam regression and NAMES
+   the file ("no result in 100s" on test_slab1_seam's own line). commit.sh's bound on the total stays as a backstop but a slow clone
+   now shows up as a slow file, not as a refusal about the machine. A bound on a sum whose dominant term varies 2x across machines
+   is a bound on the machine.
+5. The full gate is 65 s (was 93 s) and the bound has real headroom for the first time tonight.
+
+## 19:22 - MAINTENANCE SWEEP (scheduled)
+Pull clean to a985ec5. Name collisions: one, core/fold_probe.py (89 lines) and scripts/fold_probe.py (11 lines) - different files,
+nothing imports either by name, so it is a latent trap rather than a fault; noted, not renamed (a rename is not a small safe fix when
+another agent's notes may cite the path). Shared-module resolution: scenes importing bool1, surf1 and spatial1 all resolve to
+core/ (verified by import, not by grep). Core imports all load; thresholds and ladder1 are engine modules and load as engine.*.
+Other agents' logs: no breakage reported against tonight's changes; the layout agent's four scene renames are its own and already done.
