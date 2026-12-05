@@ -98,13 +98,13 @@
    }
   },
   {
-   "lam_u_mm": 160.5,
-   "lam_v_mm": 160.5,
-   "ratio": 1.0,
-   "ac_u_mm": 0.0,
-   "ac_v_mm": 0.0,
-   "rms_mm": 0.0,
-   "p2v_mm": 0.0,
+   "lam_u_mm": 10.43719555790589,
+   "lam_v_mm": 9.773361330815973,
+   "ratio": 1.0679228163801546,
+   "ac_u_mm": 10.0,
+   "ac_v_mm": 11.0,
+   "rms_mm": 0.6992076879791229,
+   "p2v_mm": 5.644432415382091,
    "case": "STACKED ISOTROPIC, 3 octaves",
    "spec_ratio": 1.0,
    "spec": {

@@ -266,6 +266,6 @@ def stacked_isotropic(amp, lam_min, lam_max, octaves, gain=0.5, seed=0):
     def f(R, P, N):
         out = np.zeros(len(P))
         for op in ops:
-            out += op(R, P, N)[:, 0]
+            out += (op(R, P, N) * N).sum(1)     # the op returns N*scalar; take the scalar, not the x component
         return N * out[:, None]
     return f
