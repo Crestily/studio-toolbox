@@ -13,7 +13,9 @@ no image model, no training and no reference tracing: reference images are only 
   `test_core9.py` is the finite/gradient check for the tool set.
   General modules outside the chain: `inherit1.py` (blades as rectangles in one carrier surface's
   parameter domain, so a stack cannot cross by construction), `spatial1.py` (shared spatial index:
-  PointGrid, TriGrid, exact point-triangle distance), `score1.py` (the render scorer).
+  PointGrid, TriGrid, exact point-triangle distance), `score1.py` (the render scorer), `prov1.py`
+  (build provenance: the commit a number came from, a refusal from a dirty tree, a refusal when the
+  core moved mid-run - see the provenance section below).
 - `scenes/` - one file per scene, each holding every number for its subject: `m4_r3.py` (BMW M4,
   round 3), `gls.py` (Mercedes GLS 2025), `naruto.py` (character, mesh path), `splat_scene.py`.
 - `refs/` - the ground-truth renders. These are the spec: a rebuild is only "restored" when a render
@@ -29,6 +31,32 @@ no image model, no training and no reference tracing: reference images are only 
 - `archive/` - every older tree and every recovery bundle, moved here and never deleted: `v1`, `v3`,
   `g`, `s2`, `core3_tree`, `core4`, `fit`, `r3`, `restored`, `viewer`, `bundles`, `RECOVERED`,
   `snapshots`, `r3_restore`, and the pre-wipe source listings.
+
+## provenance
+
+Every number in this repo carries the commit it was measured on, or it is not comparable with anything.
+
+- **Stamp every number.** `git rev-parse --short HEAD` beside the number, in every log, from every agent. `core/prov1.py`:
+  `snap = prov1.snapshot()` at process start, then `prov1.stamp(snap)` -> `[core ab7a019 clean]`.
+- **A dirty tree is not a number.** `prov1.log_append(path, text)` and `prov1.log_write(...)` refuse with `DirtyTree` when
+  anything is uncommitted. A clean HEAD is reproducible; a dirty tree is a number with no provenance.
+- **The core can move under a running build.** `scripts/commit.sh` runs `git pull --rebase` inside a live session, so any
+  agent's push rewrites the working tree of every other agent mid-run. Two agents hit this within twenty minutes and both
+  spent real time on false diagnoses; one chased a "state leak between builds" that does not exist. So: `snap = prov1.snapshot()`
+  at start and `prov1.check_unchanged(snap, what='chair exam')` before publishing - it refuses when the commit moved, and names
+  both hashes. `commit.sh` now prints what a rebase brought in, with hashes.
+- **A core edit is announced.** Any commit that changes core geometry behaviour is announced, and every agent whose numbers
+  depend on it notes the new core in its own log. `commit.sh` prints `CORE EDIT <short-hash>: core/ changed - <files>` whenever
+  the commit it is pushing touched `core/`. The ownership rule says who may edit `precond1`/`sheet1`; this rule says what
+  happens to everyone else's numbers when they do.
+
+### The pattern behind tonight's instrument faults
+
+Three instrument faults in one night all failed toward a CLEAN-LOOKING answer: a reconstruction that inflated a radius, a
+probe that measured a fillet instead of a wall, and a window that reported the view's tonal range instead of the panel's. None
+of them made the result look worse, so nothing prompted a second look. An instrument fault that flatters the work is the
+dangerous kind: the failure is invisible in the output and only shows up as a shape that is quietly wrong. Every measured
+helper states its limit in its docstring, and every windowed number prints the fraction of the population it covers.
 
 ## Current state (10 lines)
 1. The module chain imports and reports 148 tools.

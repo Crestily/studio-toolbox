@@ -102,3 +102,32 @@ excluded names it in NON_GEOMETRY and owns the claim in writing. First run is no
 
 Pins: declared-constants case (allowlist excludes, dead list holds only the real dead one); unknown-names case
 (VIEW_SCALE, LABEL_PAD land in dead_geometry); allowlist-only case. ALL OK.
+
+## 16:00 - provenance: core/prov1.py, commit.sh, README (parent order: the fault that made every other number untrustworthy)
+Mechanism, from the second agent to hit it: scripts/commit.sh runs `git pull --rebase` INSIDE A LIVE SESSION, so any agent's
+push rewrites the working tree under any agent that is mid-run. Two agents in twenty minutes, from opposite directions, both
+with false diagnoses; one chased a "state leak between builds" that does not exist. core/core41.py was edited at 15:36, 15:38,
+15:39 (rim band 6 mm -> 0.2 mm, SWEEP_CAP -> 0, cap sized from the outline) and a rebase pulled it in.
+
+core/prov1.py (new, ordered): snapshot(), rev(), dirty_paths(), stamp() -> '[core ab7a019 clean]' or 'DIRTY n file(s): ...',
+assert_clean(), check_unchanged(snap) raising CoreMoved naming BOTH hashes, log_write()/log_append() which refuse with
+DirtyTree. LIMIT in the docstring: proves the commit and the tree state, not an outside dependency, and cannot see an edit
+committed and reverted inside one run - it catches a moved core, not a stale idea.
+core/test_prov1.py pins all of it in a throwaway repo (never touches the real one): clean stamp, dirty refusal, refused write
+leaves no file, stamped write from a clean tree, moved-core refusal, no-move pass. ALL OK.
+Bug its own pin found: _git() strips stdout and porcelain v1 begins an unstaged edit with a SPACE, so the first path lost its
+first character ('core/a.py' -> 'ore/a.py'). dirty_paths now reads raw stdout.
+
+scripts/commit.sh: records BEFORE/AFTER and prints `CORE EDIT <short>: core/ changed - <files>` plus "numbers measured before
+<old> are not comparable"; on the rebase path it records PRE_PULL and prints `PULL BROUGHT IN` with every incoming commit hash,
+then says any run started before this must re-stamp. bash -n clean.
+
+README: new `## provenance` section (stamp every number; a dirty tree is not a number; the core can move under a running
+build; core edits are announced) and the defect-pattern note: three instrument faults tonight all failed toward a CLEAN-LOOKING
+answer (inflated radius, fillet instead of wall, view range instead of panel range) - an instrument fault that flatters the work
+is the dangerous kind. prov1.py added to the module list.
+
+Also fixed on this pass: core/formcheck1.py component_roles(V, F, lab, comp_closed) left V unbound on the positional path the
+Mesh constructor uses, so every multi-component Mesh raised UnboundLocalError; two pins were red from the commit that added the
+stable entry point (test_formcheck_selfx, test_cellalign). Both green now. That is the core-edit class above: an unannounced
+core change that broke two pins.

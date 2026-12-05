@@ -133,6 +133,11 @@ def component_roles(M, F=None, lab=None, comp_closed=None):
         # it). Do not change this signature: if it has to move, say so in LOG_form.md so the pin moves deliberately.
         M_, F, lab, comp_closed = M, M.F, M.face_comp, M.comp_closed
         V = M_.V
+    else:
+        # the positional form: component_roles(V, F, lab, comp_closed), used by the Mesh constructor below. Without this
+        # branch V was unbound on that path and every Mesh with more than one component raised UnboundLocalError - two
+        # pins (test_formcheck_selfx, test_cellalign) were red from the commit that added the stable entry point.
+        V = np.asarray(M, float)
     n = len(comp_closed)
     reps = np.zeros((n, 3))
     for c in range(n):

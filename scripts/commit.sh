@@ -32,12 +32,22 @@ G=(git -C "$ROOT" -c user.name="$NAME" -c user.email="$MAIL")
 TOK="url.https://x-access-token:$(cat "$TOKEN_FILE")@github.com/.insteadOf=https://github.com/"
 export GIT_TERMINAL_PROMPT=0
 
+BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
 "${G[@]}" add -A
 if ! "${G[@]}" diff --cached --quiet -- docs/LOG.md; then
   "${G[@]}" reset -q -- docs/LOG.md
   echo "NOTE: docs/LOG.md changes NOT committed. Rule: nobody edits docs/LOG.md - append to your own LOG_<subject>.md at the repo root." >&2
 fi
 "${G[@]}" commit -q -m "$MSG" || echo "nothing new to commit (pushing any earlier local commits)"
+# PROVENANCE: if this commit touched core/, say so with the hash, because it invalidates every number measured before it.
+AFTER="$(git -C "$ROOT" rev-parse HEAD)"
+if [ -n "$BEFORE" ] && [ "$BEFORE" != "$AFTER" ]; then
+  CCH="$(git -C "$ROOT" diff --name-only "$BEFORE" "$AFTER" -- core/ || true)"
+  if [ -n "$CCH" ]; then
+    echo "CORE EDIT $(git -C "$ROOT" rev-parse --short "$AFTER"): core/ changed - $(printf '%s' "$CCH" | tr '\n' ' ')" >&2
+    echo "  Announce it: numbers measured before $(git -C "$ROOT" rev-parse --short "$BEFORE") are not comparable with numbers measured after. README section: provenance." >&2
+  fi
+fi
 
 # PRE-PUSH GATE: a scene whose exports fail the gate cannot be pushed without the author seeing it.
 # --check blocks only NEW open arrays (a known-open array being fixed is progress, not a failure).
@@ -55,6 +65,7 @@ mask < "$ERR" >&2
 
 if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|tip of your current branch" "$ERR"; then
   echo "CAUSE: non-fast-forward - origin/$BRANCH moved under this clone (normal on this repo: many agents push to main). Rebasing onto it and retrying the push once." >&2
+  PRE_PULL="$(git -C "$ROOT" rev-parse HEAD)"
   if ! "${G[@]}" -c "$TOK" pull --rebase origin "$BRANCH" >"$ERR" 2>&1; then
     mask < "$ERR" >&2
     if [ -d "$ROOT/.git/rebase-merge" ] || [ -d "$ROOT/.git/rebase-apply" ]; then
@@ -63,6 +74,10 @@ if grep -qiE "non-fast-forward|fetch first|failed to push some refs|stale info|t
     fi
     echo "PULL FAILED before the rebase could start (see the git error above). Fix that and rerun." >&2; exit 4
   fi
+  # A rebase rewrites the working tree of ANY other agent mid-run in this clone. Print what came in, with hashes.
+  echo "PULL BROUGHT IN (the tree under any running build just changed):" >&2
+  git -C "$ROOT" log --oneline "$PRE_PULL..origin/$BRANCH" | sed 's/^/  /' >&2
+  echo "  Any run that started before this must re-stamp its numbers: core/prov1.py snapshot() + check_unchanged()." >&2
   if "${G[@]}" -c "$TOK" push -q origin "HEAD:refs/heads/$BRANCH" 2>"$ERR"; then echo "pushed to $BRANCH after rebase: $MSG"; exit 0; fi
   mask < "$ERR" >&2
   echo "PUSH FAILED AGAIN after a clean rebase. The real git error is above; act on that, not on guesses." >&2; exit 4
