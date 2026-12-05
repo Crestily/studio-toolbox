@@ -604,3 +604,21 @@ RIVAL IS MEASURABLY WRONG, NOT BY A CASE WHERE BOTH AGREE (the cap's square sect
 thickness pin that must be built on a gap wider than the pairing's step).
 Still to do on the floors: walk the logs and stamp each pairing-derived thickness number in place with its step. That sweep is next,
 ahead of test_cellalign.
+
+## 17:04 - axis (c) is every default a commit can change under a scene that does not pin it; enumerated for 74391f2 -> 5a3116d
+Axis (c) was recorded as "the tree's config in a shell variable that never survived the run". That is one instance, not the axis. THE
+AXIS IS EVERY DEFAULT A COMMIT CAN CHANGE UNDER A SCENE THAT DOES NOT PIN IT - so a scene that does not pin its build configuration
+has no stable numbers, only numbers that were true at a commit and may silently not be true now. The horse is the second instance
+tonight; the fix is the one that worked for the kernel, the scene states its configuration and every number names it.
+METHOD, not memory: diff the two commits' DEFAULT ASSIGNMENTS - every module-level env read and every function signature - and pin
+each one that moved to a common value at both ends before comparing a number across them.
+ENUMERATED for 74391f2 -> 5a3116d:
+  module-level env defaults: exactly ONE added - SWEEP_TIP_SEARCH ('full' at 5a3116d, 'cone' today, absent at 74391f2).
+  function defaults: sweep_field gained cap_follow=None (a new parameter, no default changed); section_series gained extra=None;
+    prov1's git helpers were restructured (not a build config).
+  so for a scene that passes neither cap_follow nor the search, both ends run the SAME cap branch (SWEEP_CAP_LIMIT=1 resolved to
+  cap_limit=1 at both, read from the code) and the SAME tip search once SWEEP_TIP=full is pinned at 5a3116d.
+AND THAT NARROWS THE HORSE'S 54 um AGAIN: the pin already asserts that 'full' and 'cone' give the identical field (0.000000 mm, 0
+sign flips), so the tip search cannot be the cause either. What is left is the readout's own configuration - cell, box, a cell size a
+commit changed - or a caller in the scene that takes the seed=0 path and therefore the geometry branch. The run itself is still owed
+and the next one starts there, with SWEEP_TIP=full pinned at both ends.
