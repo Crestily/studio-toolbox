@@ -1315,3 +1315,47 @@ the pastern's blend adds material". Two different fields mean two different boun
 different grid phases, so that difference is not evidence of a blend effect. The only way to
 separate them is the same field with and without the parent bone, which is a different run and has
 not been done.
+
+## Phase, confirmed and measured: at one h, moving the grid moves the footprint by 23.5 mm
+
+core/phase1.py. One hoof bone, field footprint 150.0 x 133.0 mm, the grid translated by fractions
+of a cell. One h, one field, one surface - the only thing that changes is where the grid lines fall.
+
+  h = 0.0100   0.00 cell  898 verts  120.0 x 100.0
+               0.10       886        120.0 x 100.0
+               0.25       886        120.0 x 110.0
+               0.50       954        141.8 x 130.9
+               0.75       934        143.5 x 126.2
+               SPREAD 23.5 fore-aft, 30.9 across
+
+  h = 0.0075   0.00      1652        142.3 x 126.2
+               0.10      1642        135.7 x 113.8
+               0.25      1638        135.0 x 112.5
+               0.50      1614        135.0 x 112.5
+               0.75      1600        127.5 x 120.0
+               SPREAD 14.8 fore-aft, 13.7 across
+
+THE PHASE SPREAD AT h = 0.010 IS LARGER THAN THE WHOLE SPREAD OF THE h TABLE (4 to 30 mm). So that
+table was never a convergence table: IT WAS A SAMPLE OF THE PHASE, taken at whatever phase each h
+happened to land on. The spread also falls with h (23.5 and 30.9 at 0.010; 14.8 and 13.7 at
+0.0075), which is what a sub-cell effect must do and is a second confirmation.
+
+ON PROBATION, and this is the honest position: THE HOOF'S FOOTPRINTS. 149.5 x 133.0 at z = 0.5 mm,
+147.5 x 132.0 at z = 10 mm, the ratio 1.13, and the mesh's 128 x 112 are all partly properties of
+where the grid fell. WHAT STANDS: the axis at 10.5 deg from vertical, all four sole ends at
+z = +0.004, lowest material at the scan's first step, and the per-foot identity of the four soles
+- that last one is a comparison made at ONE phase, which is exactly the comparison phase cannot
+break.
+
+THE GATE, designed against that number: run at h and h/2 and at two grid offsets at each - four
+measurements of one feature - and pass only if their spread is inside a tolerance stated as A
+FRACTION OF THE MEASURED PHASE SPREAD AT THE CELL IN USE, never as a percentage of the size. The
+route out is cheap and it is outside mesh_extract: AVERAGE OVER OFFSETS, which turns a
+phase-dependent number into a phase-averaged one with a stated uncertainty.
+
+THE LAW: A SETTLEMENT THAT INCLUDES A MEASUREMENT IS ONLY AS SETTLED AS THE INSTRUMENT THAT MADE
+IT. And its companion from tonight, which cost three mechanisms to learn: A MECHANISM INTRODUCED
+AFTER THE PREVIOUS ONE IS REFUTED IS A NEW HYPOTHESIS, NOT A CORRECTION, AND IT NEEDS ITS OWN
+FALSIFICATION TEST BEFORE ANYTHING IS BUILT ON IT. The cull died on a bit-identical comparison,
+the one-vertex-per-cell story died on the oscillation, and phase survived because it was tested by
+holding h fixed and moving only the grid.
