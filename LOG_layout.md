@@ -734,3 +734,17 @@ on this body before. 659 edges over 150 deg is a large number for a form with sh
 reveals, the folds at the drum seams or something else is NOT established, and the next run locates them by coordinate before anything is
 claimed. The lesson the parent named: A WELD TOLERANCE IS A DECISION ABOUT WHAT COUNTS AS THE SAME VERTEX AND IS NEVER NEUTRAL - too coarse
 invents the defects the checks then report (this sheet), too tight misses a near-duplicate at 4.7 microns (the boolean builder's step 4).
+
+### The 659 fold edges, counted and calibrated before they are located
+`scripts/probe_fold_edges.py` on the sheet's body (phase 0.00), tight weld: 123,153 edges with two faces, 659 over 150 deg.
+  per drum: 249 / 183 / 150 / 77 (sum 659); z percentiles 0.69, 1.74, 3.70, 10.08, 18.24, 24.98, 28.87 m - spread over all four drums,
+  not concentrated at the drum boundaries (z 8, 16, 24).
+ARITHMETIC FIRST, as the parent asked: 659 / 132 = 4.992 (remainder 131), 659 / 116 = 5.681 (remainder 79). So 659 is ONE SHORT of five per
+design opening (132 x 5 = 660) and nowhere near a multiple of the placements (116 x 5 = 580). The per-drum ratios do not land on five either
+(249/45 = 5.5, 183/37 = 4.9, 150/29 = 5.2, 77/21 = 3.7), so "five per opening" is close enough to be worth holding as a hypothesis and not close
+enough to be stated as the answer.
+CALIBRATION, because a threshold that has never been applied to a known body is a number rather than an instrument: a 2 x 2 x 2 box
+(all edges 90 deg) reports 0 fold edges over 150 deg of 18 edges, so the check does not blanket-fail a clean sharp-edged body. A 64-sided open
+tube was refused by creases (an open mesh has no closed manifold), so the calibration is one clean body deep, not two.
+NEXT: locate the 659 by coordinate (the probe already prints the sharpest six) and compare their positions with the 116 window reveals; and
+calibrate on a second CLOSED body before quoting the check as trustworthy.
