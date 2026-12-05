@@ -741,8 +741,10 @@ def sweep_field(ctrl, section, ds=0.003, up=(0, 1, 0), smooth_path=True, pieces=
             # the three that is right on both measures, and the shape correctness costs nothing at the rim (2.1 against 2.0).
             # A DISTANCE MEASURE CANNOT SEE A DISCONTINUITY AT THE RIM - a point can be close to the surface across a crease - so
             # flat's 85.3 degrees is a wall rather than a cap and no rim-corner distance would have caught it. That is why both
-            # numbers are here. COST, outstanding: SWEEP_CAP=1 takes more than the 100 s command limit on the freeform where the
-            # default takes 61.8 s, so this fallback is accurate and not yet cheap - do not read it as free.
+            # MEASURED COST, 16:44: the freeform scene is 35.7 s on the section-following cap and 61.8 s on the dome, so this
+            # fallback is CHEAPER than what it replaces, not a tax on it. (An earlier note here said the opposite; it was
+            # written against the first version of the cap's tip search, which gated on |G| and paid 17 evaluations per
+            # point. It now gates on geometry and pays 9 plus a local ternary.)
             cap_limit = 1
             print('sweep_field: cap ROUND -> SECTION-FOLLOWING (the cap built as the sweep\'s own limit). ' + _msg +
                   ' The object builds with a cap that follows the section\'s outline; this line says which cap it got.')
