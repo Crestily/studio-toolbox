@@ -479,3 +479,36 @@ The non-monotonicity is therefore withdrawn as a claim about variation, and what
 them needs the engine to move it before it can be cut at all, and the other does not. That is a more useful statement for the
 boolean lane than the ordering was, because it names a row where the cutter is being applied to a surface 1.2e-04 away from the
 one that was handed in.
+
+## Level 3, built: surface detail at wavelength 0.045, and the carrier it needs
+
+Files: `scripts/multires4_level3.py`. Run: `python3 scripts/multires4_level3.py` (12.8 s). No pin yet - owed.
+The band is half the wavelength and two thirds the amplitude of the Level 2 band already measured: wavelength 0.045,
+amplitude 0.0008.
+
+THE PREDICTIONS WERE STATED FROM THE RULE BEFORE THE RUN, and all three held - the first time tonight a prediction of mine has
+survived contact:
+
+    level  tris     verts    mean edge  samples/wl  rel     corr    amplitude  kernel  field KB  mesh KB  base s  apply+rec s
+    L4      27648   13826    0.02857       1.58     1.060   0.269     0.711    below    108.0     972.0   0.241    0.0122
+    L5     110592   55298    0.01428       3.15     0.497   0.890     0.692    0.710    432.0    3888.0   0.966    0.0499
+    L6     442368  221186    0.00714       6.30     0.151   0.994     0.888    0.920   1728.0   15552.0   4.042    0.2125
+
+Predicted at L4: under Nyquist, an alias, relative error above 1.0 with correlation near zero - measured 1.060 and 0.269.
+Predicted at L5: amplitude about 0.71 with correlation above 0.85 - measured 0.692 and 0.890.
+Predicted at L6: amplitude about 0.92 with correlation above 0.99 - measured 0.888 and 0.994. The kernel column is the
+(sin x / x)^2 value, printed beside the measurement so the explanation stays checkable.
+
+TEST 3 AT THE CARRIER THE RULE NAMES, level 6: survival amplitude 1.000, relative 8.89e-14, correlation 1.000 - the identity
+again, unchanged, which is the point of F6 - and the representation number beside it is 0.151 with correlation 0.994. Both bodies
+SOLID, before and after the primary-form edit; the edited carrier rebuilds in 4.15 s.
+
+WHAT LEVEL 3 COSTS: 442,368 triangles and 221,186 vertices at the carrier that satisfies the six-sample rule, which is 256x the
+level-2 base's 1,728 triangles, with a 1,728 KB field and a 15.5 MB mesh, 4.0 s to build the carrier and 0.21 s to apply and
+recover the field. Level 3 detail does not come at Level 3's size: the band's wavelength sets the carrier, and the carrier is
+four levels denser than the base the hierarchy is built on. Whether that is affordable is a product question, not a
+measurement, but the number it is a question about is 442,368 triangles for one band at 88.8 per cent of its amplitude.
+
+NOT COVERED: one band shape, one edit, one carrier per row; a boolean on the level-6 carrier was NOT attempted, because the
+level-4 carrier already refuses at 27,648 triangles and 442,368 would be a different experiment, not a bigger one; no pin for
+this script yet; no unit.
