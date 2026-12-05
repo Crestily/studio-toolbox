@@ -1048,3 +1048,19 @@ VALIDATED AGAINST AN INDEPENDENTLY CONSTRUCTED ANSWER (two 1.2 mm slabs crossing
   claim it is. The eagle's failure needs grazing rays; the near-surface cases are where inside_stability fires, and the 1.2 mm slab /
   28 mm triangle case marks all three interior probe points undecidable.
 TESTS: core/test_bool1_inside.py ALL OK; core/test_bool1_doubled.py ALL OK.
+
+## 5:00 PM - the geometric flag is a DIAGNOSTIC that never gates; inside_sdf added; measure_branch_gap.py does not decide membership
+
+1. NAMED, NOT HIDDEN: inside_resolution() is a DIAGNOSTIC ONLY. It is recorded in LAST['inside_resolution_flag'] and never refuses a
+   count. inside_stability() (three ray directions, disagreement = undecidable) is the only decider. Main's rule: a second opinion
+   that cannot change the answer is a diagnostic or it is deleted; "second opinion" was the phrase hiding which one this was.
+2. core/measure_branch_gap.py CHECKED FIRST, as main directed: it does NOT call inside() and has no membership decision at all - it
+   finds roots of a blended field along lines (net.field, 8 ms per call). So there is no second implementation of one decision to
+   retire, and its "no cell size in it" property is exactly the right shape for the mesh-side fix.
+3. inside_sdf(M, Q, k=12): membership from the signed distance - closest point on the mesh, sign of (q - closest).n for that
+   triangle's outward normal. There is no ray direction, so the grazing failure cannot occur by construction.
+   MEASURED, and it is a structural improvement rather than a demonstrated fix: it agrees with parity on a 10 m box (0 of 2000
+   disagreements), on the 1.2 mm slab with 28 mm triangles (2000 of 2000 correct, same as parity), at 1e-4 inside and outside that
+   slab (1000 of 1000 each, same as parity), and on a mesh with a duplicated face (2000 of 2000; parity is also unaffected because a
+   duplicated face adds two crossings, so the parity is unchanged). I have NOT produced a case where parity fails and inside_sdf
+   succeeds, so the claim I can defend is: no ray direction exists to be grazed, and it agrees with parity everywhere I have measured.

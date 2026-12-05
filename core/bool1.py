@@ -340,6 +340,54 @@ def _rot_from(seed):
     return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
 
 
+def _closest_on_tri(Q, tri):
+    """Closest point on each paired triangle to its point (vectorised: face barycentrics, then the three edges)."""
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    v0, v1 = b - a, c - a; v2 = Q - a
+    d00 = np.einsum('ij,ij->i', v0, v0); d01 = np.einsum('ij,ij->i', v0, v1); d11 = np.einsum('ij,ij->i', v1, v1)
+    d20 = np.einsum('ij,ij->i', v2, v0); d21 = np.einsum('ij,ij->i', v2, v1)
+    dd = d00 * d11 - d01 * d01
+    v = (d11 * d20 - d01 * d21) / np.maximum(dd, 1e-300)
+    w = (d00 * d21 - d01 * d20) / np.maximum(dd, 1e-300)
+    face = (v >= 0) & (w >= 0) & (v + w <= 1)
+    out = np.where(face[:, None], a + v[:, None] * v0 + w[:, None] * v1, a)
+
+    def seg(P, A, B):
+        abv = B - A
+        t = np.clip(np.einsum('ij,ij->i', P - A, abv) / np.maximum(np.einsum('ij,ij->i', abv, abv), 1e-300), 0.0, 1.0)
+        return A + abv * t[:, None]
+    for cnd in (seg(Q, a, b), seg(Q, b, c), seg(Q, c, a)):
+        better = (~face) & (np.linalg.norm(Q - cnd, axis=1) < np.linalg.norm(Q - out, axis=1))
+        out = np.where(better[:, None], cnd, out)
+    return out
+
+
+def inside_sdf(M, Q, k=12):
+    """Membership from the SIGNED DISTANCE rather than ray parity: closest point on the mesh, sign of (q - closest).n for that
+    triangle's outward normal. There is no ray direction, so the grazing failure cannot occur; what it can still get wrong is a point
+    on the medial axis of a thin slab, which parity cannot decide either. core/measure_branch_gap.py already measures geometry from a
+    blended field with no cell size in it (and does NOT decide membership - it has no inside() call and its own root finding, so there
+    is no second implementation of one decision to retire); this is the mesh-side analogue. Returns (mask_inside, distance)."""
+    V, F = _asmesh(M); Q = np.asarray(Q, float)
+    if len(F) == 0 or len(Q) == 0: return np.zeros(len(Q), bool), np.zeros(len(Q))
+    tri = V[F]; cen = tri.mean(1)
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    nn = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
+    kk = int(min(k, len(F)))
+    dist, idx = cKDTree(cen).query(Q, k=kk)
+    dist = np.atleast_2d(dist).reshape(len(Q), kk); idx = np.atleast_2d(idx).reshape(len(Q), kk)
+    best = np.full(len(Q), np.inf); btri = np.zeros(len(Q), np.int64)
+    for j in range(kk):
+        t = idx[:, j]
+        cp = _closest_on_tri(Q, tri[t])
+        d = np.linalg.norm(Q - cp, axis=1)
+        take = d < best
+        best = np.where(take, d, best); btri = np.where(take, t, btri)
+    cp = _closest_on_tri(Q, tri[btri])
+    sign = np.einsum('ij,ij->i', Q - cp, nn[btri])
+    return sign < 0, best
+
+
 def inside_stability(M, Q, n_dirs=3):
     """Points whose membership DEPENDS ON THE RAY DIRECTION: the same queries tested along several independent directions, any
     disagreement returned as undecidable. This measures the failure mode itself rather than a geometric proxy - measured 4:59 PM, a
@@ -354,8 +402,10 @@ def inside_stability(M, Q, n_dirs=3):
 
 
 def inside_resolution(M, Q, k=8):
-    """Geometric flag, kept as a SECOND opinion: points closer to the nearest triangle surface than half that triangle's longest edge.
-    Where it and inside_stability() disagree, stability wins, because stability measures the actual test."""
+    """DIAGNOSTIC ONLY - IT NEVER GATES. Points closer to the nearest triangle surface than half that triangle's longest edge.
+    Recorded in LAST['inside_resolution_flag'] and never used to refuse a count: main's rule, 5:00 PM - a second opinion that cannot
+    change the answer must be named a diagnostic or deleted. inside_stability() is the only decider of undecidability, because it
+    measures the actual test along three ray directions instead of predicting which points will be hard."""
     V, F = _asmesh(M); Q = np.asarray(Q, float)
     if len(F) == 0 or len(Q) == 0: return np.zeros(len(Q), bool)
     tri = V[F]; cen = tri.mean(1)
