@@ -175,6 +175,8 @@ def densify(p, closed, spacing):
 SPACING = min(0.25 * H, 0.5 * max(0.5 * GAP - COVE, 0.5 * H))
 samples = np.vstack([densify(p, cl, SPACING) for _, p, cl in seams])
 tree = cKDTree(samples)
+print('TUBE USED BY THE BUILD: requested %.2f mm, used %.2f mm, clamp fired %s'
+      % (1000 * (0.5 * GAP - COVE), 1000 * max(0.5 * GAP - COVE, 0.5 * H), 'YES' if (0.5 * GAP - COVE) < 0.5 * H else 'no'))
 print('seam samples for the tube: %d points at %.2f mm spacing (tube half-width %.2f mm)'
       % (len(samples), 1000 * SPACING, 1000 * max(0.5 * GAP - COVE, 0.5 * H)))
 

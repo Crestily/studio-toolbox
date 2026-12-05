@@ -985,3 +985,30 @@ coefficient to be assumed or fitted.
 Also recorded: the spread is 33.00 to 52.50 around a 36.00 declared gap. A blend that is over at some stations and
 under at others has no single delivered gap, and the median hides that - so the solve runs on the median and the spread
 is reported beside it, not folded into it.
+
+## 18:50 the one-step solve, and the cove cannot be the knob
+
+alpha is deleted - a model with one free parameter per row fits any table. What is left is the 2:1 (a tube is a
+half-width, so d(gap)/d(tube) = 2 exactly) and the sign flip, which is the real finding.
+
+THE SOLVE RUN, and it changed two things at once because the tube is derived from the cove (tube = gap/2 - cove):
+requested gap 36.00, cove 8.25 (1.83 cells) -> tube 9.75 mm, used 9.75, clamp did not fire.
+
+  measured median 37.50 against 34.50 at (cove 9.00, tube 9.00). Delivered moved +3.00 for tube +0.75 and cove -0.75.
+
+Split with the 2:1 that is geometry: tube accounts for +1.50, so the cove accounts for +1.50 over -0.75 mm, i.e. the
+cove NARROWS the delivered gap about 2:1 - one mm of cove removes about one mm from the opening, which is the "about k"
+in the widening law landing on k after all, on this surface, at these settings.
+
+AND THE SOLVE BROKE THE TWO-CELL RULE DOING IT: cove 8.25 mm is 1.83 cells and fold_backs FAILED. That is an
+independent confirmation of the two-cell rule from a build that was not designed to test it - 1.83 folds, 2.00 passes,
+on the same scene, the same day, as the plate's 1.78 refused and 2.00 accepted.
+
+SO THE COVE CANNOT BE THE SOLVE'S KNOB. With gap and cove fixed the tube is fixed, and the cove is floored at two
+cells, so the knob has to be a SEPARATE tube offset - a parameter that moves the tube without touching the cove - and
+the solve adjusts that by half the measured residual. That is the next build.
+
+THE SPREAD DID NOT SHRINK: 33.00 to 58.50 before the solve, 33.00 to 58.50 after. The solve moves the median and
+cannot move the spread, so the spread is a separate fault in the blend and it is now the more interesting number: a
+19.5 mm spread on a 36 mm feature means the blend delivers a different gap at different stations along one seam, and no
+correction to the tube will change that.
