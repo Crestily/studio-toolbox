@@ -231,6 +231,9 @@ def run(rel):
             where = ', '.join(str(ln) for i, ln, _k in parsed if i in missing)
             problems.append('%d of %d check site(s) NEVER RAN (line %s)' % (len(missing), len(ids), where[:110]))
         if guards:
+            if len(parsed) > 0 and not problems and 'ASSERTIONS EXECUTED: 0' in out:
+                problems.append('ZERO ASSERTIONS EXECUTED: the file ran and reported 0 assertions over %d parsed site(s) - a run that '
+                                'executed nothing is not a green run, whatever it printed' % len(parsed))
             problems.append('%d guard site(s) (chk(..., False): they run only when the thing they guard fails) - not counted as '
                             'unexecuted checks' % len(guards))
     return dict(status='green' if rc == 0 else 'red', last=last[:160], seconds=round(time.time() - t0, 2),
@@ -305,7 +308,11 @@ def main(argv):
                 print('%-34s %-7s %6.2fs  EXPECTED RED: %s - %s' % (rel, r['status'], r['seconds'], reg[rel]['commit'],
                                                                     reg[rel]['reason']))
             continue
-        if any('NEVER RAN' in q for q in (r.get('problems') or [])):
+        # ZERO CHECK SITES AND NO NAMED EXCEPTION IS A REFUSAL, not a pass with a note: measured on a probe that executed nothing and
+        # printed 0 assertions, the gate said "ALL OK, 1 FILES, 0 ASSERTIONS EXECUTED ... 1 not counted" and exited 0. A pass line over
+        # a file the counter cannot see is the gate reporting its own silence. A NAMED exception (ZERO_SITE_OK) still passes.
+        if any(('NEVER RAN' in q) or ('ZERO ASSERTIONS' in q) or ('no "ASSERTIONS EXECUTED' in q) or ('ZERO check sites' in q)
+               for q in (r.get('problems') or [])):
             broken.append(rel)
         was = state.get('pins', {}).get(rel, {}).get('status')
         flag = ''

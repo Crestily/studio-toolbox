@@ -1117,3 +1117,291 @@ GATES: gate.py --check exit 0 (3 lines, no reds). pins.py --check on this clone 
 passes at 105.84 s over 20 files - but the cost is one file: core/test_slab1_seam.py takes 92.25 s of the 105.84. That is
 the file the new 100 s bound will name on this clone. NOT PUSHED: the new bound would refuse this commit and the order is
 not to route around it. Held for the builder's scope flag.
+
+## 19:10 the fan is monotone once the grids nest - and my own test was not nested at first
+
+The longitudinal median went 33.75 -> 34.50 when the fan widened, which a minimum search cannot do. Test: the same build at
+three fan widths, same 10 deg step, the grids NESTED so each window contains the last.
+
+  FANTEST longitudinal  fan +- 50 deg, 11 directions: median 33.75 mm, min 28.50, max 37.50, n=6
+  FANTEST longitudinal  fan +- 80 deg, 17 directions: median 33.75 mm, min 28.50, max 37.50, n=6
+  FANTEST longitudinal  fan +-110 deg, 23 directions: median 33.00 mm, min 28.50, max 36.00, n=6
+
+Non-increasing in the median and in the min: it IS a minimum search, and it is monotone in its own window.
+
+THE 33.75 -> 34.50 WAS A CHANGE OF GRID, NOT OF WINDOW, AND THE FLAW WAS IN MY TEST. +-50 in 11 directions lands on EVEN
+multiples of 10 (-50, -40, ... 50). +-85 in 13 lands on odd ones (-85, -75, ... 85), which share only 0 with the first set.
+Two fans whose grids are not nested are not a wider window, they are a different set of candidates, and comparing their
+medians compares two instruments. The first version of this very test used +-85 as the middle point and produced a min that
+ROSE from 28.50 to 30.00 - the tell. Fixed by keeping the parity: 50 / 80 / 110 are all even multiples, the grids nest, and
+both the median and the min are non-increasing.
+
+A SEARCH THAT RETURNS ITS OWN BOUNDARY IS A SEARCH THAT FAILED - and a search whose window cannot be widened monotonically
+is not a search whose answer can be compared with a narrower one. Both statements were needed tonight; the second one
+caught my own instrument.
+
+WHAT IT MEANS FOR THE LONGITUDINAL: the shortfall is not the fan. It sits at 33.75 for both +-50 and +-80 and only drops one
+quantum at +-110, so it is stable, one to two quanta below the declared 36.00, and resolution-limited. H/6 with the wide
+fan, readings at both steps side by side, is the next measurement.
+
+## 19:13 the ladder is still falling at +-170, so the definition is wrong, not the window
+
+Five nested widths, same 10 deg step, same build, H/3:
+
+  +- 50 deg  11 dirs  median 33.75 mm  min 28.50  max 37.50
+  +- 80 deg  17 dirs  median 33.75 mm  min 28.50  max 37.50
+  +-110 deg  23 dirs  median 33.00 mm  min 28.50  max 36.00
+  +-140 deg  29 dirs  median 32.25 mm  min 28.50  max 33.00
+  +-170 deg  35 dirs  median 31.50 mm  min 28.50  max 33.00
+
+STILL FALLING AT THE WIDEST WINDOW. No two successive widenings agree, so the search has NOT converged and every number in
+this column is a LOWER BOUND ON ITSELF, not an answer. And by the same rule, the equality at 50 and 80 was evidence of
+nothing - 80 can only be less than or equal to 50 and it was equal, which says only that no candidate between them helped.
+
+AND THE STEP MOVES IT THE SAME WAY, WHICH IS THE DECISIVE PART: at H/6 the same six stations read 32.25 / 32.25 / 32.25 at
+50 / 80 / 110, against 33.75 / 33.75 / 33.00 at H/3. A FINER STEP READS LOWER. So the coarser instrument was flattering
+this seam, and the longitudinal is not one quantum short of the declared 36.00 - it is at least 3.75 mm short, and the
+number is still falling.
+
+WHAT THAT MEANS: the arc being minimised is not the perpendicular distance across the groove. The groove is a CURVE, and
+the shortest path from one lip to the other across a curved band is a chord that runs oblique to the seam's tangent; the
+perpendicular walk is not that chord. So the search is correctly minimising, and what it minimises is the wrong quantity.
+The definition needs looking at, not the window and not the step.
+
+THIS IS THE POINT TO STOP MEASURING AND FIX THE DEFINITION: the gap across a groove should be the geodesic chord between
+the two lips, which for a straight groove equals the perpendicular and for a curved groove does not. Until that is
+defined, the longitudinal's gap is unknown and no verdict on it - PASS or REFUSED - means anything.
+
+## 19:15 the gap gets a definition that is a property of the lips, and it is a toolbox tool: core/geo1.py
+
+THE GAP ACROSS A GROOVE IS THE GEODESIC CHORD BETWEEN THE TWO LIPS. Not the perpendicular walk - the perpendicular is a
+direction we chose, and on a curved groove it is an UPPER BOUND on the chord. That is why the ladder never settled:
+33.75 / 33.75 / 33.00 / 32.25 / 31.50 as the window widened, 32.25 at half the step. The family had no minimum because
+the chord is oblique and the family has no oblique member. A MEASUREMENT THAT DEPENDS ON A DIRECTION MUST BE DEFINED BY A
+PROPERTY OF THE GEOMETRY.
+
+core/geo1.py is the general tool, not a panel tool: two sets of vertices on one mesh, shortest path along the surface.
+Dijkstra on the mesh's own edge graph - exact along the edges, an upper bound between them, converging with refinement.
+  loop_gap(V, F, A, B)            -> (distance, path)
+  chord_between_lips(V, F, A, B)  -> (surface chord, straight chord, path): the pair is the diagnosis, because on a
+                                     straight groove they agree and where the surface bends only the surface chord is a width.
+
+VALIDATION ON A CYLINDER R = 10 mm, analytic helix as the control:
+  geodesic 28.166 mm, analytic 25.431 mm, straight 24.495 mm  -> 11 per cent OVER, on a coarse mesh
+  straight case: chord 2.000 mm against the axial step 2.000 mm -> exact
+So the tool is an upper bound that converges, and its error at a given mesh is real: the cylinder above is 64 x 20 with a
+2 mm axial step. It must be run with the SAME convergence ladder that the perpendicular walk failed - refine and watch the
+trend - or it is just another number whose error nobody has bounded.
+
+AND THE RINGS REOPEN. Every ring verdict tonight was taken with the perpendicular, which is an upper bound on the chord.
+The ring seams' curvature is small over 36 mm, so the perpendicular was CLOSE to the chord - and close is not equal. Ring
+75% may well stay closed; it will stay closed on the right quantity rather than on a quantity that happened to be near it.
+
+## 19:16 geo1's own ladder does NOT converge: the error plateaus at +17.8 per cent, so it is not a discretisation error
+
+Same cylinder, R = 10 mm, the two points held at FIXED PHYSICAL positions (x = 20 mm and x = 30 mm at +90 deg) across the
+refinement, analytic helix 18.621 mm:
+
+     64 x  20    1344 verts   geodesic 21.934 mm   error +3.313 mm  (+17.8 per cent)
+    128 x  40    5248 verts   geodesic 21.938 mm   error +3.317 mm  (+17.8 per cent)
+    256 x  80   20736 verts   geodesic 21.939 mm   error +3.318 mm  (+17.8 per cent)
+    512 x 160   82432 verts   geodesic 21.939 mm   error +3.318 mm  (+17.8 per cent)
+   1024 x 320  328704 verts   geodesic 21.939 mm   error +3.318 mm  (+17.8 per cent)
+
+A 245-FOLD REFINEMENT MOVES THE ERROR BY 0.005 mm. That is not a discretisation error and refinement will never fix it.
+
+WHY: Dijkstra on the edge graph can only travel along EDGE DIRECTIONS. On a uniformly refined quad mesh those directions are
+fixed - axial, circumferential, and one diagonal - so as the mesh refines the path converges to the length of the best broken
+line IN THOSE THREE DIRECTIONS, which is not the straight line. The mesh has an intrinsic metric that is direction-quantised,
+and the tool reports that metric. The first cylinder run (28.166 against 25.431) looked like an 11 per cent discretisation
+error only because the two points were being moved by the refinement at the same time: the indices were held fixed while the
+mesh doubled, so the axial separation shrank with every refinement and the answer was chasing a moving target. Holding the
+PHYSICAL positions still is what exposed the plateau.
+
+WHAT IT MEANS, IN THE PARENT'S OWN LAW: an instrument's error must be smaller than the effect it is asked to resolve. Here
+18 per cent of a 36 mm seam is 6.5 mm, and the effect under test is 3.75 mm. geo1 as written CANNOT answer the question, and
+no amount of mesh will make it. The fix is a continuous geodesic - fast marching across triangles, or exact polyhedral
+geodesics - not a finer edge graph.
+
+THE GENERAL LESSON, AND IT COST AN HOUR TONIGHT TO LEARN TWICE: A CONSTANT ERROR UNDER REFINEMENT IS NOT SMALL, IT IS A
+DIFFERENT QUANTITY. The perpendicular walk had no minimum in its family; the edge-graph geodesic has a minimum in a metric
+that is not the surface's. Both look like instruments, and both were measuring the instrument.
+
+## 19:47 geo2 (fast marching across triangles) is written and WRONG: it under-estimates, and it gets worse with refinement
+
+  flat plane 20 x 20 at 1 mm, corner to corner: 25.351 mm against an analytic 28.284 (-10.4 per cent)
+    the two axis distances are exact at 20.000 mm, so the fault is in the diagonal, not in the propagation
+  cylinder R = 10 mm, helix control: 17.993 / 16.586 / 15.781 / 15.622 against 18.621 - WORSE at every refinement
+  oblique control (about 20 deg to the axial edges): 10.445 / 10.271 / 8.792 / 8.742 against 10.642
+
+A first-order upwind eikonal scheme over-estimates and converges from above. This one under-estimates and diverges, so it is
+not a discretisation error - the scheme is not consistent. Four causes tried, none fixed it: a single-source start (nothing
+propagated at all, because the triangle solve needs TWO known values - fixed by seeding the 1-ring), the obtuse-triangle
+guard, requiring both triangle partners to be accepted, and the seeding itself. The remaining suspect is the local solve:
+taking the minimum over EVERY triangle of a vertex mixes arrivals from triangles that are not in one upwind stencil, and a
+minimum can only be too low.
+
+NOTHING USES IT. The plane control must read 28.284 +- 0.1 mm and both cylinder ladders must FALL before a seam is measured
+with it. The panelization gap therefore stands as UNMEASURED, with two failed instruments and a stated reason for each:
+the perpendicular walk has no minimum in its family (ladder 33.75 -> 31.50, still falling at +-170), and the edge-graph
+geodesic converges to the mesh's direction-quantised metric (17.8 per cent flat under a 245-fold refinement).
+
+THE METHOD NOTE, since it has now caught three faults in one night: THE CONTROL IS THE ONLY THING THAT KNOWS. geo2 looked
+plausible on the cylinder at the coarse mesh (-3.4 per cent) and was already 10.4 per cent wrong on a plane.
+
+## 19:48 geo2's fault is LOCAL, and it is proved by feeding the solve the exact answers
+
+Test: on the flat plane, give the local solve the EXACT distances at both known vertices of every triangle and see whether the
+candidate for the third is below the exact distance at that vertex.
+
+  WORST local solve given EXACT inputs: vertex 46 from (25,24): candidate 4.400 mm, exact 4.472 mm, err -0.072 mm
+  211 of 441 vertices end below the exact distance after the full march
+
+So the marching logic is not the fault: the update formula itself returns a value SHORTER than the true distance even when its
+inputs are perfect. T1 = T2 + alpha*x0 + y0*sqrt(1 - alpha^2) is the linear interpolant over the triangle with |grad T| = 1, and
+on a CURVED front that interpolation under-estimates off the base edge. A first-order upwind eikonal scheme is supposed to
+over-estimate; this one cannot, by construction.
+
+THE DIAGNOSTIC THAT MATTERS, AND IT IS THE ONE TO KEEP: WHEN AN ITERATIVE SOLVER IS WRONG, FEED ITS LOCAL STEP THE EXACT
+ANSWER AND TEST THE STEP ALONE. It separates the marching from the update in one run, and it says which of the two to fix. Here
+it is the update, and no amount of heap or causality work would have found that.
+
+NEXT: the local solve must be replaced, not tuned. The two candidates are the Kimmel-Sethian quadratic with the causality test on
+both base vertices, or a scheme that cannot under-estimate by construction - barycentric subdivision of each triangle and
+Dijkstra on the subdivided graph, which converges to the surface metric because the subdivided edges span every direction. The
+second is slower and provable; the first is standard and needs care.
+
+## 19:49 the straight-line lower bound is in, and it RETIRES the perpendicular's numbers: they were below it
+
+Any path along the surface is at least as long as the straight line through space, so the straight-line distance between the
+two lips is an EXACT lower bound on the intrinsic gap - no geodesic, no scheme, no convergence argument. Measured on the
+current build (gap 36.00 declared, cove 2 cells, tube offset -0.75 mm), junction stations excluded:
+
+  LOWER BOUND ring 25%       min 35.40 mm at s=0.05, median 37.82, max 40.81
+  LOWER BOUND ring 50%       min 36.55 mm at s=0.05, median 38.69, max 42.70
+  LOWER BOUND ring 75%       min 10.11 mm at s=0.65, median 39.26, max 47.74     <- the 10.11 is an artefact, see below
+  LOWER BOUND longitudinal   min 34.55 mm at s=0.45, median 35.52, max 36.66
+
+THE LONGITUDINAL'S LOWER BOUND IS 34.55 mm, AND THE PERPENDICULAR WALK READ 33.00 mm ON THE SAME SEAM. A surface path cannot
+be shorter than the straight line, so a reading below the lower bound is not an imprecise measurement - it is not a
+measurement of a path at all. The perpendicular walk accumulates distance until it leaves a lip BAND, and it can leave on the
+near side of the far lip, so its total is shorter than the straight line between the two lips. That retires the whole
+perpendicular column, including the "at least 3.75 mm short" sentence: the sentence is now AT MOST 1.45 mm short, on a
+quantity that is a bound rather than the gap.
+
+THE 10.11 mm ON RING 75% IS THE BOUND INSTRUMENT'S OWN FAULT AND IT IS THE SAME FAMILY AS THE JUNCTION: the lip candidates
+are every lip vertex on the mesh, so at a station where another groove comes near, the nearest lip on one side can belong to
+the OTHER groove. The lower bound must take its lip candidates from the seam's own groove, and until it does, that station's
+number is a number from the wrong place. It is printed rather than hidden because a bound instrument that can silently pick a
+neighbouring feature is exactly how tonight's other three faults happened.
+
+THE THREE FAILED INSTRUMENTS, IN ONE LINE, SO THE FOURTH ATTEMPT STARTS HERE: the perpendicular walk has no minimum in its
+family (its ladder was still falling at +-170 deg) and its readings fall below the exact straight-line lower bound, so they
+are not paths; the edge-graph geodesic converges to the mesh's direction-quantised metric (17.8 per cent, FLAT under a
+245-fold refinement); fast marching is non-monotone on this mesh (under-estimates with exact inputs, 4.400 against 4.472).
+Three instruments, three different failures, one quantity. That is a finding about the quantity's measurement, not bad luck.
+
+## 19:51 geo3 is the fourth failed instrument, and the count invariants say it is not a connectivity fault
+
+Barycentric subdivision plus Dijkstra cannot under-estimate, so every error it shows is TOO LONG, and a too-long answer from a
+scheme that cannot be too short is a connectivity fault. The three invariants say the graph is sound:
+
+  m=1: faces 800 (expect 800), verts 441, used 441, max faces per edge 2, boundary edges 80
+  m=2: faces 3200 (expect 3200), verts 1681, used 1681, max faces per edge 2, boundary edges 160
+  m=3: faces 7200 (expect 7200), verts 3721, used 3721, max faces per edge 2, boundary edges 240
+  m=4: faces 12800 (expect 12800), verts 6561, used 6561, max faces per edge 2, boundary edges 320
+
+Every face count is m^2 times the original, every vertex is used, no edge is in more than two faces, and the boundary count
+grows as 80*m. So the lattice is joined correctly and the fault is elsewhere.
+
+THE OBLIQUE PLANE CONTROL, which is the one that cannot be passed by an existing edge (two points inside triangles, the line
+cutting many elements):
+
+  m=1 +1.58 per cent   m=2 +0.00   m=3 +14.51   m=4 +4.71   m=6 -0.00   m=8 +0.41
+
+and the cylinder helix, analytic 18.621 mm: m=1 21.934 (+17.8), m=2 21.934 (+17.8), m=3 28.371 (+52.4), m=4 22.915 (+23.1).
+
+NOT MONOTONE IN m, AND THAT IS THE FAILURE. Subdividing adds directions to the graph but not densely: the lattice's direction
+set is fixed by the order, so the metric error OSCILLATES with m instead of falling - the answer is good when the true path
+happens to lie along a lattice direction and bad when it does not. That is the same family as geo1 (a graph metric is not the
+surface metric), one level finer, and it is why the plane reads 0.00 at m=2 and m=6 and 14.5 per cent at m=3.
+
+FOUR INSTRUMENTS, FOUR FAILURES, ONE QUANTITY:
+  the perpendicular walk        no minimum in its family (ladder still falling at +-170 deg), and its readings fall below
+                                the exact straight-line floor, so they are not paths at all
+  the edge-graph geodesic       converges to the mesh's direction-quantised metric: 17.8 per cent, FLAT over a 245-fold
+                                refinement
+  fast marching                 non-monotone: under-estimates even with exact inputs (4.400 against 4.472)
+  subdivided-graph geodesic     not monotone in the subdivision order: +0.00 to +14.5 per cent on a plane, +52.4 on the
+                                cylinder at m=3, with all three count invariants passing
+THE SHEET SHIPS ON THE BOUND. The lower bound is exact, already in hand, and nothing waits for a fifth instrument.
+
+## 19:55 the sheet, inspected, and it says which quantity its gaps are
+
+renders/form1/panels_sheet.png, six views at one scale, inspected rather than assumed. Footer, in the LOG's words:
+
+  VERDICT fold-backs PASS | resolution floor PASS | self-intersection PASS | creases scored   h = 4.50 mm, cell = 4.50 mm,
+  median edge = 4.49 mm | panelized shell: gap 36.0 mm = 8.00 cells, depth 9.0 mm = 2.00 cells, cove 9.0 mm = 2.00 cells;
+  4 seams (3 ring, 1 open)
+  GAP: the perpendicular column is RETIRED - its readings fall below the straight-line floor, so they are not paths at all.
+  INTRINSIC GAP UNMEASURED: four instruments failed - perpendicular walk (no minimum in its family), edge-graph geodesic
+  (direction-quantised), fast marching (non-monotone), subdivided graph (not monotone in order).
+  LOWER BOUND, EXACT by straight-line minimum: longitudinal >= 34.55 mm, ring 25% >= 35.40 mm, ring 50% >= 36.55 mm,
+  ring 75% >= 10.11 mm. So the longitudinal gap is AT MOST 1.45 mm short of the declared 36.00 mm.
+
+THE FOOTER TOOK TWO ATTEMPTS AND THE FAULT WAS MINE: the first version hand-broke the text with newlines, and the sheet wraps
+its footer itself, so the newlines collapsed and the last line was clipped at the canvas edge. Written as one blob and wrapped
+by the sheet, all five lines render and none is cut. A caption that is clipped is worse than no caption: it looks complete.
+
+WHAT THE RENDER SHOWS AND WHAT IT CANNOT: the three ring seams and the longitudinal seam are visible on the body in all six
+views, and at 0.35 px/mm a 36 mm groove is about 13 px, which is the scale the bands read at. A RENDER ANSWERS WHAT SOMETHING
+LOOKS LIKE; it cannot measure a 36 mm gap to a millimetre and nothing here is read off the picture.
+
+## Two laws from the geodesic work, both about controls
+
+AN EXACT ZERO IN A SUBDIVISION LADDER IS NOT EXACTNESS, IT IS AN ALIGNMENT. geo3's oblique plane control read +0.00 per cent
+at m=2 and m=6 and +14.51 per cent at m=3. A discretisation that is exact at two orders and fourteen per cent wrong between
+them is not converging - at those orders the true path lay along a lattice direction. A CONTROL MUST BE HELD IN THE COORDINATE
+SYSTEM THE SCHEME OPERATES IN: holding indices fails on a moving mesh, holding physical positions fails on a moving lattice,
+and only the barycentric position inside an element is invariant under refinement. Three layers of one fault tonight, each of
+which looked like a fix.
+
+FOUR INSTRUMENTS ON ONE QUANTITY IS ENOUGH TO SAY THE QUANTITY IS BADLY POSED AS STATED. The next person should change the
+question - measure the gap at a FIXED STATION along a NAMED DIRECTION - rather than try a fifth scheme.
+
+## And one for the gate, from the skinning agent's measurement
+
+A TIMEOUT BOUND EXPRESSED IN SECONDS IS A BOUND ON THE MACHINE, NOT ON THE TEST. The same core/test_slab1_seam.py took 86 s
+alone and more than 180 s under a render load in the same clone: a 2.1x swing. Express the bound as a multiple of a WARM time
+measured in the same run, or print the warm time beside it and refuse on the ratio, and make the per-file line say TIMED OUT
+rather than RED - a wall-clock refusal and a failed assertion are different facts. A TIMING GATE AND A RENDER MUST NOT RUN AT
+THE SAME TIME, or the gate measures the render.
+
+## 19:58 the clipped footer, and the check that catches it: scripts/sheet_fit.py
+
+THE FIRST FOOTER WAS CLIPPED AND MY EYE PASSED IT. The rendered line ended at the right edge with "is AT MO" and the next line
+began "short of the declared 36.00 mm" - the headline number of the night, cut off. I looked at the sheet, read "AT MO" as the
+end of a line because lines do end, and reported it as complete. AN INSPECTION THAT CAN PASS A CLIPPED FOOTER IS NOT AN
+INSPECTION: a look answers "does this look like the thing", never "did every character fit".
+
+THE CAUSE IS ARITHMETIC AND IT IS IN THE SHEET'S OWN WRAP. contact_sheet wraps the footer at (3*cell - 20)/7.2 = 263 characters,
+which assumes 7.2 px per character; the font renders this text at about 7.6-8.9 px per character, so a full-width wrapped line
+is 1900-2340 px on a 1920 px canvas. Any footer long enough to fill a line can therefore clip, and no footer of mine could fix
+that from the call site - the wrap constant belongs to formcheck1, which is not mine to edit.
+
+SO THE CHECK IS MECHANICAL AND IT MEASURES THE PIXELS. scripts/sheet_fit.py walks the bottom band row by row, groups the text
+lines and reports the rightmost ink against the canvas:
+
+  before: line 1 ink to x=1919 of 1920 (gap 0) CLIPPED; line 5 ink to x=1919 (gap 0) CLIPPED -> CLIPS THE MARGIN
+  after:  3 footer lines, widest ink x=1908 of 1920 (gap 11 px), 1876 (gap 43), 1516 (gap 403) -> FITS
+
+The footer is now: GAP: perpendicular column RETIRED (below the straight-line floor). INTRINSIC GAP UNMEASURED (4 instruments
+failed). LOWER BOUND, EXACT: longitudinal >= 34.55 mm = AT MOST 1.45 mm short of 36.00. Three lines, all complete, and the
+sentence that matters ends "... short of 36.00." inside the canvas.
+
+WHAT IS STILL TOUCHING THE EDGE, SAID PLAINLY: the per-panel caption row under THREE-QUARTER reaches x=1919. That is the sheet's
+own caption (view name, tonal range, fit margin), drawn per cell by formcheck1, not the footer, and it is flush rather than
+demonstrably clipped. It is the same 7.2 px/char assumption in a different line, and it is for the builder to fix.
+
+A SHEET THAT WOULD CLIP ITS OWN FOOTER MUST REFUSE TO RENDER. Overflow is arithmetic and it is known before the image is
+written; a clipped sheet is a sheet that chose not to check. The check now exists and runs on the artifact.

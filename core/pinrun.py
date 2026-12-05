@@ -90,7 +90,15 @@ def _instrument(tree, sites):
     for body in list(_blocks(tree)):                      # one bump per chk(...) call, before the statement that carries it
         new = []
         for stmt in body:
-            if not isinstance(stmt, ast.Assert):
+            # ONLY THE INNERMOST STATEMENT GETS THE BUMP. A COMPOUND statement (try/if/for/while/with/def) CONTAINS a block that
+            # _blocks() yields and instruments on its own, so bumping the compound statement too counts the same chk() call twice:
+            # one bump before the try and one before the call inside it. Both execute, so the reported assertion count is inflated
+            # and every guard inside a try reads as two - measured on core/test_precond1.py: 20 guards reported against 10
+            # constant-False chk() calls in the file, with lines 15/16, 20/21, 46/48 each bumped twice. Same fault as the handler
+            # double visit above: a traversal that descends explicitly and also reaches the node by a generic route counts it twice.
+            # THE COUNT IS THE INSTRUMENT'S, NOT THE SUITE'S - check the instrument first.
+            _compound = hasattr(stmt, 'body') or hasattr(stmt, 'handlers')
+            if not isinstance(stmt, ast.Assert) and not _compound:
                 for _c in _chk_calls_in(stmt):
                     new.append(bump(stmt, 'guard' if _is_guard(_c) else 'check'))
             new.append(stmt)

@@ -69,7 +69,9 @@ def exact_span(field, z, lo, hi, sample=0.0005, bis_tol=1e-6):
 
     Returns (fore-aft mm, across mm, the sample grid's answer, the bisection tolerance in mm).
     """
-    xs = np.arange(lo, hi, sample); ys = np.arange(lo, hi, sample)
+    y0 = lo if y0 is None else y0
+    y1 = hi if y1 is None else y1
+    xs = np.arange(lo, hi, sample); ys = np.arange(y0, y1, sample)
     X, Y = np.meshgrid(xs, ys, indexing='ij')
     ins = (np.asarray(field(np.c_[X.ravel(), Y.ravel(), np.full(X.size, z)])).ravel() < 0).reshape(X.shape)
     if not ins.any():
@@ -113,7 +115,7 @@ def exact_span(field, z, lo, hi, sample=0.0005, bis_tol=1e-6):
     return (1000 * (xmax - xmin), 1000 * (ymax - ymin), grid, 1000 * bis_tol)
 
 
-def exact_span2(field, z, lo, hi, sample=0.0005, bis_tol=1e-6, passes=3):
+def exact_span2(field, z, lo, hi, sample=0.0005, bis_tol=1e-6, passes=3, y0=None, y1=None):
     """The footprint's extremes, with the sweep window tied to the coarse spacing and iterated.
 
     exact_span's perpendicular sweep was a FIXED +/-2 mm, so the second stage could not see the true
@@ -125,7 +127,9 @@ def exact_span2(field, z, lo, hi, sample=0.0005, bis_tol=1e-6, passes=3):
     previous answer, until two successive answers agree to 0.01 mm. The last movement IS the
     residual, and it is returned so a caller can print it.
     """
-    xs = np.arange(lo, hi, sample); ys = np.arange(lo, hi, sample)
+    y0 = lo if y0 is None else y0
+    y1 = hi if y1 is None else y1
+    xs = np.arange(lo, hi, sample); ys = np.arange(y0, y1, sample)
     X, Y = np.meshgrid(xs, ys, indexing='ij')
     ins = (np.asarray(field(np.c_[X.ravel(), Y.ravel(), np.full(X.size, z)])).ravel() < 0).reshape(X.shape)
     if not ins.any():

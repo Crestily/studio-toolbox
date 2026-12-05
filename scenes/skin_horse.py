@@ -76,11 +76,19 @@ def head_section(u):
 # neither the collar nor the head's blend radius moved it. Overridable for the sweep.
 JAW_SCALE = float(os.environ.get('HJAW_SCALE', '1.0'))
 JAW_ROOTX = float(os.environ.get('HJAW_ROOTX', '0.0'))
+# JAW_ROOTR: multiplies the jaw's ROOT radius and nothing else. The factor is 1 for u >= 0.5, so the front
+# half of the jaw - the muzzle - is bit-identical at any setting. Added for the cheek/angle defect: the
+# jaw's root radius is 82 mm and the head is 26.75 mm half-wide at the height where the jaw leaves (z 1.53),
+# so the root is 46 mm proud and its surface exits the head's side along a crossing ring.
+JAW_ROOTR = float(os.environ.get('HJAW_ROOTR', '1.0'))
 
 
 def jaw_section(u):
     u = np.asarray(u, float)
     r = JAW_SCALE * (0.082 - 0.040 * u)
+    if JAW_ROOTR != 1.0:
+        t = np.clip(1.0 - u / 0.5, 0.0, 1.0)          # 1 at the root, 0 at u = 0.5 and beyond
+        r = r * (1.0 + (JAW_ROOTR - 1.0) * t * t * (3.0 - 2.0 * t))
     return (r, r * 0.92, 2.20)
 
 

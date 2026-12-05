@@ -144,3 +144,154 @@ def seg_aabb_overlap(a, b, lo, hi):
         ta = (lo[:, k] - ak) * inv; tb = (hi[:, k] - ak) * inv
         t0 = np.maximum(t0, np.minimum(ta, tb)); t1 = np.minimum(t1, np.maximum(ta, tb))
     return t0 <= t1
+
+
+class TriIndex:
+    """Batched queries on top of TriGrid: many questions asked at once, so a probe that was O(vertices x triangles)
+    becomes O(vertices x shortlist) with one vectorised exact test for the whole batch.
+
+    WHY THIS EXISTS: the face agent's ear probe fires one ray per ear-region vertex against every ear-region triangle.
+    Per-query TriGrid calls fix the per-query cost and leave the loop, and a Python loop over 20k vertices is the part
+    that runs past two minutes. TriGrid answers one question well; this asks N of them and does the exact test once.
+
+    THE PATTERN IS THE SAME RULE spatial1 already states - prefilter with the grid, exact-test the shortlist - with the
+    shortlist returned as (query, triangle) PAIRS, which is what makes the exact test vectorisable.
+
+    Build once per mesh, then:
+      ray_first_hit(O, D, tmax)   (t, tri, point) per ray: t is in units of |D|, inf and -1 on a miss
+      ray_any_hit(O, D, tmax)     bool per ray (an inside/outside test wants this, not the nearest hit)
+      ray_hit_count(O, D, tmax)   int per ray (a parity test needs the count, not the first)
+      nearest(P, r=None)          (d2, tri, point) per point: exact closest triangle
+    All four are exact: they return the same answers as looping the full mesh, and the shortlist only decides which
+    triangles are tested, never what the answer is.
+    """
+
+    def __init__(self, V, F, cell=None):
+        self.grid = TriGrid(V, F, cell)
+        self.V = self.grid.V
+        self.F = self.grid.F
+        self.lo = self.grid.lo
+        self.hi = self.grid.hi
+        self.diag = float(np.linalg.norm(self.V.max(0) - self.V.min(0))) if len(self.V) else 0.0
+
+    def _pairs_seg(self, A, B, pad=0.0):
+        """(query, triangle) pairs for segments A->B: box overlap from the grid, then the exact segment-AABB test."""
+        qs, ts = [], []
+        for q in range(len(A)):
+            c = self.grid.query_segment(A[q], B[q], pad)
+            if len(c):
+                qs.append(np.full(len(c), q)); ts.append(c)
+        if not qs:
+            return np.zeros(0, np.int64), np.zeros(0, np.int64)
+        return np.concatenate(qs), np.concatenate(ts)
+
+    def _pairs_point(self, P, r):
+        qs, ts = [], []
+        for q in range(len(P)):
+            c = self.grid.query_point(P[q], r)
+            if len(c):
+                qs.append(np.full(len(c), q)); ts.append(c)
+        if not qs:
+            return np.zeros(0, np.int64), np.zeros(0, np.int64)
+        return np.concatenate(qs), np.concatenate(ts)
+
+    def _mt(self, qi, ti, O, D):
+        """Moller-Trumbore over (query, triangle) pairs. Returns t, u, v and a hit mask."""
+        o = O[qi]; d = D[qi]
+        v0 = self.V[self.F[ti, 0]]; v1 = self.V[self.F[ti, 1]]; v2 = self.V[self.F[ti, 2]]
+        e1 = v1 - v0; e2 = v2 - v0
+        pv = np.cross(d, e2); det = np.einsum('ij,ij->i', e1, pv)
+        ok = np.abs(det) > 1e-14
+        inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+        tv = o - v0
+        u = np.einsum('ij,ij->i', tv, pv) * inv
+        qv = np.cross(tv, e1)
+        v = np.einsum('ij,ij->i', d, qv) * inv
+        t = np.einsum('ij,ij->i', e2, qv) * inv
+        eps = 1e-9
+        hit = ok & (u >= -eps) & (v >= -eps) & (u + v <= 1 + eps) & (t >= 0.0)
+        return t, hit
+
+    def _first(self, qi, ti, t, hit, nq):
+        out_t = np.full(nq, np.inf); out_i = np.full(nq, -1, np.int64)
+        k = np.where(hit)[0]
+        if len(k) == 0:
+            return out_t, out_i
+        ray = qi[k]; tt = t[k]; tri = ti[k]
+        o = np.lexsort((tt, ray))
+        ray, tt, tri = ray[o], tt[o], tri[o]
+        first = np.ones(len(ray), bool); first[1:] = ray[1:] != ray[:-1]
+        out_t[ray[first]] = tt[first]; out_i[ray[first]] = tri[first]
+        return out_t, out_i
+
+    def ray_first_hit(self, O, D, tmax=None):
+        """First hit along each ray. O, D (N,3); tmax is a distance in units of |D| (default: the mesh diagonal)."""
+        O = np.atleast_2d(np.asarray(O, float)); D = np.atleast_2d(np.asarray(D, float))
+        L = float(tmax) if tmax is not None else (self.diag if self.diag > 0 else 1.0)
+        qi, ti = self._pairs_seg(O, O + D * L)
+        if len(qi) == 0:
+            return np.full(len(O), np.inf), np.full(len(O), -1, np.int64), np.full((len(O), 3), np.nan)
+        t, hit = self._mt(qi, ti, O, D)
+        hit &= (t <= L)
+        tt, ii = self._first(qi, ti, t, hit, len(O))
+        P = np.where(np.isfinite(tt)[:, None], O + D * np.where(np.isfinite(tt), tt, 0.0)[:, None], np.nan)
+        return tt, ii, P
+
+    def ray_any_hit(self, O, D, tmax=None):
+        t, i, _ = self.ray_first_hit(O, D, tmax)
+        return np.isfinite(t)
+
+    def ray_hit_count(self, O, D, tmax=None):
+        """How many triangles each ray crosses: a parity test needs the count, and the first hit is not it."""
+        O = np.atleast_2d(np.asarray(O, float)); D = np.atleast_2d(np.asarray(D, float))
+        L = float(tmax) if tmax is not None else (self.diag if self.diag > 0 else 1.0)
+        qi, ti = self._pairs_seg(O, O + D * L)
+        out = np.zeros(len(O), np.int64)
+        if len(qi) == 0:
+            return out
+        t, hit = self._mt(qi, ti, O, D)
+        hit &= (t <= L)
+        np.add.at(out, qi[hit], 1)
+        return out
+
+    def nearest(self, P, r=None):
+        """Exact closest triangle per point. r is the prefilter radius (default: one grid cell); a point with no
+        candidate inside r grows its own radius, and a point that still has none is tested against the full mesh -
+        so the answer is always the exact one and the radius only decides cost."""
+        P = np.atleast_2d(np.asarray(P, float))
+        n = len(P)
+        best = np.full(n, np.inf); best_i = np.full(n, -1, np.int64)
+        r0 = float(r) if r is not None else float(self.grid.cell)
+        todo = np.arange(n)
+        for _ in range(8):
+            if len(todo) == 0:
+                break
+            qi, ti = self._pairs_point(P[todo], r0)
+            if len(qi):
+                tv = self.V[self.F[ti]]
+                d2, _ = point_tri_dist2(P[todo][qi], tv[:, 0], tv[:, 1], tv[:, 2])
+                o = np.lexsort((d2, qi))
+                qi, ti, d2 = qi[o], ti[o], d2[o]
+                first = np.ones(len(qi), bool); first[1:] = qi[1:] != qi[:-1]
+                got = todo[qi[first]]
+                best[got] = d2[first]; best_i[got] = ti[first]
+            # GROW ONLY WHERE THE ANSWER IS FARTHER THAN THE RADIUS THAT WAS SEARCHED. A candidate whose AABB overlaps
+            # the query box is not a candidate within r - the box test is an overlap, not a distance bound - so a point
+            # can get a finite answer from a triangle outside r and stop growing while a nearer one sits outside the
+            # box. That left 1 of 300 points with the wrong triangle before this line; the radius is a search bound and
+            # the answer has to be inside it for the search to be finished.
+            bt = best[todo]
+            todo = todo[~np.isfinite(bt) | (np.sqrt(np.where(np.isfinite(bt), bt, 0.0)) > r0)]
+            r0 *= 4.0
+        if len(todo):
+            tv = self.V[self.F]
+            for q in todo:
+                d2, _ = point_tri_dist2(P[q], tv[:, 0], tv[:, 1], tv[:, 2])
+                j = int(np.argmin(d2)); best[q] = d2[j]; best_i[q] = j
+        C = self.V[self.F[best_i]]
+        cp = np.zeros((n, 3))
+        ok = best_i >= 0
+        if ok.any():
+            d2, c = point_tri_dist2(P[ok], C[ok, 0], C[ok, 1], C[ok, 2])
+            cp[ok] = c
+        return best, best_i, cp

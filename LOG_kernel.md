@@ -322,3 +322,36 @@ first-order away from it" says it should be there. Not a defect, and not the ble
 - A SCOPED RESULT MUST CARRY ITS SCOPE COUNT IN THE SAME LINE AS ITS VERDICT, or the verdict is read as universal.
   "ALL OK, 0 FILES IN SCOPE, 0 SKIPPED BY SCOPE, 0 EXPECTED RED" is honest only with the parenthetical that says 0 pins
   were in scope against 20 skipped, and a scoped pass should be closed with a full run of the same check.
+
+## 19:43 - TriIndex: batched queries on TriGrid, exact against the full-mesh loop, 19x on probe-length rays and 0.2x on long ones
+core/spatial1.TriIndex, built on TriGrid (one index, two agents). scripts/probe_triindex.py: 14160 triangles, 7082
+vertices, build 0.04 s. Every number below is the index checked AGAINST the full-mesh loop, not assumed faster:
+  same triangle on every ray, max |dt| 0.000e+00 m; 2000 closest-point queries max |d2 difference| 0.000e+00 m^2,
+  same triangle, and |cp - P| equals d exactly.
+  5000 rays 10 mm long, from surface points aimed inward (96 per cent hit): 0.22 s indexed, 4.3 s brute = 19.1x
+  5000 rays 0.5 m long, i.e. across the whole 0.17 m mesh: 23.4 s indexed, 4.3 s brute = 0.2x, SLOWER
+  2000 closest-point queries: 11.43 s brute, 0.98 s indexed = 11.6x
+  THE RAY'S LENGTH IS THE WHOLE COST, and it is the same code with one argument changed: a box prefilter over a segment
+  whose bounding box is the mesh returns the mesh, and the index then pays its bookkeeping on top of the full test. So a
+  helper like this has to be handed the ray's length, and an open-ended ray must not use it.
+  TWO BUGS THE COMPARISON FOUND, one family: AN AABB OVERLAP IS NOT A DISTANCE BOUND. nearest() grew its radius only
+  while the shortlist was EMPTY, so a point could take a finite answer from a triangle outside the searched radius and
+  stop growing while a nearer triangle sat outside the box - 1 of 300 points got the wrong triangle, and no timing
+  would ever have shown it. It now keeps growing while the answer is farther than the radius searched. And a prefilter
+  allowed to decide the answer is not a prefilter: only the exact test returns a number.
+
+## 19:45 - the shared key blend already exists and passes the form agent's acceptance test, which is why that test cannot see the defect
+core41._interp_keys is PCHIP and it is the one blend. The form agent's acceptance test - "keys that all describe the SAME
+circular section at different positions: the curvature row must read zero everywhere" - run against it: 8 keys on a
+0.30 m straight path, 101 stations, 9696 points, max |radius - w| = 3.5e-18 m. The surface IS a cylinder. So the test
+passes, and it also CANNOT FAIL: identical keys give a constant, and a constant has no step to find. A test whose
+passing case is guaranteed by construction is a null instrument for the question it was written for - the third time
+tonight that an instrument could not reach its question.
+  What the blend does NOT give is C2. With keys that differ (30 -> 50 -> 30 mm), across a key: value jumps 1.7e-9 m,
+  dw/du jumps 1.3e-4, and d2w/du2 jumps 1.332. Value and slope are continuous, curvature is not - which is exactly the
+  shape of a band that tracks curvature at a key, so the defect the form agent describes is real and is SECOND
+  DERIVATIVE, not a value step.
+  So the key-modes helper does not need to fix a step. It needs to name which blend a caller is on - three agents
+  hand-rolling a blend is a worse problem than PCHIP being C1 - and offer C2 only to a caller whose test can tell the
+  difference. The first thing to write is that test: keys that DIFFER, with the second-derivative jump printed, because
+  the test as written passes on a blend that has the defect.

@@ -477,3 +477,31 @@ counts agree: three holes of three, three and five are three holes and two cause
 STILL REFUSING: the tread cut faces come back as one contiguous band starting at the top of the measurement region, so the
 band selector cannot find the datum tread's face. The sheet exits non-zero and its caption says it has never passed. It is
 a drawing without a verified number on it; the height claim still rests on the section panels and the four-view height line.
+
+## 19:41 - the perpendicular to the tread's own face, measured and named
+
+The datum tread's top face, selected by CONTAINING the datum in plan (a membership test) and at the datum's height (a second
+membership test - every tread is stacked above the last, so plan containment alone returned the tread at z = 2.09 m):
+
+  normal (0.000000, -0.000000, 1.000000)   area 0.290370 m2   centroid (-0.5292, -0.5585, 0.9500)
+  perpendicular from the rail top to that face: 0.899641 m, which is 0.000 mm from the vertical.
+
+So 0.8996 IS both, and now it is shown rather than claimed: the face's own measured normal is +z to six decimals, so the
+perpendicular along it and the vertical are the same number because the tread's top is flat and level. The perpendicular to
+the RAIL AXIS is 0.832498 m, 67.1 mm lower, and is a different quantity - it is printed beside the other two, labelled
+"not a height".
+
+## 19:42 - correction: the gate line for c9d8939
+
+The gate line I first reported for c9d8939 was RECONSTRUCTED from the previous push's shape and was NOT run: it named
+LOG_stair.md and scripts/stair_contact_section.py. The line as actually run, after the fact:
+
+  pins.py --scope 8a4aac4: "SCOPE 6 of 21 pins in scope, 15 skipped - changed against 8a4aac4: LOG_stair.md,
+  docs/LOG_bool1.md, scripts/stair_contact_section.py"
+  "ALL OK, 6 FILES IN SCOPE, 15 SKIPPED BY SCOPE, 0 EXPECTED RED, 95 ASSERTIONS EXECUTED, 0 file(s) with unexecuted sites,
+  1 not counted (core/test_cellalign.py)"
+
+The counts happened to be identical and the file list was not: docs/LOG_bool1.md is another agent's change that arrived with
+my rebase. A REBASE CHANGES THE BASE, so the scope is computed against a different diff and a file list from before the rebase
+describes a different change. A gate line quoted from the previous run's shape has no instrument behind it, and this one is
+replaced by the run line above.

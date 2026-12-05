@@ -1594,3 +1594,687 @@ number in the exact pile, an s/2 bound, a claimed phase-freedom, and a convergen
 0.000 on a method 0.7 mm wrong - none found by reasoning, all four by running a second check. That
 is how the methods in this toolbox got their domains, and the domain line is printed beside the
 number it qualifies.
+
+## The per-foot vertical profile: no step, no neck-down, and a disagreement that grows with height
+
+core/profile1.py, h = 0.010, mesh 61210 v / 122416 f, one window +/-90 mm about each foot's posed
+end, heights 0.5 mm then every 10 mm to 100 mm. FIELD = the section's four extremes from a coarse
+grid at s = 2 mm AND at s = 1 mm, both printed; MESH = the triangle-plane cut, EXTRACTED.
+
+  z mm | FIELD s=2 fa/ac | FIELD s=1 fa/ac | spread | MESH fa/ac  | F-M fa/ac
+   0.5 |  148.0  132.0   |  149.0  132.0   | 1.0 0.0 | 124.3 108.0 | +23.7 +24.0
+  10.0 |  146.0  132.0   |  147.0  132.0   | 1.0 0.0 | 146.5 129.8 |  -0.5  +2.2
+  20.0 |  144.0  128.0   |  144.0  128.0   | 0.0 0.0 | 144.8 127.8 |  -0.8  +0.2
+  30.0 |  138.0  120.0   |  139.0  122.0   | 1.0 2.0 | 140.1 123.5 |  -2.1  -3.5
+  40.0 |  132.0  116.0   |  134.0  118.0   | 2.0 2.0 | 135.4 119.2 |  -3.4  -3.2
+  50.0 |  128.0  112.0   |  130.0  114.0   | 2.0 2.0 | 130.8 114.9 |  -2.8  -2.9
+  60.0 |  124.0  108.0   |  126.0  110.0   | 2.0 2.0 | 126.6 111.2 |  -2.6  -3.2
+  70.0 |  122.0  104.0   |  123.0  106.0   | 1.0 2.0 | 123.6 109.0 |  -1.6  -5.0
+  80.0 |  120.0  104.0   |  121.0  104.0   | 1.0 0.0 | 121.9 109.5 |  -1.9  -5.5
+  90.0 |  116.0  104.0   |  117.0  106.0   | 1.0 2.0 | 120.0 111.8 |  -4.0  -7.8
+ 100.0 |  114.0  104.0   |  114.0  104.0   | 0.0 0.0 | 115.3 113.1 |  -1.3  -9.1
+  (foreHoofL; foreHoofR identical to 0.1 mm. hindHoofL/R: the FIELD column is identical to the
+   fore feet at every height - the four feet are one primitive at four positions - while the MESH
+   at z = 0.5 mm reads 126.2 x 108.0 instead of 124.3 x 108.0, and at 100 mm 115.9 x 113.2
+   instead of 115.3 x 113.1. A 1.9 mm difference between feet whose fields are identical is the
+   extraction's phase and nothing else, which is the same law as ever: FIELD at a point is exact,
+   an EXTRACTED size is a sample.)
+
+THE SHAPE ANSWER. No step, no neck-down, no swell between the sole and 100 mm. The section tapers
+monotonically from 148 x 132 to 114 x 104, ratio 1.10 to 1.12 throughout, and the two field
+spacings agree within 2 mm at EVERY height - which is what a smooth taper looks like, and what the
+withdrawn 54 degree tilt was hiding.
+
+TWO NUMBERS STAY UNSETTLED AND ARE NOT AVERAGED. At z = 0.5 mm the mesh is 24 mm short on both
+axes: the known flat-sole limit of an extraction at h = 10 mm, already on probation. And the across
+column separates with height - fore-aft agrees within 4 mm all the way up, while the mesh runs
+wider than the field across, +2.2 mm at 10 mm to +9.1 mm at 100 mm. A gap that grows with height
+is a shape, not noise: the two methods disagree about how fast the section narrows as it rises.
+That is the next thing to explain, and neither column gets promoted until it is.
+
+THE COST LAW THAT CHOSE THIS INSTRUMENT. A single-point field call costs about 50 ms; the same call
+batched costs 74 us per point. core/sizecheck1.exact_span2 sweeps 41 perpendicular positions and
+bisects each, all as single-point calls, so it costs 88 s PER HEIGHT on this body - one table would
+have been an hour. That is why the profile's first stage is a grid (one batched call) and why the
+spread column is the quantisation rather than a micrometre solve. An exact solve that cannot be
+afforded at every height is not an exact instrument; it is a spot check, and it is used as one.
+
+## The body is watertight with no repair, measured rather than claimed
+
+The horse scene has no boolean stage - skin1 never calls bool1, so REPAIR_ON_DEFECT never runs and
+its delta is zero by definition. Rather than assert watertightness, the mesh at h = 0.010 was
+measured: 183624 edges, 0 boundary edges (count 1), 0 non-manifold edges (count > 2), 0 directed
+edges appearing twice in the same direction, signed volume 0.284134001 m3, surface area 4.289328
+m2, smallest face 9.662e-08 m2. Closed, manifold, consistently oriented, positive volume, no
+repair. Every number taken on this body stands.
+
+## The pin gate is red on a test that is not mine, and it is a timeout
+
+python3 scripts/gate.py --check exits 0 (three lines, "render path invariant: 10 framings, totals
+within 2 per cent"). python3 scripts/pins.py --check does NOT pass: 19 green, and
+core/test_slab1_seam.py reports "timeout 180.00s no result in 180s", RED AND UNREGISTERED - it is
+not in scripts/expected_red.txt and was not green at the baseline either. Its last commit is
+85fb213, not the 2fb084f the tree had been described with, and a deliberate red prints a reason
+while a timeout prints nothing. Reported to main as a repo fault: a test that finishes in 78-80 s on
+one clone and not in 180 s on another is machine-dependent, and a machine-dependent test in a gate
+blocks whoever is on the slower machine.
+
+## The four feet are a calibration object: the spread across identical copies is the extraction's error bar
+
+core/feetspread1.py, h = 0.010, mesh 61210 v / 122416 f, window +/-90 mm, MESH = triangle-plane cut
+(EXTRACTED). The four hoof FIELDS are identical (core/profile1.py), so any difference between their
+meshes is grid phase only. LAW: when the same shape is built more than once, the spread across the
+copies is the instrument's error, and every other number is read against it.
+
+  z mm | foreHoofR | hindHoofR | foreHoofL | hindHoofL | SPREAD fa  ac (max-min over 4)
+   0.5 | 124.3 108.0 | 126.2 108.0 | 124.3 108.0 | 126.2 108.0 | 1.9 0.1
+  10.0 | 146.5 129.8 | 146.4 129.8 | 146.5 129.8 | 146.4 129.8 | 0.1 0.0
+  20-90: spread 0.0 to 0.1 fa, 0.0 to 0.2 ac (full rows in feetspread1 output)
+ 100.0 | 115.3 113.1 | 115.9 113.2 | 115.3 113.1 | 115.9 113.2 | 0.6 0.1
+
+READ AGAINST IT: the across gap field-vs-mesh (+2.2 mm at 10, +9.1 mm at 100) is 10 to 90 times
+the copy spread (0.0-0.2 ac). IT IS SIGNAL, not phase noise. The 24 mm sole shortfall is also
+far outside the 1.9 mm spread: not phase, a resolution limit of a 0.5 mm sole at h = 10 mm.
+
+CORRECTION to my earlier line "foreHoofL and foreHoofR are identical, so one table": true of the
+FIELD, and the mesh column is a separate number per foot. Here L and R print identical to 0.1 mm.
+
+CAVEAT ON THE ERROR BAR ITSELF: L and R agree exactly, so the grid sits mirror-symmetrically about
+y = 0 and there are only TWO distinct phases (fore, hind), not four. The bar is a lower bound; a
+shape off the symmetry plane would read a larger spread. One reading of one grid; not run at a
+second h or a shifted origin. The error bar needs its own second setting (shift the grid origin).
+
+## The error bar at two h, with the phase of each foot printed
+
+core/feetspread1.py now prints each foot's phase (frac of position/h, ASSUMING the grid is anchored
+at the world origin - not verified in mesh_extract). Spread across the four feet, MESH cuts:
+
+  h = 0.010 (61210 v / 122416 f):  phases x 0.2 (fore) and 0.5 (hind), y 0.0 for all four, z 0.4
+     spread fa/ac: 1.9/0.1 at z 0.5, 0.0-0.1/0.0-0.2 at 10-90, 0.6/0.1 at 100
+  h = 0.005 (245232 v / 490460 f): phases x 0.4 (fore) and 0.0 (hind), y 0.0 for all four, z 0.8
+     spread fa/ac: 0.6/0.0 at z 0.5, 0.0/0.0-0.2 at 10-100
+
+THE FOUR COPIES LAND ON TWO DISTINCT PHASES AT EACH h, NOT FOUR (y phase is 0 for all, L equals R).
+The bar is the larger of the two runs: 1.9 mm fa at the sole, 0.2 mm elsewhere, and it is still a
+LOWER BOUND: it can prove signal and cannot prove noise. No number tonight was called noise from it.
+
+SOLE: at h = 0.005 the mesh sole reads 142 x 124 against the field 149 x 132 (24 mm short at
+h = 0.010, 7 mm at 0.005). Not measurable at h = 0.010: the sole is 0.05 cells thick.
+
+ACROSS-HEIGHT GAP vs h (field ac at s = 1 mm: 132 at 10, 106 at 70, 106 at 90, 104 at 100):
+  z 10 mm:  mesh 129.8 (h .010) -> 132.3 (h .005)   gap +2.2 -> +0.3   shrinks with h
+  z 70 mm:  mesh 109.0 -> 108.8/109.0                gap +5.0 -> +3 to +3.0   barely moves
+  z 90 mm:  mesh 111.9 -> 113.0                      gap +7.8 -> +7 to +9      does NOT shrink
+  z 100 mm: mesh 113.2 -> 114.5                      gap +9.1 -> +10.5         GROWS
+So the low-height part of the gap is resolution; the high-height part does not halve with h and is
+a real disagreement between field and mesh. It is NOT explained: not curvature (not yet measured),
+and not ruled out as an instrument artefact (mesh_cut takes the bbox of ALL cut points in the
+window, the field profile takes the bbox of the union of one side's bones; a component present in
+one and not the other would read exactly like this). Next test: label the mesh cut's connected
+loops at z = 100 mm and bbox the field per bone.
+
+## Loop test: the across gap is NOT a second component; and the phases were against the wrong anchor
+
+core/loops1.py, h = 0.010, foreHoofL window +/-90 mm. The mesh cut has exactly ONE connected loop at
+z = 10, 70 and 100 mm (extents 146.5x129.8, 123.6x109.0, 115.3x113.1). So the region-artefact
+candidate (an extra component in the mesh window) is REFUTED. Per-bone field extents (s = 1 mm
+grid): hoof 147x132, 123x106, 114x104; pastern 32x32 at 70, 86x86 at 100. The pastern sits inside
+the hoof's extent, so the profile's min-of-bones union reads 114x104 where the mesh reads 115x113.
+
+NEW, UNTESTED HYPOTHESIS (not a correction of the last one): profile1 and loops1 read net.fields,
+the RAW per-bone fields, while the mesh is extracted from the BLENDED network (fillet, joint_k,
+muscle). A blend adds material at the pastern/hoof junction that min-of-bones cannot see. Across
+grows with height toward the junction, which fits. It needs its own falsification: evaluate the
+network's blended field (what mesh() actually extracts) in the profile and see whether the gap
+closes. Until then the gap is "field-of-bones vs field-of-blend", a difference of fields.
+
+ANCHOR: reading core12.mesh_extract, with no cull the grid origin is bmin (the body's own bounding
+box minimum), NOT the world origin. The phases printed above (x 0.2/0.5 at h .010, 0.4/0.0 at .005)
+are against the world origin and are therefore NOT the grid phases. WITHDRAWN as phases. The
+conclusion "L and R agree exactly, so a mirror plane, so two distinct phase classes" rests on the
+mesh numbers, which stand; the phase values do not. Needs the real bmin printed.
+
+## The across gap was the blend: raw per-bone vs blended vs mesh (core/blend3_1.py)
+
+h = 0.010, mesh 61210 v / 122416 f, foreHoofL window +/-90 mm, field grid s = 1 mm (ONE setting: field
+columns carry a 1-2 mm quantisation; no second setting run). net.field is the BLENDED field mesh()
+extracts; RAW is the min over the side's per-bone fields.
+
+ z mm | RAW fa ac | BLENDED fa ac | MESH fa ac | B-R fa ac | M-B fa ac
+  0.5 | 149 132   | 149 132       | 124.3 108.0 | 0 0       | -24.7 -24.0
+ 10   | 147 132   | 147 132       | 146.5 129.8 | 0 0       | -0.5 -2.2
+ 50   | 130 114   | 130 114       | 130.8 114.9 | 0 0       | +0.8 +0.9
+ 70   | 123 106   | 123 108       | 123.6 109.0 | 0 +2      | +0.6 +1.0
+ 80   | 121 104   | 121 110       | 121.9 109.5 | 0 +6      | +0.9 -0.5
+ 90   | 117 106   | 119 112       | 120.0 111.8 | +2 +6     | +1.0 -0.2
+100   | 114 104   | 117 114       | 115.3 113.1 | +3 +10    | -1.7 -0.9
+
+The across gap above 70 mm is BLEND minus RAW (+2 to +10 mm). Against the blend the mesh agrees
+within 1.7 mm at every height from 10 to 100 mm. The extraction was fine there; the profile was
+reading a different field than the mesh was cut from. WITHDRAWN: "the across gap is signal at 10-90x
+the copy spread" and "a real disagreement between field and mesh" - both compared two different
+fields. The finding is that the blend adds up to 10 mm across at the pastern/hoof junction.
+WHAT SURVIVES: the sole. Blended field says 149x132 at 0.5 mm, mesh 124x108: that 24 mm is
+extraction resolution (sole 0.05 cells thick), independent of the blend.
+FIRST QUESTION FOR ANY TWO DISAGREEING NUMBERS: are they numbers of the same thing?
+
+ANCHOR, printed: mesh_extract bmin (-1.0045, -0.3371, -0.2426), bmax (1.346, 0.3371, 1.8448). Real
+grid phase of foreHoofL, frac of (pos - bmin)/h: x 0.648, y 0.715, z 0.661. The earlier world-origin
+phases (0.2/0.5/0.4/0.0) stay withdrawn. bmin y = -bmax y, so L and R are mirror-phased in y only
+if the grid steps divide it; not verified for the right foot or hind feet.
+
+## The blend's added width, and the parameter that produces it (core/blend3_1.py, HFILLET env)
+
+h = 0.010, foreHoofL, field grid s = 1 mm (one setting). MUSCLE = 0.0 and JOINT_K names only head and
+ears in this scene, so the only blend parameter acting on the pastern/hoof junction is FILLET
+(Network default blend = 'fillet', radius = FILLET x the smaller section radius at the joint; read
+from the skin1 docstring, not traced in code). Falsification: change FILLET and re-measure.
+
+ ADDED width, blended minus raw, fa/ac mm:      z 70     z 80     z 90      z 100
+   FILLET 0.75 (scene default)                  0 / +2   0 / +6   +2 / +6    +3 / +10
+   FILLET 0.375                                 0 / 0    0 / 0    0 / 0     0 / +2
+   FILLET 0.0                                   0 / 0    0 / 0    0 / 0     0 / 0
+ (mesh vs blended stays within 1.7 mm in all three runs; mesh 60590 v at 0.375, 60900 v at 0.0.)
+
+So the +10 mm across at 100 mm IS the fillet: it halves and more when the radius halves and is zero
+at zero. That settles the cause. NOT DONE: the curvature radius at the junction compared against the
+fillet radius; the added width as a function of z above 100 mm; whether 10 mm is the intended pastern.
+
+PHASES, real anchor (pos - bmin)/h at h = 0.010: foreHoofR/L x 0.648, hindHoofR/L x 0.948, all four
+y 0.715 and z 0.661. So fore and hind differ in x by 0.3 cell and every other axis is shared: the
+1.9 mm sole spread is a spread over TWO close phases in one axis, a weak lower bound.
+
+## The fillet rule traced into the code (core/fillettrace1.py, h-independent, no field evaluation)
+
+core/skin1.py Network.build(): rho = Bone.k if set, else joint_k[name] if joint_k is a dict that names
+the bone, else fillet x min(rp, rc), with rp the parent's section radius at the joint and rc the
+child's at u = 0. In this scene only head and ears are in joint_k, so the leg joints take the rule.
+Printed from the built network against the rule recomputed from the sections (FILLET 0.75):
+
+  foreCannonL  <- foreArmL      rp 50.0 rc 54.0 mm  built 37.52  rule 37.52  MATCH  gate 1
+  forePasternL <- foreCannonL   rp 40.6 rc 44.5 mm  built 30.46  rule 30.46  MATCH  gate 1
+  foreHoofL    <- forePasternL  rp 45.0 rc 47.8 mm  built 33.75  rule 33.75  MATCH  gate 1
+  hindHoofL    <- hindPasternL  rp 45.0 rc 47.8 mm  built 33.75  rule 33.75  MATCH  gate 1
+
+The docstring is true: the code implements 0.75 x the smaller section radius, to the micrometre. The
+hoof/pastern fillet is 33.75 mm on a 45 mm section, a chain joint (uj 1.00) with unequal caps, so the
+gate is on. CAVEAT: rho/r = 0.75 holds by construction, so it is not an independent curvature
+measurement; the local surface curvature at the junction was not computed. The junction-height
+question (is the 10 mm at z 100 mm this joint or the pastern/cannon one) is not traced.
+THE PASTERN QUESTION IS MOHAMED'S: the fillet adds up to 10 mm across above the hoof, and whether that is
+the shape he wants or an unchosen default is his decision. Not decided here.
+
+## Defect list entry 2 (the head): the state as it is now, before any change
+
+renders_skin1/head_defect_p1_528f555b.png - closeup1, scenes/skin_horse.py, HH = 0.010 (point/face path of
+closeup1; the renderer warned the point budget was relaxed from 0.90 to 1.16 px pitch, so nothing under
+about 15 mm is evidence), camera pos (1.04, -1.1, 1.52) target (1.04, 0, 1.52) fov 24, 900x700, side
+(-y), clay, flat grey bg. Pose-planted body at the 6b5c7be tree, FILLET 0.75, JOINT_K head 0.090.
+Visually inspected: (a) the poll is a convex bulge that rises above the neck line and falls steeply to
+the face, (b) the muzzle ends in a blunt rounded block, (c) the lower jaw does not read as a form:
+there is one soft underside line from throat to chin with a faint shading smudge near the jaw root and
+no jaw angle or cheek. All three claims of entry 2 are CONFIRMED on the present body; the list text
+stands. Nothing changed yet.
+Known cause candidates, from the scene file, to be tested one at a time and not assumed: the jaw bone
+root is wider (0.082 m) than the head's half-width at the same station (0.068 to 0.075 m), so its
+surface runs out through the head's side and the two nearly coincide (scene comment, HJAW_ROOTX and
+HJAW_SCALE are the existing sweep knobs); the head bone has a collar and JOINT_K head = 0.090 blends
+the head into the neck; the head section is a single superellipse n = 2.30 with one dep/wid taper.
+Each is a hypothesis about the scene file, none re-measured tonight. Next: a field slice of the head
+at three stations (dep, wid per u) to see whether a jaw exists as separate material, then one change.
+
+## Head slice: candidate 1 (the jaw contains the head's side) is FALSIFIED by its own prediction
+
+core/headslice1.py, h = 0.010, RAW per-bone fields (head, jaw) printed separately, grid s = 1 mm, one
+setting. PREDICTION, written in the file before it ran: if the jaw is a mass containing the head's side,
+then at every station its across width >= the head's and its material below the head's lower edge is
+small (< 10 mm).
+
+ x m  | head wid  zmin  zmax | jaw wid  zmin  zmax  (mm) | jaw below head edge | jaw outside head, 1 mm2 cells
+ 0.94 | 156  1537  1749 | 146  1467  1623 | -70 | 10612
+ 1.02 | 144  1487  1732 | 128  1422  1602 | -65 |  8547
+ 1.10 | 104  1424  1667 | 100  1388  1515 | -36 |  3896
+ 1.14 |  90  1391  1568 |  86  1374  1481 | -17 |  1721
+ 1.18 |  82  1372  1514 |  72  1372  1449 |   0 |     0
+ (stations 0.98, 1.06 in the output: same pattern)
+
+RESULT: the jaw is NARROWER than the head at six of seven stations (146 vs 156, 128 vs 144, 100 vs
+104, ...) and reaches 70 mm BELOW the head's lower edge at x 0.94-0.98, 36 mm at 1.10, 17 at 1.14. The
+jaw is a separate mass hanging under the head in the raw fields. Candidate 1 is dead; the old scene
+comment about the jaw being wider than the head is not what these fields show at these stations.
+So per "present but invisible = a parameter, absent = a build": the form is PRESENT in the fields.
+The picture shows no jawline, so what hides it lies after the raw fields: the blend (jaw rho =
+0.75 x min(rp, rc) as built, head JOINT_K 0.090) or the taper of the head section, neither tested.
+NEXT single knob: Bone.k on the jaw (blend radius), one value smaller than the default, then the slice
+of the BLENDED field (net.field) at the same stations. Nothing changed yet; a2bb396 + this stay local.
+
+## Head, one knob: FILLET on the blended field (core/headblend1.py), prediction first, and a region slip caught
+
+h = 0.010, grid y 2 mm, z 1 mm, one setting; FILLET 0.75 and 0.0 complete to x 1.14, 0.375 to x 1.10
+(runs killed at the time cap). RAW = head and jaw per-bone fields; BLENDED = net.field.
+PREDICTION (in the file): if the fillet hides the jaw, the blended underside sits HIGHER than raw where
+the jaw hangs below the head, and at FILLET 0.0 blended equals raw. RESULT: the underside is the same
+within 3 mm at every fillet value (blended LOWER by 1-3 mm at 0.75, identical at 0.375 and 0.0). The
+prediction is FALSIFIED: the fillet does not remove the jaw's underside. And the raw underside is
+itself one smooth line, 1467, 1455, 1444, 1433, 1422, 1413, 1404, 1396, 1388, 1381, 1374 mm at x 0.94 to
+1.14 - no step. The jaw hangs below the head but its underside is continuous with the head's; the
+centre-line underside holds no jawline to hide. WHAT IS MISSING IS NOT A STEP IN THAT LINE.
+WIDTH (raw -> blended): at FILLET 0.75 the blended section is wider than raw by 8 mm at x 1.02, 24 mm at
+1.10 (104 -> 124), 24 mm at 1.14 (88 -> 112); at FILLET 0.0 it is equal for x >= 1.04. So the fillet
+authors up to 24 mm of width along the muzzle: a fatter, blunter muzzle, the second place after the
+pastern where the same operator adds form (one setting each; FILLET 0.375 partial only).
+REGION SLIP, caught in the same output: at x 0.94-1.00 blended width 192 to 160 vs raw 156 to 144
+and it persists at FILLET 0.0 - net.field includes the NECK there and my raw is head and jaw only. Those
+rows compare different regions and are void as width evidence; x >= 1.04 is clean.
+COMMENT AUDIT (git blame): the line "the jaw is WIDER than the head it leaves" was written in commit
+7edb1d8, the same commit that added HJAW_SCALE and HJAW_ROOTX, so it was not stale from a moved
+knob; it is contradicted by the fields at six of seven stations (headslice1 above). Whether it
+was wrong at that commit's own parameters was not re-checked.
+NEXT: the jawline as a SIDE feature (cheek/angle): slice the lateral outline at z levels, not the
+centre-line underside; blended minus raw width vs FILLET at x 1.10-1.14 is the muzzle's bluntness knob.
+
+## What the muzzle blend is blending (core/blendwho1.py, a read, no knob)
+
+h-independent: signed distances of the per-bone fields at three muzzle points, then which skin1 joints act.
+ (1.14, 0.000, 1.43): raw head -30.7, jaw -40.6 mm; blended -71.0. ACTS: jaw <- head, rho 54.0 mm, mask 0.91,
+                      radius used 49.3 mm.
+ (1.14, 0.045, 1.43): raw head +5.1, jaw +1.8 (OUTSIDE both); blended -14.7 mm (INSIDE). ACTS: same joint, radius used 47.0 mm.
+ (1.10, 0.060, 1.46): raw head +17.3, jaw +10.0; blended -3.3 mm. ACTS: same joint, mask 1.00, radius 54.0 mm.
+At every point only head and jaw are within 120 mm. So the pair being blended IS the head and the jaw and
+nothing else: no unnamed third field. The jaw/head joint has rho = 0.75 x min(rp, rc) = 54.0 mm, and its mask is
+smoothstep((reach - |P - q|) / (0.35 reach)) with reach = 4.0 x max(rp, rc, rho) = 0.33 m from the joint point
+(0.96, 0, 1.548). The whole muzzle is within 0.2 m of that point, so the mask is 0.87-1.00 over the entire
+muzzle: THE FILLET DOES NOT DECAY TOWARD THE TIP, it acts at nearly full radius everywhere. That answers why
+the added width grows toward the tip: at the tip the head and jaw surfaces are close together and a 54 mm
+fillet radius is larger than the 44 mm half-width of the muzzle there, so it fills the whole gap between them.
+Points outside both raw surfaces by 2 to 17 mm come out inside the blend by 3 to 15 mm.
+This is a finding about the operator's reach (4.0 x radius, a constant), not about the jaw's extent.
+Not done: any change to reach or rho; one single knob next (HREACH is not an env knob; it is a Network arg).
+
+## Comment audit, finished (git show 7edb1d8)
+The commit's own text compares "the jaw's root radius 0.082 m against the head's half-width of 0.068 at
+u = 0 (~0.075 with the collar)", i.e. each bone's section parameter at ITS OWN u = 0. The head's u = 0 is at
+x = 0.900 and the jaw's u = 0 is at x = 0.960, so they are NOT the same station, though the comment says "at the
+same station". The fields at the same x (headslice1: 146 vs 156 across at x 0.94) contradict it. Wrong on the
+day it was written, by construction of the comparison; not made stale by a later knob move.
+
+## The reach hypothesis, with its prediction written before the run (nothing run yet)
+
+Arithmetic: reach = 4.0 x max(rp, rc, rho) = 4.0 x 0.082 = 0.33 m for the jaw<-head joint, against a muzzle that
+lies within about 0.2 m of the joint point (0.96, 0, 1.548), so the mask is 0.87-1.00 over all of it.
+Evidence that the radius, not the pair, is the subject: at (1.14, 0.045, 1.43) both raw fields are OUTSIDE (head
++5.1, jaw +1.8 mm) and the blend is INSIDE (-14.7 mm). A blend that makes material where both inputs have none is
+constructing, not interpolating.
+PREDICTION (for the next run, one knob = Network reach, default 4.0): at reach 1.5 the head+jaw muzzle width is
+within a few mm of raw at x 1.10-1.14; at reach 4.0 it reproduces +20 (x 1.10) and +24 (x 1.14); THE UNDERSIDE
+STAYS WITHIN 3 mm OF RAW AT EVERY REACH. If the underside moves with reach, this reading is wrong and the
+joint is the subject again. Compare only head+jaw (net.field includes the neck at x < 1.04).
+THE PASTERN IS A HYPOTHESIS TO TEST THE SAME WAY, NOT A SECOND CONFIRMATION: +10 mm across at z 100 mm fell with
+FILLET (0.75 -> 0.375 -> 0.0) but reach was never varied there. If reach is the same cause, the pastern joint's
+reach is 4.0 x max(45.0, 47.8, 33.75) = 0.19 m and the same reach run will move it.
+LAWS RECORDED (from main, this window): a fillet whose reach exceeds its feature is a global deformation with a
+local name; a blend that produces material where both inputs are outside is constructing, not interpolating; a
+comparison at each bone's own u = 0 is a comparison at two places; a knob test must predict what stays still.
+
+## The reach run: one knob, and it moves the muzzle (core/reach1.py)
+
+h = 0.010 (the field is h-independent), FILLET 0.75, pose, bone set and joint_k held. ONE knob: Network
+reach (constructor arg, not an env knob). Grid y 2 mm, z 1 mm, one setting. Blended = net.field, raw =
+min(head, jaw) and nothing else, x >= 1.02 only (the neck reaches below that: void, as in headblend1).
+
+ARITHMETIC, from the built network (not from the docstring):
+  jaw<-head joint: rho 54.0 mm at q (0.96, 0, 1.548); |q -> x 1.14| = 215.2 mm.
+  reach 1.5 -> 1.5 x max(rp, rc, rho) = 113.2 mm   < 215.2  -> the muzzle tip is OUTSIDE the sphere
+  reach 2.5 -> 188.6 mm                            < 215.2  -> tip outside, the joint's own neighbourhood inside
+  reach 4.0 -> 301.8 mm (0.302 m)                  > 215.2  -> the WHOLE muzzle is inside
+  mask at (1.14, 0, 1.43): 0.000 / 0.000 / 0.914.  mask at (1.10, 0, 1.45): 0.000 / 0.177 / 1.000.
+
+ x m | RAW zmin  wid | r1.5 zmin  wid  dW | r2.5 zmin  wid  dW | r4.0 zmin  wid  dW | underside dZ 1.5/2.5/4.0
+ 1.02| 1422.0 144.0 | 1422.0 144.0  +0.0 | 1422.0 156.0 +12.0 | 1422.0 156.0 +12.0 |   0.0   0.0   0.0
+ 1.04| 1413.0 140.0 | 1413.0 140.0  +0.0 | 1413.0 148.0  +8.0 | 1412.0 148.0  +8.0 |   0.0   0.0  -1.0
+ 1.06| 1404.0 132.0 | 1404.0 132.0  +0.0 | 1404.0 136.0  +4.0 | 1402.0 136.0  +4.0 |   0.0   0.0  -2.0
+ 1.08| 1396.0 120.0 | 1396.0 120.0  +0.0 | 1396.0 124.0  +4.0 | 1393.0 128.0  +8.0 |   0.0   0.0  -3.0
+ 1.10| 1388.0 104.0 | 1388.0 104.0  +0.0 | 1388.0 104.0  +0.0 | 1385.0 124.0 +20.0 |   0.0   0.0  -3.0
+ 1.12| 1381.0  96.0 | 1381.0  96.0  +0.0 | 1381.0  96.0  +0.0 | 1378.0 120.0 +24.0 |   0.0   0.0  -3.0
+ 1.14| 1374.0  88.0 | 1374.0  88.0  +0.0 | 1374.0  88.0  +0.0 | 1372.0 112.0 +24.0 |   0.0   0.0  -2.0
+ 1.16| 1367.0  84.0 | 1367.0  84.0  +0.0 | 1367.0  84.0  +0.0 | 1367.0 100.0 +16.0 |   0.0   0.0   0.0
+ 1.18| 1372.0  80.0 | 1372.0  80.0  +0.0 | 1372.0  80.0  +0.0 | 1370.0  88.0  +8.0 |   0.0   0.0  -2.0
+Probe (1.14, 0.045, 1.43), the point where both raw fields are outside: raw +1.8 mm at every reach;
+blended +1.8 / +1.8 / -14.7 mm. At reach 1.5 the point that was material out of nothing is gone.
+
+PREDICTIONS, all three written in the file before the run:
+ 1. reach 1.5 -> muzzle width within a few mm of raw at x 1.10-1.14. CONFIRMED, and stronger than predicted:
+    +0.0 mm at every station, 1.02 to 1.18, at the 2 mm grid's own resolution.
+ 2. reach 4.0 -> reproduces +20 at x 1.10 and +24 at x 1.14. CONFIRMED (104 -> 124, 88 -> 112), and +24
+    also at 1.12.
+ 3. underside within 3 mm of raw at every reach. MET AT ITS LIMIT, and I am not calling it clean: 0.0 mm at
+    reach 1.5 at every station, -1 to -3 mm at reach 4.0. The prediction's own falsifier was "if the
+    underside moves with reach, the reading is wrong". It moves 3 mm, which is 3 cells of a 1 mm z grid, and
+    it is a BUMP centred at x 1.08-1.12 that returns to 0 at both ends, not a shift of the whole line. So the
+    underside does follow reach, at the size of the fillet's own bulge; the falsifier fires at its edge. A
+    finer check would need the z grid at 0.5 mm and I have not run it.
+VERDICT: THE MUZZLE'S WIDTH IS SET BY REACH, NOT BY THE FEATURE THE JOINT SITS ON. At the shipped setting the
+fillet acts at mask 0.91 on a muzzle 215 mm from its joint, with a 54 mm radius and a 44 mm muzzle half-width,
+so it is not filleting a seam - it is re-drawing the whole muzzle. Reach 1.5 (113 mm, less than the 215 mm to
+the tip) leaves the muzzle exactly as the two raw fields put it. The response between the settings is not a
+threshold: at 2.5 (189 mm) the near stations still take +12/+8/+4 and the tip takes 0, so the mask's sphere
+edge is the boundary and it sweeps along the muzzle as reach grows.
+
+WITHDRAWAL, in place, of two numbers in "Head, one knob" above: that section's prose says the width gain at
+FILLET 0.75 is "+8 mm at x 1.02" and "+24 mm at 1.10". Its own printed endpoints at 1.10 are 104 -> 124, which
+is +20, not +24, and the recomputed table above gives +12 at 1.02. The endpoints stand (104 -> 124, 88 -> 112
+reproduce exactly); the prose's differences do not. Cause: the prose was written from the printed row without
+re-doing the subtraction. Nothing else in that section depends on them: the falsified prediction is about the
+underside, and the region slip is about x < 1.02.
+
+LAW, restated against this measurement: a fillet whose reach exceeds the feature it sits on is a global
+deformation wearing a local name. Here reach 302 mm against a 54 mm radius and a 215 mm feature, and the
+deformation is the feature's whole width, +20 to +24 mm, not a seam.
+
+NOT DONE, and it decides whether this is actionable: whether reach 1.5 still fills the creases the fillet
+exists for (pastern, knee, hock, shoulder). Reach is core blending and other agents depend on it, so the
+default does not move without main. The pastern's own reach is 4.0 x max(45.0, 47.8, 33.75) = 0.19 m and its
++10 mm across at z 100 mm is still a hypothesis under this law, not a second confirmation.
+
+## Does reach 1.5 open the creases? No. And the cap main proposed misses the muzzle (core/crease1.py)
+
+One knob (Network reach, 1.5 vs 4.0), FILLET, pose, bone set, joint_k held. h = 0.010, field is h-independent.
+INSTRUMENT: at each joint point q, the distance to the surface along 360 directions in the plane through q that
+holds the child's axis and (chain joints) the crook direction bis; first crossing from inside outward, bisected
+to a 0.4 micrometre bracket. r_min = the closest the surface comes to q; a fillet pulls it out. The corner is
+the turning angle of the outline polyline per 1 degree step: ~1 deg/step on a smooth surface, higher where the
+surface has a crease.
+
+TWO INSTRUMENT FAULTS, both found and fixed in this script before the table below:
+ 1. I first measured the outline angle as the angle subtended at q by P(phi-6) and P(phi+6). That angle IS the
+    12 degree window for any r(phi) at all - a tautology, and it printed 12.0 at every joint. It measured the
+    window, not the shape. Replaced by the turning angle. The r_min column is unaffected by the fault.
+ 2. Unrestricted to the joint's neighbourhood, the sharpest corner on a 400 mm circle is usually another part
+    of the body: 108.9 deg/step at 333 mm from the pastern joint, mask 0.00 (the fillet never acts there). The
+    corner is now searched only within 2.5 x rho of q, and a row whose corner sits at a different radius in the
+    two settings is marked DIFFERENT PLACE and is not a like-for-like comparison.
+
+PREDICTION, written in the file first: r_min and the corner are the same at 1.5 and 4.0 within 0.2 mm and
+1 degree at every joint, because the mask is exactly 1 wherever |P-q| < 0.65 x reach, and the tightest reach
+here is 113 mm (0.65 x 113 = 73 mm). FALSIFIER: any joint moving more than 0.5 mm names a crease farther out.
+
+ joint (parent <- child)  | r_min 1.5   4.0    d | corner 1.5   4.0   d | r@corner mm   | mask 1.5 / 4.0
+ trunk <- foreArmR        |  91.70  91.70  +0.00 |   7.6    9.3  +1.7 |  152.1  152.9 | 1.00 / 1.00
+ foreArmR <- foreCannonR  |  56.07  56.07  +0.00 |  20.1   20.1  +0.0 |   56.4   56.4 | 0.95 / 1.00
+ foreCannonR <- forePasternR | 44.63 44.63 +0.00 |  22.2   22.2  +0.0 |   45.0   45.0 | 0.99 / 1.00
+ forePasternR <- foreHoofR|  45.00  45.00  +0.00 |  83.5   83.5  +0.0 |   45.0   45.0 | 1.00 / 1.00
+ hindFemurR <- hindTibiaR | 101.06 101.06  +0.00 |  34.5   29.9  -4.6 |  103.1  103.5 | 0.98 / 1.00
+ hindTibiaR <- hindCannonR|  53.06  53.06  +0.00 |  24.4   24.4  +0.0 |   53.5   53.5 | 0.99 / 1.00
+ trunk <- neck            | 182.96 182.96  +0.00 |   3.9    6.8  +3.0 |  183.5  183.2 | 0.97 / 1.00
+ neck <- head             | 105.63 105.63  +0.00 |  55.9   55.9  +0.0 |  136.0  136.0 | 0.26 / 1.00
+ head <- jaw              |  80.52  81.75  +1.23 |  35.9   28.1  -7.8 |   91.1   88.5 | 0.58 / 1.00  DP
+ trunk <- tail            | 192.62 193.09  +0.47 |   2.8    8.6  +5.8 |  192.9  195.0 | 0.98 / 1.00  DP
+ head <- earR             |  37.98  38.79  +0.81 |   8.7   15.5  +6.8 |   50.0   55.3 | 1.00 / 1.00  DP
+ hindPasternR <- hindHoofR|  45.00  45.00  +0.00 |  83.5   83.5  +0.0 |   45.0   45.0 | 1.00 / 1.00
+ hindCannonR <- hindPasternR | 45.43 45.43 +0.00 |  20.5   20.5  +0.0 |   45.7   45.7 | 0.97 / 1.00
+13 distinct joint types measured (left and right share). r_min UNCHANGED to 0.005 mm at 10 of them.
+Moves, all toward LESS material at 1.5: jaw +1.23 mm on an 80.5 mm feature (1.5%), ear +0.81 on 38.0 (2.1%),
+tail +0.47 on 192.6 (0.2%). The three movers are exactly the joints whose crease sits beyond 0.65 x reach, so
+the mask is below 1 there at 1.5 (jaw 0.92 at its corner) - the mechanism the prediction was derived from, and
+the reason the 0.5 mm falsifier fires. P1 is falsified in a bounded way at 3 of 13 joints, and the bound is
+1.23 mm, at the muzzle joint itself, in the direction that removes material rather than adding it.
+Corner: identical at 8 of 13. Where it differs and the corner is at the same place: hip -4.6 deg/step (sharper
+at 1.5), shoulder +1.7, neck +3.0. The other three are DIFFERENT PLACE and are not comparisons.
+VERDICT: reach 1.5 OPENS NOTHING. The largest change anywhere is 1.23 mm, and it is on the joint whose muzzle
+is the defect. The crease is AT the joint; reach is a distance from it. That is why one knob fixes the muzzle
+and leaves every crease where it was.
+
+## The cap main proposed, counted (same script, arithmetic only)
+
+cap = min(4.0 x max(rp, rc, rho), k x Lc), Lc = the child bone's path length, 24 joints in the scene:
+  k = 1.50 -> 11 of 24 joints changed, smallest cap/reach 0.70, head<-jaw reach 301.8 mm (UNCHANGED)
+  k = 1.20 -> 12 changed, 298.6 mm      k = 1.00 -> 16 changed, 248.8 mm
+  k = 0.90 -> 16 changed, 223.9 mm      k = 0.86 -> 20 changed, 214.0 mm      k = 0.80 -> 20, 199.1 mm
+THE CAP AT k = 1.5 DOES NOT TOUCH THE MUZZLE. The jaw is 248.8 mm long, so 1.5 x Lc = 373 mm, above the 301.8 mm
+reach it is meant to cut. The muzzle tip is 215.2 mm from the joint, so a cap only reaches it below
+k = 215.2 / 248.8 = 0.86 - and at 0.86 it changes 20 of 24 joints, leaving 4 untouched.
+So the child-length cap fails its own safety test: to fix the one joint it is for, it must touch 20 of 24.
+WHY: the jaw's reach is only 1.2 x the jaw's length. The problem is not that the reach exceeds the child; it is
+that the reach is 5.6 x rho (302 / 54) while the muzzle's own feature - its half-width - is 44 mm. A bound in
+units of the child's LENGTH cannot see a feature that is a fraction of that length. A bound in units of the
+joint's radius can: reach = 1.5 x max(rp, rc, rho) = 113 mm at the jaw, which leaves the tip raw and costs
+0.00 mm at 10 of 13 joint types.
+NOT DONE: any change to the default (reach is core blending, main decides); the 0.5 mm z grid that would settle
+the 3 mm underside bump; the lateral outline at z levels for the cheek, which is next.
+
+## The lateral outline at z levels: the jaw's root is 46 mm proud of the head's cheek (core/cheek1.py, cheek2.py)
+
+Instrument: at each (x, z) on a 2 mm y grid, the largest |y| with material, for the head field, the jaw field
+and net.field. The head and jaw columns are raw fields, so they cannot change with reach: they are the
+instrument's own control, and they came back identical to 0.000000 mm at 1.5 and 4.0. Good instrument.
+
+WHERE THE JAW IS OUTSIDE THE HEAD (jaw_w - head_w, mm; positive = the jaw pokes out of the head's side):
+   z\x    0.90   0.93   0.96   0.99   1.02   1.05   1.08   1.11   1.14
+  1.44      -      -      -      -      -      -    +42    +14      0
+  1.47      -      -      -      -      -    +34    +12      0    -16
+  1.50      -      -      -      -    +32    +12      0    -24      -
+  1.53      -      -    +46    +24    +10     -4    -30      -      -
+  1.56    -18    +32    +18     +6     -8    -32      -      -      -
+  1.59    -68    -10      0    -10    -34      -      -      -      -
+  1.62      -      -    -34    -46      -      -      -      -      -
+The jaw's surface is outside the head's along a DIAGONAL BAND from (x 1.08, z 1.44) up to (x 0.93, z 1.56).
+That band is a crossing ring: the jaw's surface leaves the head's side surface through it, and a ring where two
+surfaces cross is a crease by construction. This is the cheek/angle defect, located.
+cheek2.py, bisected to 0.05 mm at five stations - the step is 46 mm, 23 cells of the 2 mm grid, not a grid artefact:
+  (0.960, 1.530) head half-width 26.75, jaw 73.04, jaw - head +46.29
+  (1.020, 1.500)                 33.98       64.07            +30.09
+  (1.080, 1.440)                  8.25       50.63            +42.38
+  (0.930, 1.560)                 36.19       68.47            +32.27
+  (1.110, 1.470)                 45.45       45.29             -0.16   (the band's edge, where they cross)
+THE CAUSE IS THE JAW'S ROOT SECTION, NOT THE BLEND. The jaw's root radius is 82 mm and at the jaw's own height
+(z 1.53) the head is only 26.75 mm half-wide, because that is 75 mm above the head's underside where its section
+is narrow. The scene's own comment (scenes/skin_horse.py, line 73) compares the jaw's 0.082 root radius against
+the head's 0.068-0.075 MAX half-width, which is the head at its centre height; at the height where the jaw
+actually leaves, the head is 26.75. So the comment's qualitative claim is right and its numbers understate the
+step by a factor of three.
+
+CORRECTION TO THE COMMENT AUDIT ABOVE, in place: I closed that audit as "wrong on the day it was written". The
+part I audited - comparing the jaw's root radius against the head's half-width AT ITS OWN u = 0 - is still a
+comparison at two places and still a fault. But the conclusion it draws, "the jaw is WIDER than the head it
+leaves, so its surface runs out through the head's side surface", is CONFIRMED here by measurement, and by more
+than it claims: 46 mm, not 7 to 14 mm. The audit's verdict was too broad; the fault was in the arithmetic, not
+in the geometry it described.
+
+CORRECTION TO "REACH 1.5 OPENS NOTHING", in place: the crease test searched the corner only within 2.5 x rho of
+each joint point (135 mm at the jaw) and marked a row DIFFERENT PLACE when the corner moved radially by more
+than 1 mm. At the jaw the corner moved 91.1 -> 88.5 mm and sharpened 28.1 -> 35.9 deg/step at 1.5, and I excluded
+it on that flag. The lateral outline shows that ring is the same physical feature at both settings - the fill
+moves the corner 2.6 mm outward, which is what filling it means - so the exclusion was too strict and the
+comparison is valid. Corrected verdict: reach 1.5 leaves 10 of 13 joint types unchanged to 0.005 mm, and at the
+jaw it SHARPENS the crossing ring by 7.8 deg/step. That is a real cost, and it is at the ring the lateral
+outline just located.
+
+AND THE ADDED WIDTH AT THE CHEEK IS TWO THINGS, not one. blended - max(head, jaw), mm:
+  at reach 4.0, up to 24 mm; at reach 1.5, up to 22 mm. But the 22 mm at 1.5 is at the BACK of the head
+  (x 0.90-0.96, z 1.62-1.68), which is the head<-neck joint (q at 0.900, 1.660, reach 154 mm at 1.5), not the jaw.
+  Along the FRONT of the cheek (x 1.05-1.14, z 1.44-1.50) the added width at 4.0 is 4 to 16 mm and at 1.5 it is
+  ZERO. Largest |blend(4.0) - blend(1.5)| on the grid: 16.0 mm at (z 1.47, x 1.11).
+So my prediction P2 ("reach does not change the cheek") is FALSIFIED: the fillet's footprint on the cheek
+reaches 160-210 mm from the joint, where the mask falls off, so the front of the cheek is the muzzle's problem
+in a second place. What survives at 1.5 is the near field (the head-neck fillet); what vanishes is the far field.
+And where it survives, 4.0 adds material outside BOTH raw surfaces - construction again, up to 24 mm of it.
+
+WHAT THIS MEANS FOR THE DEFECT. Entry 2 is not one defect. The muzzle's +24 mm and the cheek's +46 mm step are
+both consequences of one thing: the jaw's root is far too big for the head at the height where it leaves. The
+fillet is being asked to hide a section error, and at 4.0 it does so by constructing 16-24 mm of material; at
+1.5 it stops constructing and leaves the crossing ring sharp. Neither reach is the fix. The fix is the jaw's root
+section, which is a scene knob (HJAW_SCALE), not core blending - and that is the next one-knob run.
+
+## The jaw's root radius is the knob, and it is a rho knob (core/jawroot1.py, jawroot2.py)
+
+New scene knob HJAW_ROOTR (default 1.0 = the present shape, so nothing moves for anyone until the default is
+changed). It multiplies the jaw's root radius only: the factor is exactly 1 for u >= 0.5, so the front half of
+the jaw - the muzzle - is bit-identical at every setting. That is what makes "the muzzle does not move" a test
+rather than a restatement of the code, and the control came back exact: raw half-width at x 1.10 / 1.14 is
+46.00 / 42.00 mm and raw zmin 1388.0 / 1374.0 mm at EVERY setting from 1.0 down to 0.35.
+
+PROUD STEP, jaw_w - head_w, bisected to 0.05 mm:
+  HJAW_ROOTR | (0.960,1.530) | (1.020,1.500) | (1.080,1.440) | (0.930,1.560)
+     1.00    |     46.29      |     30.09      |     42.38      |     32.27
+     0.75    |     27.96      |     24.85      |     42.38      |     10.65
+     0.60    |     16.83      |     21.71      |     42.38      |     -3.97
+     0.45    |      5.46      |     18.56      |     42.38      |    -24.69
+The root's own step falls as predicted (I predicted about 20 at 0.75 and about 8 at 0.45; measured 27.96 and
+5.46). But (1.080, 1.440) reads 42.38 at EVERY setting, because that station is at u ~ 0.6 of the jaw, outside
+the knob's reach by construction. So THE BAND HAS TWO PARTS AND ONLY ONE IS THE ROOT: the root's bulge at
+x <= 1.02, which the knob fixes, and the jawline at x 1.02-1.11, which is the jaw forming the lower muzzle and
+is legitimate geometry. The band's max over the cheek grid stays 42-46 mm for that reason.
+
+THE KNOB IS A RHO KNOB, and that is the finding that ties the head together:
+  HJAW_ROOTR 1.00 -> rho 54.0 mm     0.75 -> 42.4     0.60 -> 33.9     0.45 -> 25.5     0.35 -> 19.8
+rho = 0.75 x min(rp, rc) and rc is the jaw's ROOT radius, so shrinking the root shrinks the fillet radius at
+the jaw's joint - and the fillet radius is what the muzzle's added width was. The muzzle's fillet bump falls
+with it: added half-width at x 1.10 / 1.14 is 10 / 12 mm at root 1.00, 6 / 8 at 0.75, 4 / 6 at 0.60, 2 / 4 at
+0.45; and the blended underside at x 1.10 / 1.14 sits 3 / 2 mm BELOW raw at root 1.00 and EXACTLY ON raw from
+0.75 down (1388.0 / 1374.0). So the 3 mm underside bump that reach moved by 3 mm is rho's, and it is gone once
+rho is below about 42 mm. THE MUZZLE'S RAW GEOMETRY NEVER MOVES; only the fillet's footprint there does.
+So the chain is complete and it has one root: rho at the jaw's joint is 54 mm against a muzzle whose half-width
+is 44-46 mm, and reach is 5.6 x rho against a tip 215 mm away. Both are derived from the jaw's root radius and
+the head's radius at the joint. The fillet has a radius larger than the feature and a reach larger than the
+distance to it, and BOTH come from the same two sections.
+
+WHAT THE KNOB DOES NOT FIX, stated plainly: the fillet still constructs 14 to 30 mm of lateral width on the
+cheek at every setting, at (0.93-0.96, 1.53-1.56) - the corner where the jaw's root emerges from the head.
+  root 1.00 -> 24 mm at (0.90, 1.56)    0.75 -> 22 at (0.93, 1.59)    0.60 -> 30 at (0.93, 1.56)
+  0.45 -> 30 at (0.93, 1.56)             0.35 -> 14 at (0.96, 1.53)
+NOT MONOTONE, and I am not going to call that a trend: at a concave corner between two surfaces a fillet
+legitimately adds material outside both, so this number cannot by itself tell "filling a real corner" from
+"inventing a shape". The muzzle's 24 mm was construction because both raw fields were OUTSIDE there; the
+cheek's corner is a real corner. Distinguishing them needs the raw fields at the constructed point, not the
+width, and that is not done.
+
+CONTROLS, as main set them: the muzzle is bit-identical (above). The pastern is identical at every setting -
+r_min 46.84 mm and corner 7.9 deg/step at all four settings of jawroot1. A jaw root knob that moved the pastern
+would not be a jaw root knob; it did not.
+NOT DONE: whether the smaller root keeps the body watertight (the mesh extraction is 40-100 s and was not run);
+the render pair at the new setting; whether a smaller root is anatomically the jaw the horse should have. The
+default stays 1.0 and nothing in the scene changes until main decides.
+
+## The raw-fields test at the constructed cheek point: both outside at 25 of 25, and why that does not settle it (core/cheek3.py)
+
+Main's test: at the outermost y where the BLEND has material, read the head field and the jaw field THERE and
+report the pair. Both positive = both raw surfaces are outside = the material was invented; one negative = a
+real corner is being filled. Five cheek stations x five HJAW_ROOTR settings.
+RESULT: BOTH RAW FIELDS ARE OUTSIDE AT ALL 25. Not one station at any setting has either field negative.
+  root 1.00 (0.96,1.53): y 77.0 mm, head +31.8, jaw +3.9     root 1.00 (0.90,1.56): y 88.0, head +17.9, jaw +30.6
+  root 0.35 (0.96,1.53): y 40.0 mm, head +6.4,  jaw +14.8    root 0.35 (0.90,1.56): y 88.0, head +17.9, jaw +96.0
+MY PREDICTION (at least one raw inside everywhere) IS FALSIFIED.
+BUT THE TEST DOES NOT SETTLE WHAT IT WAS ASKED TO SETTLE, and I am not going to let the 25 of 25 stand as
+"the head has a second section error" without saying why: A FILLET'S FILL IS ALWAYS OUTSIDE BOTH INPUTS. That
+is what a fillet is - a surface rolled into the corner between two others, standing outside both. So "both
+outside" is true of every fillet that is doing its job, and it cannot on its own separate a corner being filled
+from a shape being invented. The quantity that does separate them is the SIZE OF THE GAP between the two raw
+surfaces at that point, against the fillet radius:
+  at the muzzle, (1.14, 0.045, 1.43): gap 1.8 to 5.1 mm against rho 54 mm - 10 to 30 x the gap. A nearly
+  coincident pair of surfaces inflated by a radius an order of magnitude larger. That is inflation.
+  at the cheek, (0.96, 1.53): 3.9 to 31.8 mm outside against rho 54 mm - 2 to 14 x. At the stations where the
+  jaw is 3.9 to 6.3 mm outside and the head 32 mm, the gap is small on one side, and those are the stations
+  where the fill is largest.
+So the cheek's 14 to 30 mm is a fillet filling a corner whose gap is comparable to its radius - legitimate in
+kind, large in amount - and the muzzle's is inflation. The two are not the same fault and the pair of raw
+numbers alone does not tell them apart; rho against the gap does. Not done: the gap measured properly (the
+closest approach between the two raw surfaces along the corner, not the two values at one point).
+
+## Defect entry 3 first pass: the knee is not twice anything, and the fillet is a small part of it (core/knob1.py)
+
+Instrument: width across (y) at a fixed x on the limb axis, every 20 mm in z. One knob: FILLET 0.75 vs 0.0.
+FORELIMB, joint at z 0.855:
+   z mm |  700  720  740  760  780  800  820  840  860  880  900  920  940  960
+  0.75  |   92   94   98  104  108  110  114  116  116  112  110  112  120  138
+  0.00  |   92   94   98  104  108  110  110  108  106  104  108  112  116  120
+  diff  |    0    0    0    0    0    0   +4   +8  +10   +8   +2    0   +4  +18
+Rows at z >= 0.98 read 202-218 mm and are VOID: that is the barrel, not the leg.
+At FILLET 0.75 there IS a local max at the knee (116 mm against 112 above and 110 below) and at FILLET 0.0
+there is NOT (106 against 112 and 110). So the fillet is what makes the knee a local max, and it accounts for
+10 of the 116 mm. BUT THE ENTRY'S CLAIM IS NOT SUPPORTED BY THIS MEASURE: the entry says the knee is "about
+twice the width of the limb above and below it"; measured, the knee is 116 mm against 110-112 mm either side,
+which is 4 to 6 mm, not a factor of two. The sections alone (arm 84 -> 50, cannon 50 -> 37) make a smooth
+taper from the barrel down to the cannon with no bulb at all.
+HINDLEG, joint at z 0.700:
+   z mm |  580  600  620  640  660  680  700  720  740  760
+  0.75  |   84   84   88   94  112  120  118  108   92   70
+  0.00  |   84   84   88   94  104  108  104   98   92   70
+  diff  |    0    0    0    0   +8  +12  +14  +10    0    0
+Rows at z >= 0.78 read nan (no material at that x: the hock is where the leg leaves the x = -0.550 line).
+Here the local max SURVIVES at FILLET 0.0 (108 at the joint against 104 above and 98 below) and the fillet adds
+14 mm on top of it. So the hock's shape is partly the sections and partly the fillet; the knee's is the fillet.
+FLANKING WIDTHS DID NOT MOVE, as predicted: 60 mm above and below the joint the widths are identical at the two
+settings at both joints (112/110 and 70/94). The operator is local; that part of the prediction holds.
+NOT DONE for entry 3: the fore-aft (x) width at the joint, which the entry's "angular, not round" is really
+about - a knee is angular in the fore-aft direction and my measure is the across direction only. The entry is
+NOT refuted; one of its two directions is.
+
+## Watertightness at a smaller jaw root, and the render pair (core/wt1.py)
+
+HJAW_ROOTR 0.75: mesh 61140 v / 122276 f, boundary edges 0, non-manifold edges 0, signed volume 0.283442279 m3.
+HJAW_ROOTR 0.45: mesh 61070 v / 122136 f, boundary edges 0, non-manifold edges 0, signed volume 0.282964404 m3.
+Default for comparison: 0.284134001 m3, 0 boundary, 0 non-manifold. So shrinking the jaw's root removes
+0.000692 m3 (692 cm3) at 0.75 and 0.001170 m3 (1170 cm3) at 0.45 and opens nothing. The scene has no boolean
+stage and a union cannot open a hole by construction; this is the count that says so rather than the argument.
+
+THE RENDER PAIR, same camera as the cheek close-up (camera (1.0, -1.0, 1.55), target (1.00, 0, 1.55), fov 26,
+800x620, HH 0.010, clay on flat grey, hash8 of the image bytes):
+  renders_skin1/head_jawroot0.75_p1_9daff591.png
+  renders_skin1/head_jawroot0.45_p1_fa64ee55.png
+  (the same framing at 900x700 was REFUSED by the renderer's own budget: "estimated peak 1293 MB exceeds 85% of
+  the 1488 MB available ... or use ss=1". The 800x620 pair was made at ss=2 with no relaxation warning beyond
+  the usual point budget, hit pixels 242368 and 238946. Nothing under about 15 mm is evidence at this framing.)
+WHAT I SEE, and what I do not: at 0.75 the head is slimmer than the default and there is a soft fold under the
+cheek; at 0.45 it is slimmer again and the fold under the cheek is more visible as a shading break around the
+middle of the cheek, and the muzzle is narrower. NEITHER IMAGE SHOWS A HARD SEAM. The crossing ring that the
+fields put at 46 mm proud reads here as a soft fold at both settings, and a soft fold is what a 54 mm fillet
+over a 4-30 mm gap should look like. So the pair does not settle whether 0.45 is a better jaw - it shows the
+two shapes, and that question is the owner's.
+NOT DONE: the render at the default (1.0) in this exact framing and size, which the pair needs as its third
+member; the gap measure (the closest approach of the two raw surfaces along the corner) that main's law makes
+the classifier; the knee's fore-aft width.
+
+## The cheek's crease as a number at three jaw root settings, and why the three numbers are not yet comparable (core/cheekcrease1.py)
+
+Same instrument as the body sheet: mesh edge dihedrals, concave = crease. Neighbourhood = edges whose midpoint
+is within 60 mm of the cheek point (0.96, 0, 1.53).
+  HJAW_ROOTR 1.00: 61210 v, edges within 60 mm of the cheek point: 0 (none). Body edges over 25 deg: 914.
+  HJAW_ROOTR 0.75: 61140 v, 460 edges, 158 concave; max 34.3 deg, p99 31.5, p95 19.3, median 3.2; over 25 deg: 8.
+  HJAW_ROOTR 0.45: 61070 v, 571 edges, 250 concave; max 46.7 deg, p99 33.0, p95 16.9, median 5.7; over 25 deg: 7.
+MY PREDICTION (flat within 3 degrees) IS FALSIFIED: the maximum concave angle goes 34.3 -> 46.7 deg as the root
+shrinks, which is the direction I said it would go in the second half of the prediction and not the first.
+BUT THE THREE NUMBERS ARE NOT YET A LIKE-FOR-LIKE COMPARISON, and the zero in the first row is the reason:
+AT 1.00 THERE IS NO SURFACE WITHIN 60 mm OF THE CHEEK POINT AT ALL. The surface is 73-77 mm out (the jaw's
+root disc), so the neighbourhood is empty; at 0.45 it has come in to 40-53 mm and the neighbourhood holds 571
+edges. So the three numbers are taken over different patches of surface, and the sharpening is at least partly
+the patch changing rather than the same crease getting sharper.
+WHAT THE COUNTS DO SAY, as a measurement in their own right: the cheek's surface is 73-77 mm from the jaw's root
+axis at HJAW_ROOTR 1.00 and 40-53 mm at 0.45. That is the 46 mm proud step seen a second way, on the mesh.
+NOT DONE, and it is the fix for the comparability: measure the crease along the CROSSING RING itself - the edges
+where the jaw's surface meets the head's - which is the same feature at every setting even though it moves. A
+fixed box in space (x 0.90-1.02, z 1.50-1.60, all y) would also be comparable, and cheaper. Neither is run.
+SO the renders' shading difference is not yet either confirmed or dismissed: the numbers moved in the direction
+the render suggested, over patches that are not the same patch. That is a trade candidate, not a trade.
+
+## The cheek crease in a FIXED BOX: the trade is real, and it is not monotone
+
+The 60 mm neighbourhood above was not comparable because the surface moves. A fixed region of space is the same
+region at every setting: box x 0.90-1.02, z 1.50-1.60, all y. Mesh edge dihedrals, concave edges only.
+  HJAW_ROOTR | edges | concave | max deg | p99  | p95  | concave edges over 25 deg
+     1.00    |  1088 |    379  |   46.5  | 25.8 | 16.0 |    4
+     0.75    |  1294 |    513  |   52.0  | 36.4 | 24.7 |   25
+     0.45    |  1377 |    576  |   46.7  | 32.6 | 16.8 |   12
+READ: shrinking the jaw's root puts MORE concave edges in that box (379 -> 513 -> 576) and sharpens the
+percentiles (p99 25.8 -> 36.4 -> 32.6; edges over 25 deg 4 -> 25 -> 12). The maximum is noisy (46.5, 52.0, 46.7)
+and a single edge is not a crease.
+SO THE RENDER'S SHADING DIFFERENCE WAS NOT AN ARTEFACT: converted to a number in a fixed box, the cheek's crease
+is sharper at both smaller settings than at the default. That is a TRADE and it goes on the sheet as one: the
+root removes the 46 mm proud step and the muzzle's inflation, and it sharpens the cheek's crease in this box.
+IT IS NOT MONOTONE (0.75 is worse than 0.45 on both the count and p99), so there is no trend to draw and the
+middle setting is not "between" the other two. Five settings would be needed to say where it turns, and three
+are not five.
+AND THE RANGE AGAINST THE FRAMING, in one sentence as required: the cheek gap spans 4 to 30 mm and the render's
+resolution floor at 800x620 in this framing is about 15 mm, so THE PAIR SHOWS THE TOP OF THE RANGE AND CANNOT
+SHOW THE BOTTOM.
+NOT DONE: the gap measure as closest approach along the corner; the knee's fore-aft width; a fourth and fifth
+root setting to see where the crease count turns.

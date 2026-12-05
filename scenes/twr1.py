@@ -483,6 +483,18 @@ if not SECTION_ONLY:
                  'OK' if _rmin > (SETBACK + 0.05) * 0.5 else 'FOLDS'))
         add('slab', rail1.ring_band(_out, width=SETBACK + 0.05, height=PLATE_T, rim=RIM_PLATE))
         _terrace_check.append((round(_z, 1), round(float(rail1.field(_out[:1], _RAIL, _N, _B, section)[0]), 2)))
+        # THREE QUANTITIES, THREE PRINTS, because one line carried all three and every reader took the third for the
+        # first. (a) THE FIELD: a point 1.20 m OUT from the plate edge must read +1.20, since the field is signed
+        # positive outside. (b) THE PLATE: the raw edge field, already printed above. (c) THE INNER EDGE: the step the
+        # plate actually spans against the declared SETBACK - the edge nobody has ever measured.
+        _po = _out[:1] + np.column_stack([_d[:1] * TERRACE_PROJ, np.zeros(1)])
+        _fa = float(rail1.field(_po, _RAIL, _N, _B, section)[0])
+        _in = _loop(_u)
+        _span = np.linalg.norm(_in[:, :2] - _out[:, :2], axis=1)
+        print('[terrace] z=%5.1f  FIELD 1.20 m out reads %+.3f (nominal %+.2f)  |  PLATE edge %+.3f (nominal 0.000)  |  '
+              'INNER EDGE step spanned %.3f m against SETBACK %.2f m (mean %.3f, %.3f..%.3f)'
+              % (_z, _fa, TERRACE_PROJ, _terrace_check[-1][1], float(_span.mean()), SETBACK,
+                 float(_span.mean()), float(_span.min()), float(_span.max())))
     # THIS LINE DOES NOT MEASURE THE SETBACK. It asks the field how far a loop point two thousandths of u below a
     # step is from the surface; the control below shows the loop and the field agree to 0.07 m away from a step, so a
     # non-zero reading here is the loop's step placement and not the setback. The nominal is printed because the

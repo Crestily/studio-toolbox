@@ -385,6 +385,55 @@ for name, p, closed in seams:
         print('WRAP %-14s: gap at s just below L %.2f mm, just above 0 %.2f mm, difference %.3f mm'
               % (name, 1000 * vals[1], 1000 * vals[0], 1000 * abs(vals[1] - vals[0])))
 
+# --- THE LOWER BOUND THAT CANNOT FAIL: the straight-line distance between the two lips ------------------------------
+# Any path along the surface is at least as long as the straight line through space, so the straight-line distance
+# between the two lip curves is an EXACT LOWER BOUND on the intrinsic gap - no geodesic, no scheme, no convergence
+# argument. Three instruments failed to measure this gap tonight (the perpendicular walk has no minimum in its family,
+# the edge-graph geodesic converges to a direction-quantised metric, fast marching is non-monotone on this mesh), and
+# this bound is what a failed instrument cannot take away.
+LIPV = V[lip] if lip.any() else np.zeros((0, 3))
+LOWER = []
+_LO = {}
+print('STRAIGHT-LINE LOWER BOUND on the gap, per seam (exact arithmetic; the intrinsic gap is still unmeasured):')
+for name, p, closed in seams:
+    q = np.vstack([p, p[:1]]) if closed else p
+    seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+    s_arc = np.concatenate([[0.0], np.cumsum(seg)])
+    L = float(s_arc[-1])
+    _oth = [np.asarray(o) for n2, o, _ in seams if n2 != name]
+    otree = cKDTree(np.vstack(_oth)) if _oth else None
+    # THE CANDIDATE SET MUST BE NAMED. Every lip vertex on the mesh is not this seam's lips: at a station where another
+    # groove comes near, the nearest lip on one side belongs to the OTHER groove (measured: ring 75% read 10.11 mm from a
+    # neighbour's lip). The candidates are the lip vertices within 0.75 gap of THIS seam's curve, and nothing else.
+    own_lip = LIPV[cKDTree(q).query(LIPV, workers=1)[0] < 0.75 * GAP] if len(LIPV) else LIPV
+    rows = []
+    for frac in np.linspace(0.05, 0.95, 10):
+        i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
+        if otree is not None and float(otree.query(q[i], workers=1)[0]) <= 0.5 * GAP:
+            continue                                   # junction: no gap of its own
+        t = q[i + 1] - q[i - 1]
+        t = t / max(np.linalg.norm(t), 1e-12)
+        n = grad_n(q[i][None, :])[0]
+        a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
+        rel = own_lip - q[i]
+        along = rel @ a
+        perp = np.linalg.norm(rel - along[:, None] * a[None, :], axis=1)
+        near = (np.abs(along) < 1.4 * GAP) & (perp < 0.45 * GAP)
+        neg = near & (along < 0); pos = near & (along > 0)
+        if not (neg.any() and pos.any()):
+            continue
+        vA = own_lip[neg][np.argmin(np.linalg.norm(own_lip[neg] - q[i], axis=1))]
+        vB = own_lip[pos][np.argmin(np.linalg.norm(own_lip[pos] - q[i], axis=1))]
+        rows.append((float(frac), 1000 * float(np.linalg.norm(vB - vA))))
+    if rows:
+        dv = np.array([r[1] for r in rows]); ff = np.array([r[0] for r in rows])
+        LOWER.append((name, float(dv.min()) / 1000.0, float(np.median(dv)) / 1000.0))
+        _LO[name] = (float(dv.min()) / 1000.0, float(np.median(dv)) / 1000.0)
+        print('  LOWER BOUND %-14s min %.2f mm at s=%.2f, median %.2f mm, max %.2f mm, over %d stations'
+              % (name, dv.min(), ff[np.argmin(dv)], float(np.median(dv)), dv.max(), len(dv)))
+    else:
+        print('  LOWER BOUND %-14s no station with lips on both sides' % name)
+
 if len(floor_v):
     dep = float(np.median(-G_V[(np.abs(G_V + DEPTH) < 0.6 * H) & (D_V < 0.5 * GAP + 0.6 * H)]))
     print('DEPTH measured from the groove floor: median %.2f mm = %s (declared %.2f mm)'
@@ -394,6 +443,32 @@ if len(floor_v):
         print('DECLARED VS MEASURED depth PASS')
     except P1.PreconditionError as e:
         print('DECLARED VS MEASURED depth REFUSED: %s' % e)
+
+if os.environ.get('FANTEST'):
+    # A SEARCH THAT RETURNS ITS OWN BOUNDARY IS A SEARCH THAT FAILED, and a wider window can only LOWER a minimum. The two
+    # fans compared so far were NOT nested (+-50 in 11 directions at 10 deg, +-85 in 13 at 14.2 deg), so their medians
+    # were over different grids and the longitudinal's move from 33.75 to 34.50 was a change of GRID, not of WINDOW. Here
+    # the grids are nested: the same 10 deg step, extended. A minimum search must be NON-INCREASING down this column.
+    for name, p, closed in seams:
+        q = np.vstack([p, p[:1]]) if closed else p
+        seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+        s_arc = np.concatenate([[0.0], np.cumsum(seg)])
+        L = float(s_arc[-1])
+        for lim in (50, 80, 110, 140, 170):   # SAME PARITY: -50..50 and -80..80 and -110..110 are all even multiples of 10, so the grids NEST. +-85 does not: its directions are odd multiples and share only 0 with +-50.
+            globals()['FAN'] = np.deg2rad(np.arange(-lim, lim + 1e-9, 10.0))
+            vals = []
+            for frac in np.linspace(0.05, 0.95, 6):
+                i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
+                t = q[i + 1] - q[i - 1]
+                t = t / max(np.linalg.norm(t), 1e-12)
+                n = grad_n(q[i][None, :])[0]
+                a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
+                g = gap_on_surface(q[i], a, n)
+                if g is not None:
+                    vals.append(1000 * g)
+            v = np.array(vals)
+            print('FANTEST %-14s fan +-%3d deg, %2d directions at 10 deg: median %.2f mm, min %.2f, max %.2f, n=%d'
+                  % (name, lim, len(globals()['FAN']), np.median(v), v.min(), v.max(), len(v)))
 
 allw = np.concatenate([w for _, w, _ in widths]) if widths else np.array([np.nan])
 
@@ -447,9 +522,20 @@ else:
     GAPLINE = '%d of %d seams within tolerance (pooled median %.2f mm, printed for reference and not as the verdict)' \
               % (n_in, len(per), 1000 * float(np.median(allw)))
 
+# THE SHEET MUST SAY WHICH QUANTITY ITS GAPS ARE, IN THE LOG'S WORDS. The perpendicular column is printed and marked
+# RETIRED because its readings fall below the exact straight-line floor, so they are not paths; the intrinsic gap is
+# UNMEASURED because four instruments failed for four stated reasons; and the exact lower bound is what survives.
 footer = ('panelized shell: gap %.1f mm = %.2f cells, depth %.1f mm = %.2f cells, cove %.1f mm = %.2f cells; %d seams '
           '(%d ring, %d open)' % (1000 * GAP, GAP / H, 1000 * DEPTH, DEPTH / H, 1000 * COVE, COVE / H, len(seams),
                                   sum(1 for _, _, c in seams if c), sum(1 for _, _, c in seams if not c)))
+# THE FOOTER MUST FIT, AND FITTING IS MEASURED, NOT JUDGED. The sheet wraps its footer at 263 characters, which at this
+# font is about 2340 px against a 1920 px canvas, so a long footer is clipped at the right margin - measured on the previous
+# render as two lines reaching x=1919 of 1920. The words below are therefore kept short, and scripts/sheet_fit.py measures the
+# rendered sheet afterwards and says CLIPS or FITS on the pixels rather than on the eye.
+footer += ('  GAP: perpendicular column RETIRED (below the straight-line floor). INTRINSIC GAP UNMEASURED (4 instruments '
+           'failed). LOWER BOUND, EXACT: longitudinal >= %.2f mm = AT MOST %.2f mm short of 36.00.'
+           % (1000 * _LO['longitudinal'][0], 1000 * (GAP - _LO['longitudinal'][0])))
+
 rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                     out_prefix=OUT + '/panels', title='panelized envelope: %.1f mm gaps, %.1f mm deep' % (1000 * GAP, 1000 * DEPTH),
                     footer=footer, h=H)

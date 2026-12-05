@@ -1303,3 +1303,87 @@ condition is a real expression are not, and those are the ones a firing test wou
 The gate tail prints the count and the file: "..., 0 file(s) with unexecuted sites, 1 not counted (core/test_cellalign.py)". Two agents
 in one evening read the bare count and could not tell which file it was, because the name lived only inside ZERO_SITE_OK. A count whose
 subject you have to go and look up gets reported as a mystery.
+
+## 19:41 - the count was the instrument again: 61 guards were 28, and 460 assertions were 370
+Counting the guards to split them into constant-False and expression conditions found the split was 28 and 0 - and the 61 was wrong.
+core/pinrun.py bumped a COMPOUND statement (try/if/for/with/def) for every chk() call inside it AND bumped the block inside it again,
+so a check inside a try was counted twice and both bumps executed: precond1 reported 20 guards against 10 constant-False chk() calls
+in the file, lines 15/16, 20/21 and 46/48 each doubled. Only innermost statements are bumped now. Ground truth, checked against the
+AST directly, file by file: 28 guards (precond1 10, refine1 5, prov1 5, sheet1 4, thresholds 2, iso1 1, cap_ellipse 1) and the suite
+total is 370 ASSERTIONS EXECUTED, not 460.
+THE SPLIT THE COUNT WAS FOR: 28 constant-False guards, 0 with an expression condition, so the "expression-condition subset" that could
+be wrong in a way only a firing test would show is EMPTY for these seven files. The guards are did-not-refuse detectors whose condition
+is the constant False; proved by fault injection on a copy (one guarded call made not to refuse prints FAIL and exits 1).
+THIRD APPEARANCE TONIGHT of the same fault (185/185, the handler double visit, this): a traversal that descends explicitly and also
+reaches a node by a generic route counts it twice. LAW: THE COUNT IS THE INSTRUMENT'S UNTIL IT AGREES WITH THE OBJECT - check the
+instrument against an independent count (here: the AST) before reporting the number.
+
+## 19:41 - the runner: no file in core/ or scripts/ is unittest-collectable, and a zero count printed OK
+66 test files: 0 define a unittest.TestCase, 37 are script-style with top-level chk/assert, 29 assert through their own helpers.
+So `python3 -m unittest <file>` collects ZERO tests for EVERY one of them and prints OK - the boolean builder's "pass" at 7:07 PM was
+that runner, not that file. LAW, from main: A TEST RUNNER THAT COLLECTS ZERO TESTS PRINTS OK. A ZERO COUNT IS NOT A PASS, AND THE
+RUNNER WILL NOT TELL YOU WHICH IT WAS. These files are run as scripts; the gate runs them that way and counts what EXECUTED.
+AND THE GATE NOW REFUSES THREE SILENCES it used to pass: a file whose sites did not all execute, a file that ran and reported 0
+assertions over parsed sites, and a file with ZERO check sites that is not a NAMED exception. The last one was measured passing:
+a probe that executed nothing printed "ALL OK, 1 FILES, 0 ASSERTIONS EXECUTED ... 1 not counted" and exited 0 before the fix, and
+exits 1 naming the file after it. LAW: A GATE MUST REPORT WHAT RAN, NOT ONLY WHAT PASSED.
+
+## 19:41 - commit.sh states which irreversible things it did
+The kernel's 115 s command window killed commit.sh between `git commit` and the push, leaving 7c2c584 unpushed while from the agent's
+side it was indistinguishable from a completed push. commit.sh now sets COMMITTED when the commit lands and PUSHED when the push
+succeeds, and an EXIT trap prints on any path in between: "COMMITTED, NOT PUSHED: your commit is <sha> and origin/main was <sha> when
+this run started. THE WORK IS IN THE LOCAL REPO AND IS NOT ON ORIGIN." A TERM/INT trap exits 143 so the same line prints when the
+command window kills it. Proved in a throwaway repo: commit lands, no token, exit 2, and the line prints with the commit's sha.
+LAW, from main: A SCRIPT THAT DOES SEVERAL IRREVERSIBLE THINGS MUST BE ABLE TO SAY WHICH ONES IT DID. A half-completed push looks
+identical to a completed one from the agent's side.
+
+## 19:43 - repair sweep: inventory only, nothing built
+Next in the queue, scoped read-only so the run that builds it starts from numbers instead of a grep:
+- core/bool1.py: REPAIR_ON_DEFECT (15 references) gates _repair(V, F, wtol) at the closed/manifold check; OFF by default since 6:05 PM
+  because _repair deletes faces and moves the volume (-15/-70/-138 faces, 4.3e-06/9.1e-06/6.9e-06 relative on the 64x18 chain), so a
+  count taken after it is the repair's count. When on, it records LAST['repair'] with face and volume deltas.
+- Other repair sites: scripts/repair_capture.py, scripts/repair_force.py, scripts/audit_repair_axis.py, and the tokens REPAIR_INVOKED,
+  REPAIR_FLAG, REPAIRED.
+The four classes the sweep has to report are not built yet: REPAIR NOT IN PATH (with the import check), the stage beside every boundary
+count, "repair invoked: yes/no" beside every class, and the N-reach-bool1 / M-do-not count. This entry is the starting inventory only.
+
+## 19:49 - scripts/repair_sweep.py: the four classes, built and run
+Per repair site: the class, whether the module that holds it is IN PATH (import graph, breadth-first from scenes/*.py and
+scripts/*.py - NOT a grep: 94 modules in this tree mention repair and do not reach bool1), the flag's default, and "repair invoked:
+yes/no" beside every class, because ON-that-never-runs and OFF-that-runs-anyway look identical from outside.
+Classes: FLAG-GATED (a repair call behind REPAIR_ON_DEFECT), DIRECT (no flag in front of it), SCRIPT (a scripts/repair_*.py entry
+point - including one with no call named repair inside, because classifying by the names it happens to call is how a class comes back
+empty and reads as "the code does not do this"), OTHER (a repair reference that is neither).
+Refusals, all three printed as such: an unparseable or unplaceable site prints UNCLASSIFIED with its reason; a class with NO SITE is
+named and the script exits 1 (proved: before the SCRIPT fix the run exited 1 with "NO SITE in class(es): SCRIPT"); and STAGE BESIDE
+THE COUNT - every function that prints a boundary count is checked for a stage word in the same function, and 10 of 26 print a count
+with no stage (core/bool1.py _cleanup, _defects, _describe, union_many, simplify, check; scripts/repair_capture.py boundary_counts;
+scripts/audit_repair_axis.py one; scenes/wrap_build_twr1.py _sample). A repair that moves the volume has changed the body, so a count
+taken after it is the repair's count until the stage says otherwise.
+LIMIT, in the docstring: static. It reads source, not results; it can say whether an invocation exists, in which class, and whether its
+module is reachable - not whether the repair succeeded.
+
+## 19:50 - the sweep asks for a BODY, not a label, and says the finding every run
+The 10-of-26 gap was first reported as a missing stage word. That was the wrong test, and main's correction is the fix: A LABEL IS A
+CLAIM AND A COUNT IS A FACT. Ten stage labels would be supplied by ten callers and one would be wrong; the house form already solves it
+- print the BODY VERTEX COUNT beside the boundary count, and the reader compares 61140 v / 122276 f against the body they expected and
+knows which mesh produced the number. So the check is mechanical: does the function print a vertex count beside the boundary count.
+MEASURED NOW: 12 of 26 boundary counters name their body, 14 do not - core/bool1.py _defect_counts, _defects, _describe,
+drop_doubled_sheets, union_many; scripts/audit_repair_axis.py one; scripts/repair_capture.py boundary_counts; scripts/stair_fourview.py
+main, boundary_counters, bnd_stages, build_sheet; scenes/wrap_build_twr1.py _sample.
+AND THE FINDING PRINTS ON EVERY RUN, pass or fail: "body: 12 of 26 boundary counters name their body, 14 do not", then the list. A
+finding that lives only in a report expires when the report scrolls away. The stage word is still reported, one line, as a label rather
+than as the test.
+Also: REPAIR_ON_DEFECT can move a face count by 138 while moving the volume by 4.3e-06 relative, so the volume is not a proxy for
+whether the repair ran - the two numbers do not move together and neither can stand in for the other.
+The sweep skips its own file (its source contains the words it searches for) and says so.
+CORRECTION to the entry above, same minute: the 12 of 26 / 14 do not counted the sweep's OWN file, whose source contains the words it
+searches for. With its own file excluded the numbers are 10 of 22 boundary counters name their body and 12 do not, and the tool prints
+that on every run. The correction is here rather than an edit because the first number went into a report to main in the same minute;
+a count that includes the instrument is the evening's oldest fault and it caught the instrument again.
+TWO MEASURES, NOT ONE RE-RUN - do not compare these two numbers:
+  stage named (the old question): 16 of 26 boundary counters printed a stage word; 10 did not. With the sweep's own file excluded: 12 of 22.
+  body named (the test):           10 of 22 boundary counters print a vertex count beside the boundary count; 12 do not.
+They have different denominators, they answer different questions, and both happen to read "10". Agreement here is a coincidence of
+arithmetic, not corroboration. LAW: TWO MEASURES THAT PRODUCE THE SAME NUMBER ARE MORE DANGEROUS THAN TWO THAT DISAGREE, BECAUSE
+AGREEMENT GETS READ AS CORROBORATION - every measure carries its own name and its own denominator in the same line.
