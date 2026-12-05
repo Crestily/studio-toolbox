@@ -2355,3 +2355,20 @@ loop has no three sides to satisfy a + b = c.
 THE TOWER PAIR'S FIVE EDGES, WITH THEIR TREE: one closed loop of five open edges, first vertex at (-10.982, -9.912, 1.504), measured on
 25b640d. The coordinate does not travel to another tree - 39bfc0d puts the same body's first bad edge at (-11.305266, -17.245808,
 52.485714).
+
+## 7:37 PM - the five passes re-taken as scripts, because the runner was found to lie
+
+Re-run directly as scripts (`python3 test_bool1_<name>.py`), not through unittest, repair off, tree 25b640d:
+
+    test_bool1_doubled           rc=0  ALL OK
+    test_bool1_inside            rc=0  ALL OK
+    test_bool1_selfx             rc=0  ALL OK
+    test_bool1_subtract_monotone rc=0  ALL OK
+    test_bool1_tangent           rc=0  ALL OK
+
+Each prints its own ALL OK, so the assertions ran. THE REPAIR-OFF COLUMN'S FIVE PASSES STAND, and the column's other rows are as recorded:
+perm red on its own input (a FIXTURE defect, not a regression - identical at f246633), stack red at 6 boundary edges, fin/translation/
+union_step unmeasured at the 22 s cap, repair-on column not run.
+
+STANDING NOTE FOR THE MORNING: the test set's passes are unverified unless they are re-run as scripts - `python3 -m unittest <script>.py`
+collects zero tests and prints OK, which is how stack was briefly and wrongly reported green.
