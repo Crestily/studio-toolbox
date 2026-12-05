@@ -1905,3 +1905,24 @@ silence and 85 m of short shoot was in the graph and in no picture.
   TIPS: 1050 terminal branches = 944 short shoots (one internode) + 106 longer terminal twigs
 Short shoots are kept by decision (main, Dec 4: a one-internode twig is a legitimate short shoot, which is what a bare
 crown is made of). The fork is not changed.
+
+## p93 - the minimum-stroke floor at the kind's 5th-percentile radius
+
+A per-kind MEDIAN radius is wrong exactly where the sampler matters: a tapered tip is a few per cent of the median, so the
+tips were the least sampled part of the object and the crown's top beaded. The floor now uses the kind's **5th percentile**
+radius and prints both, per the rule that a floor computed from a derived quantity prints it.
+
+| kind | median r | p5 r |
+|---|---|---|
+| stem | 0.09155 | 0.00294 |
+| primary | 0.01636 | 0.00184 |
+| secondary | 0.00859 | 0.00184 |
+| twig | 0.00622 | 0.00184 |
+| fine | 0.00369 | 0.00184 |
+
+At 32.9 px/m the spacing is now stem 0.80 px, primary 0.64, secondary 0.63, twig 0.61, fine 0.58, for 272,993 points
+against 94,366 at the median floor and 204,548 at DENS_TWIG=16. p93 is the four-view front: the upper crown no longer beads.
+
+Residual and named: the taper takes the last 1-2 cm of a tip down to 0.00009 m (5% of the p5), so those few centimetres
+still under-sample. A true per-vertex floor needs the sampler to take a per-vertex spacing, which the current
+uniform-density sampler cannot express; that is the next change if the tips still read wrong at ship scale.

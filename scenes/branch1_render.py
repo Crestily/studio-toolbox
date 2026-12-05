@@ -121,14 +121,20 @@ def main():
     # tube and wrong for a merge of thousands: measured 0.183 m for twigs whose real radius is 0.0062 m, i.e. a
     # minimum-stroke floor that silently did nothing. The growth graph carries the radius, so read it there.
     RBY = {}
+    RMED = {}
     _net = getattr(mod, 'NET', None)
     if _net is not None and hasattr(_net, 'kind') and hasattr(_net, 'r'):
         for _k in set(_net.kind):
             _rr = [float(_net.r[nd]) for _b in range(len(_net.branches)) if _net.kind[_b] == _k
                    for nd in _net.branches[_b]['path']]
             if _rr:
-                RBY[_k] = float(np.median(_rr))
-        print('  radius by kind (graph, median): %s' % {k: round(v, 5) for k, v in sorted(RBY.items())})
+                # A PER-KIND MEDIAN IS WRONG EXACTLY WHERE THE SAMPLER MATTERS: a tapered tip is a few per cent of the
+                # kind's median, so the tips are the least sampled part of the object. The floor uses the kind's 5th
+                # percentile radius and prints both, because a floor computed from a derived quantity prints it.
+                RBY[_k] = float(np.percentile(_rr, 5))
+                RMED[_k] = float(np.median(_rr))
+        print('  radius by kind (graph): %s  p5 %s' % ({k: round(v, 5) for k, v in sorted(RMED.items())},
+                                                       {k: round(v, 5) for k, v in sorted(RBY.items())}))
     lo, hi = pts.min(0), pts.max(0)
     print('subject bounds %s .. %s  size %s' % (lo.round(2), hi.round(2), (hi - lo).round(2)))
 
