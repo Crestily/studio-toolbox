@@ -1714,3 +1714,30 @@ TEST EFFECTS, _repair OFF, same five files that moved before:
   fin            unchanged: "the pair no longer shows a fin, or the drop did not remove it"
 So the class that four local repairs chased is gone from the raw output and what remains is a crack count. The next question is the crack,
 which is a T-junction question in the honest sense: a face missing beside a boundary edge, not a face too many.
+
+## 6:11 PM - what _fix_tjunctions was always doing, and what the 43 remaining boundary edges are
+
+MAIN'S READING, AND IT IS THE RIGHT ONE TO KEEP (6:10 PM): stage 3 has 1,768 boundary edges and stage 4 has 43. The splitter CLOSES
+1,725 of them and leaves 43. That is not a broken stage. It is a stage doing the right job by the wrong method, and the wrong method was
+the doubling - so the guard did not make it work, it made it work HONESTLY. The next reader of the stage table should not conclude from
+"produced 104 defects" that the stage should be deleted: without it the mesh has 1,768 cracks.
+
+THE 43 BOUNDARY EDGES AT STAGE 4, attributed (same tree, same session, same pair union):
+  - 5 have a vertex sitting on the segment whose would-be split triangle ALREADY EXISTS as a face. For these the crack is not a missing
+    face: the region is already covered, so the face carrying the boundary edge overlaps a neighbour, and the guard is right to refuse
+    the split. The repair for these is to drop the overlapping face, not to split it.
+  - 30 have a vertex on the segment whose split triangle does NOT exist. These are ordinary T-junctions that the splitter cannot see:
+    the split test is a distance against tol (5.5e-10 here) and these vertices are 1e-8 to 3e-7 off the line. That is the same
+    sub-tolerance crack the snap was built for, measured now on a mesh that no longer has the doubling in it.
+  - 8 have no vertex within 1e-3 of the segment at all: those are cracks with nothing to split, and they are a different question again.
+Boundary-vertex degree distribution: 37 vertices of degree 2 (clean paths and loops), 4 of degree 1 (open ends), 2 of degree 4 (junctions).
+So the cracks are mostly proper loops, which is the shape a missing strip of faces makes, not a scatter of single missing triangles.
+
+WHY THIS IS A BETTER PROBLEM THAN THE ONE IT REPLACED: a missing face beside a boundary half-edge has one correct answer, and it can be
+tested by asking whether closing it changes the volume at all. A doubled face had no correct answer, because the two copies were
+geometrically identical and only the topology said which one was wrong.
+
+NEXT, and it is now worth re-testing on a clean baseline: the sub-tolerance snap, restricted to boundary edges, against this stage-4 mesh
+with the doubling guard in place. It failed before at 5208 splits on a mesh that was already carrying 104 manufactured doublings; the
+question of whether the selector is still unselective when the doubling is gone has not been asked yet, and the answer decides whether the
+snap family is dead or merely mis-measured.
