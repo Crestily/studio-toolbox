@@ -28,6 +28,7 @@ table in a scene; if a body needs a new function here, that function is general 
 import numpy as np
 
 import surf1
+import sweep1
 
 try:                                                    # the field algebra lives in engine/, and it stays there
     from engine.fields import Fields as _EngineFields
@@ -728,17 +729,73 @@ class FieldSet:
 
 
 # ---------------------------------------------------------------- generators
+# ---------------------------------------------------------------- module 3, the adapter
+def tube(curve, radius, ry=None, n=24, e=2.0, stations=240, closed=False):
+    """A closed solid swept along a Curve, BY core/sweep1.sweep_tube. This is the module 3 adapter and it is deliberately
+    thin: the kernel supplies the STATIONS (from the curve domain, arclength-parameterised) and the RADIUS FIELD, and
+    sweep1 supplies the frames, the section, the caps and the endpoint.
+
+    WHY SWEEP1 OWNS THE ENDPOINT, measured 2026-12-05: tapering this kernel's own section by scale to zero leaves 24
+    coincident-but-distinct vertices at the tip and 48 faces of exactly zero area, while sweep1 turns a zero-radius
+    station into ONE vertex met by a fan, with four pinned cases closed at chi +2 and volumes within 1.14 per cent of
+    analytic. Two implementations of one endpoint is the fault this kernel exists to prevent, so there is exactly one,
+    and it is not this one.
+
+    radius  a number, an array over stations, or a FieldSet with the 'radius' role. A terminal radius of 0 is legal here
+            and is a real point, because sweep1 makes it one.
+    e       the section's superellipse exponent, passed straight through (2.0 is an ellipse).
+    """
+    _use('adapter.tube')
+    if curve.closed and not closed:
+        raise ValueError('kernel1.tube: the curve is closed; pass closed=True so the caller has said which end joins')
+    m = int(stations)
+    u, P = curve.stations(m)
+    if isinstance(radius, FieldSet):
+        R = np.asarray(radius('radius', P), float).ravel()
+    elif callable(radius):
+        R = np.array([float(radius(i, u[i])) for i in range(m)], float)
+    else:
+        R = np.broadcast_to(np.asarray(radius, float), (m,)).astype(float)
+    if R.shape != (m,):
+        raise ValueError('kernel1.tube: radius gave %r values for %d stations' % (R.shape, m))
+    if ry is None:
+        RY = R.copy()
+    elif isinstance(ry, FieldSet):
+        RY = np.asarray(ry('radius', P), float).ravel()
+    elif callable(ry):
+        RY = np.array([float(ry(i, u[i])) for i in range(m)], float)
+    else:
+        RY = np.broadcast_to(np.asarray(ry, float), (m,)).astype(float)
+    if not np.isfinite(R).all() or not np.isfinite(RY).all():
+        raise ValueError('kernel1.tube: a non-finite radius at some station; refusing rather than building a nan body')
+    if (R < 0).any() or (RY < 0).any():
+        raise ValueError('kernel1.tube: a negative radius; sweep1 takes a magnitude, so a sign here is a caller error')
+    _use('sweep1.sweep_tube')
+    return sweep1.sweep_tube(P, R, ry=RY, n=int(n), e=float(e))
+
+
 def sweep_profile(P, N, B, section, scale=None, twist=None, samples=1, caps='both'):
     """Carry a 2-D section along a path IN THE FRAMES THE CALLER SUPPLIES, and skin it.
 
     section: (m,2) loop in the (N,B) plane; scale: number, array over stations, or (n,2) per axis; twist: radians.
     surf1.sweep cannot do this - it invents its frames from an up vector - so the rings are built here and the skinning
     is still surf1.loft's. That is the whole of "adapt, do not duplicate".
+
+    IT REFUSES A TERMINAL ZERO SCALE. Scaling a loop to zero collapses it to m coincident vertices and gives the skin
+    between that ring and the previous one faces of exactly zero area (measured: 48 of them on a 24-point section). A
+    body that ends in a POINT is `tube()`, which is sweep1's fan; this function is for a section carried along a path
+    that keeps a section at both ends.
     """
     _use('sweep_profile')
     P, N, B = (np.asarray(a, float) for a in (P, N, B))
     S = np.asarray(section, float)
     n = len(P)
+    for i in (0, n - 1):
+        sc = _call(scale, i, n, 1.0)
+        if np.ndim(sc) == 0 and float(sc) == 0.0:
+            raise ValueError('kernel1.sweep_profile: the scale is 0 at station %d, which collapses the section to a ring '
+                             'of coincident vertices and zero-area faces. A body that ends in a point is kernel1.tube() '
+                             '(core/sweep1.sweep_tube), which makes the tip ONE vertex in a fan.' % i)
     rings = []
     for i in range(n):
         sc = _call(scale, i, n, 1.0)
