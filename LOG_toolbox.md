@@ -2169,3 +2169,19 @@ sat in a path that does not execute, which is the same fault as the checks that 
 The check now sits immediately after that first rebase as well (both paths), before anything is pushed. Its refusal is the intended
 behaviour on this repo: on a busy night the push will rebase, refuse, and ask for --gates on the rebased tree. Two gate cycles per push is
 the price of a record that describes the tree that actually went out.
+
+## An expiry that can be re-dated is not an expiry (2026-12-05, 02:36)
+
+The never-ran register refused an expired entry with "It may be renewed ONCE: set the last field to 1, give a new date, and append why to
+the reason". That is the failure mode a register like this actually has: the date arrives, the count is unchanged, somebody moves the date,
+because that is a one-line change while fixing the pin is a day - and the register becomes a list of permanent holes with fresh dates.
+
+The refusal now offers exactly TWO ways out and no third: make the site(s) run, or shrink the pin to what it can execute. It does not
+mention renewal. The 'renewed' field stays for history and setting it now REFUSES rather than permitting, because a renewal needs a commit
+that argues why the pin cannot shrink - a person reading an argument, not a field the register can set for itself. Observed on an entry
+dated 2026-12-01: "EXPECTED-RED REFUSED: core/test_rail_arc.py EXPIRED 4 day(s) ago. TWO WAYS OUT AND NO THIRD: make the site(s) run, or
+shrink the pin to what it can execute. Re-dating this entry is not one of them - an expiry that can be re-dated is a permanent hole with a
+fresh date."
+
+The one entry this repo had is already gone by the right means: core/test_sheet1.py's eleven sites run now, so its line was deleted rather
+than re-dated.
