@@ -11,7 +11,8 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, 'core'), os.path.join(ROOT, 'scenes')]
 import numpy as np
 import scenes.eagle as E
 from scipy import ndimage
-PXM = 0.4e-3
+# THE PIXEL IS A PARAMETER, because a claim carries its floor: 0.4 mm/px has a 0.16 mm2 floor, 0.1 mm/px has 0.01.
+PXM = float(os.environ.get('FPXM', '0.4')) * 1e-3
 
 def plane_of(rects):
     p0 = np.array(E.TAIL_BASE)
@@ -49,7 +50,7 @@ def coverage(rects, ax, lat):
 
 rects = E.tail_fan_carrier()
 ax, lat, nrm = plane_of(rects)
-print('COVERAGE GATE, view-independent: blades projected onto the FAN\'S OWN PLANE, 0.4 mm/px (floor = 0.16 mm2 per')
+print('COVERAGE GATE, view-independent: blades projected onto the FAN\'S OWN PLANE, %.1f mm/px (floor = %.2f mm2 per' % (1000 * PXM, 1e6 * PXM ** 2))
 print('pixel). Uncovered = inside the fan\'s outline and covered by no blade. Same instrument for both bodies.')
 for name, rs in (('the fan as it stands', rects),):
     cov, out, unc, nh = coverage(rs, ax, lat)

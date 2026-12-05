@@ -2760,3 +2760,15 @@ the paths are independent. This case is worse than the first because the two ins
 by different hands and still shared a blind spot - that is the version that will fool us again.
 
 Evidence in the tree, not in /tmp: core/fancover1.py (coverage, both bodies) and core/fanchord1.py (chord, four views).
+
+## The finer coverage run: no uncovered region above 0.01 mm2 (Saturday 5 December, 03:11)
+
+core/fancover1.py now takes its pixel from FPXM so the claim can carry the floor it was measured at. At 0.1 mm/px, floor
+0.01 mm2 per pixel:
+
+  the fan as it stands   covered 4,614,261 px = 46,142.6 mm2   outline the same   UNCOVERED 0 px = 0.0 mm2, 0 pieces
+  CONTROL 1.5x wide      covered 5,793,951 px = 57,939.5 mm2   outline the same   UNCOVERED 0 px = 0.0 mm2, 0 pieces
+
+So the fan's closure is stated as NO UNCOVERED REGION ABOVE 0.01 mm2 IN THE FAN'S OWN PLANE, and the two runs agree on the
+covered area to 0.007 per cent (46,139.5 mm2 at 0.4 mm/px against 46,142.6 at 0.1), which is a cross-check of the
+instrument across two decades of pixel size rather than a repeat of the same measurement.
