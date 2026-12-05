@@ -1283,3 +1283,27 @@ missing thing is the fairing where the sheet crosses the surface, not a translat
 The earlier probe that reported "1.5 to 5.4 mm to the nearest body vertex" is withdrawn with its reason: a nearest-VERTEX
 distance is not a surface distance, and its root-ring selector picked the TIP on the mirrored wing (294.3 mm on all ten
 points of part 17). Both faults are named here so the next person does not rebuild them.
+## THE TWO ENDS OF THE ROW ARE TWO DIFFERENT PROBLEMS
+
+The inside/outside column is bimodal - 0 of 12, 2 of 12, 8 of 8, 6 of 6, 2 of 4, 0 of 6 - so the root enters and leaves
+the trunk at the ends of the row, which is what a straight root line crossing a curved trunk does. But "buried" and
+"needs a fairing" are not the same question, and the angle between the sheet's normal and the body's normal at the
+nearest body face answers the second one (0 deg = the sheet lies in the surface, 90 deg = it meets it edge-on):
+
+| part | points | sheet-vs-body normal angle, median (min..max) |
+|---|---|---|
+| 11 outermost | 12 | 23 deg (12..84) |
+| 12 | 12 | 44 deg (5..77) |
+| 13 | 8 | 26 deg (4..77) |
+| 14 | 6 | 75 deg (11..80) |
+| 15 | 4 | 84 deg (80..87) |
+| 16 innermost | 6 | 87 deg (72..89) |
+| all | 48 | 52 deg median, 87 deg p90, 89 deg max |
+
+So the OUTER end meets the body close to tangentially (23 deg median) and the INNER end meets it edge-on (84 and 87 deg).
+Those are different faults: a nearly tangential junction needs little or nothing, and an edge-on one is exactly what a
+fillet is for. **The fairing is a job at the INNER end of the row**, and the buried middle needs nothing at all.
+
+Caveat on the instrument: the body's normal is the nearest FACETED face's normal at cell 10.0 mm and the sheet's normal
+is a mean over its faces within 4 mm, with 4 to 12 points per part, so the medians are coarse and an angle near 0 deg is
+the fragile end. The 84-87 deg readings are the robust ones because they are near the maximum.
