@@ -4,7 +4,7 @@ One spine, two masses: a keeled mass and an unkeeled mass. The keel fades along 
 The keeled mass is wider than tall (w != h), so the roll decision (baked into the outline, not passed to the kernel) is tested.
 Every mesh is judged by formcheck1: fold-back, crease, section progression. Nothing here knows an object.
 """
-import os, sys
+import os, sys, tempfile
 import numpy as np
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 import core41 as C
@@ -12,6 +12,12 @@ import form1 as F
 import formcheck1 as K
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'renders', 'form1')
+# THE TEST MUST NOT WRITE TRACKED FILES. The sheet footer stamps the git HEAD hash plus '-dirty', so a sheet rendered into the
+# tracked renders/form1/ differs from the committed one on every commit (3525 pixels in one 556x14 strip, nothing else), dirties the
+# tree on every gate run, and the dirt makes the next stamp say '-dirty': a circle with no exit. Renders go to an untracked temp dir
+# (or FORM1_RENDER_DIR to keep them); the committed sheets are a stamped deliverable regenerated only on purpose. OUT stays the
+# READ side (fixture npz and meta).
+RENDER_OUT = os.environ.get('FORM1_RENDER_DIR') or tempfile.mkdtemp(prefix='form1_render_')
 
 FIXTURE_META = os.path.join(OUT, 'keeled.meta.json')
 
@@ -158,6 +164,7 @@ def check_roll_axis():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    os.makedirs(RENDER_OUT, exist_ok=True)
     # A TEST FILE WITH A FUNCTION NOBODY CALLS IS DEAD COVERAGE: check_phase_blend_collapse was defined and never invoked, so its
     # assertion (the representation this whole module was built on - blending (amplitude, phase) collapses a fading feature to
     # 53% of the blend) had never run in this file. The pin gate found it as "1 of 18 check sites NEVER RAN (line 119)".
@@ -165,9 +172,9 @@ def main():
                phase_blend=check_phase_blend_collapse())
     mA, mB = masses()
     V, Fc = fixture('keeled', mA, 0.006, 0.01)
-    repA, MA = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis=(1, 0, 0), out_prefix=os.path.join(OUT, 'keeled'), title='keeled mass, keel fades 45% to 100%, w!=h')
+    repA, MA = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis=(1, 0, 0), out_prefix=os.path.join(RENDER_OUT, 'keeled'), title='keeled mass, keel fades 45% to 100%, w!=h')
     V, Fc = fixture('unkeeled', mB, 0.006, 0.01)
-    repB, MB = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis=(1, 0, 0), out_prefix=os.path.join(OUT, 'unkeeled'), title='unkeeled mass on the same spine')
+    repB, MB = K.analyse(V, Fc, up=(0, 0, 1), front=(0, -1, 0), axis=(1, 0, 0), out_prefix=os.path.join(RENDER_OUT, 'unkeeled'), title='unkeeled mass on the same spine')
     res['keeled'] = dict(vertices=repA['mesh']['vertices'], closed=repA['mesh']['closed'], flags=repA['flags'],
                          folds=len(repA['creases'].get('folds', [])), crease_chains=len(repA['creases'].get('chains', [])),
                          sharpest_crease=repA['creases']['chains'][0]['max_deg'] if repA['creases'].get('chains') else None,
