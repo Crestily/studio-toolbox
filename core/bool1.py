@@ -1108,8 +1108,10 @@ def split_margins(A, B, R):
         from engine.thresholds import REC
         if len(out): REC.check('bool1/split_edge_param', float(out.min()), MARGIN_TOL)
         if len(fv): REC.check('bool1/split_to_operand_vertex', float(fv.min()), MARGIN_TOL)
-    except Exception:
+    except ImportError:                             # no instrument on this path: the numbers are still returned below, unrecorded
         pass
+    except Exception as _e:                         # ANY OTHER failure is a broken instrument, and it used to vanish here. A recorder
+        print('bool1: threshold recording failed (%s: %s); the margins below are still returned, UNRECORDED' % (type(_e).__name__, _e))
     LAST['split_min_margin'] = float(out.min()) if len(out) else None
     LAST['split_min_to_vertex'] = float(fv.min()) if len(fv) else None
     return out

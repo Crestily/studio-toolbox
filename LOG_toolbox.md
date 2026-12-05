@@ -1058,3 +1058,44 @@ core/ (152 modules) plus a hand check of every hit. NOTHING FIXED - reported to 
    ranges, colour shapes, positive diameters) which only fire on a caller bug - that is what they are for, and their silence is
    correct. The other two, refine1's "give target_cell or level" and sheet1's "a surface needs a name", are caller contracts of the
    same kind. None of them is a dead path.
+
+## 18:41 - THE THREE FIXES LAND, AND THE DATING OF THE DEFECT IS CORRECTED
+Main said GO on all three from the 18:35 hunt. One correction came back with it, and it changes the record: **a defect's date is
+the commit that made it FATAL, not the commit that put the line there.** Both form1 scripts broke at 16:15 (80c3be5), the commit
+that made `precond1.feature_cells` refuse a name that has not been registered in the run. 5a9d392 (15:39) and cf54f0a (15:49) are
+where the call was written, and on their own they were harmless: the call did not yet require a registration, so it evaluated.
+The 18:35 entry above says "introduced by 5a9d392" and "since cf54f0a" and that is the wrong attribution - the line is older than
+the breakage by 26 and 36 minutes. Everything else in that entry stands, including both refusals being real.
+
+1. `scripts/form1_offset.py`: the `feature_cells('wall thickness', ...)` call moved out of module level and into the success path of
+   its own `declared_vs_measured` (line 74), using `float(d.min())`, the measured wall. Run end to end: 48.7 s, exit 0, wall
+   measured min 9.89 mm against 10.00 declared, `PASS: declared 10.00 mm, measured min 9.89 mm`, 2.47 cells over a 4.00 mm h. It
+   now counts cells across a wall that exists in the run, which is the only thing the count was ever about.
+2. `scripts/form1_helix.py`: the fatal `feature_cells('thinnest section', ...)` is gone, replaced by a print that labels the value
+   as a DECLARED design value with its source (`keys()` in the same file), states the arithmetic (28.0 mm across a 3.50 mm cell =
+   8.00 cells against a 2.5-cell rule) and CLAIMS NO PASS OR FAIL. There is no built section to measure at that point in the script
+   and inventing a registration for it would be a name with no instrument behind it. Run end to end: 21.6 s, exit 0, VERDICT all
+   PASS, 41892 vertices, closed, 0 boundary edges.
+3. `core/test_sheet1.py`: the two pins now execute. There was no runner and the file's exit sat above both definitions, so the gate
+   read ALL OK from a file in which neither test had ever run - and the layout builder had already reported the ownership_line
+   behaviour as "pinned by a new test" on the strength of that ALL OK. Now `if __name__ == '__main__'` calls both and each prints
+   its own name, so execution is in the output rather than inferred from the file's exit.
+   THE FIRST EXECUTION FAILED, and the pin was wrong, not the sheet: it asserted the ownership sentence ENDS THE LINE, while
+   `sheet1.verdict_line` prints it as its own segment between DUPLICATE GEOMETRY and CREASES. `.endswith` could never hold on any
+   input where CREASES prints. Corrected to: the ownership sentence is its own segment, and it is the segment immediately after the
+   duplicate count - which is what the docstring and the layout builder's intent both say. Both pins PASS and print.
+4. `core/bool1.py:1107`: `except Exception: pass` narrowed to `except ImportError: pass` (no instrument on this path is the expected
+   case and stays silent) plus a printed line on any wider catch naming the exception and saying the margins below are returned
+   UNRECORDED. A broken recorder now says so instead of leaving the shared margin record quietly empty.
+5. WHAT THIS DOES AND DOES NOT AFFECT: no number anyone has quoted moves. The offset and helix scenes have never produced a render
+   from these paths (every renders/form1 image predates the breakage), the sheet's output is byte-identical - the two pins assert
+   behaviour that was already there - and bool1's returned values are unchanged, only its silence is. Nothing here is a measurement
+   fix; it is four paths that could not run, or could not be seen to run.
+6. THE RULE THAT CAME OUT OF IT, from main and worth writing down: when a shared precondition refuses a call, **check whether the
+   call was REGISTERED before you believe the refusal** - and when it was registered, the refusal is a finding about the object.
+   Both directions are in this log tonight: the chain's step 3 and these two scripts were unregistered calls whose refusals read as
+   measurements of geometry, while the capital's 1.74-cell refusal was a registered call and a real result.
+7. GATE SET CHECK: the pin gate prints one line per FILE, with that file's last stdout line and its exit status; `scripts/pins.py`
+   has no test count anywhere, so a report of the form "ALL OK, N TESTS" is not something this gate produces. The count in that
+   form came from a reading of the file, not from the gate - which is exactly how two unexecuted pins passed for a night. 19 files
+   in the gate set, all green after these changes.

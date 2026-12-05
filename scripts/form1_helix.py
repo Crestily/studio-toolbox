@@ -44,7 +44,15 @@ if PITCH <= axial:
 # THE CELL PRECONDITION, from the one place in the repo that decides what a cell can resolve (core/precond1.py). One rule,
 # one implementation: a local refusal here would disagree with the next one written.
 thin = 2.0 * min(min(k.w for k in m.keys), min(k.h for k in m.keys))
-P1.feature_cells('thinnest section', thin, H, H, min_cells=2.5)
+# THE SECTION IS THIS SCENE'S INPUT, NOT ITS OUTPUT, SO THERE IS NO DECLARED-VS-BUILT CHECK TO RUN HERE. The thinnest section is
+# declared in keys() above (0.014 m half-extent, 0.028 m across) and the sweep interpolates it, so precond1.feature_cells - which
+# refuses a name that has not been measured in this run - correctly refuses: registering this as a measured wall would be a name
+# with no instrument behind it. The design value is printed with its source, NO PASS OR FAIL IS CLAIMED, and the built sections are
+# measured further down by formcheck1's own analysis (18 stations, pinches and bulges), which is the instrument for this body.
+# What stood here was a call that could never evaluate, and it aborted the script with "a wall that was not built".
+print('section precondition: thinnest DECLARED section %.1f mm across (keys() in this file), cell %.2f mm = %.2f cells '
+      '(the rule asks for >= 2.5). Arithmetic on the DECLARED section, not a measurement of the build: no pass or fail claimed '
+      'here; the built sections are measured by formcheck1 below.' % (1000 * thin, 1000 * H, thin / H))
 if Rmin / reach < MARGIN:
     raise SystemExit('REFUSED: the helix turns tighter than %g x the outline reach; widen it or thin the section' % MARGIN)
 
