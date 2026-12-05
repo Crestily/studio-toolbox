@@ -75,6 +75,25 @@ for R in (0.15000, 0.14963, 0.15037):          # R/h = 150 exactly, then 0.37 ce
             bad += not ok
             print('   slabs %-2d axis %d  V %6d F %6d  chi %d  boundary %d  >2 %d  seam-cell disagreements %d  %s'
                   % (s, axis, len(V), len(F), c, b, n, seams, 'OK' if ok else 'FAIL'), flush=True)
+# OFF THE DEGENERATE CONFIGURATION THE SLABBED MESH MUST BE THE WHOLE GRID'S MESH, EXACTLY - vertices, faces, chi, boundary,
+# non-manifold. A tolerance calibrated on a degenerate test case is a description of the degeneracy, not a tolerance: on a node
+# the field is exactly zero and the discrete sign is arbitrary, so both paths make a choice and the 12-vertex difference there
+# is the coincidence, not a residual disagreement. Move the centre off the grid by fractions of a cell and it goes to zero -
+# measured: half a cell 424 130 / 848 256 both paths; 0.3 / 0.7 / 0.1 cells 424 134 / 848 264 both; 0.25 cell in x only
+# 424 012 / 848 020 both; centre on a node 423 992 / 847 980 against 423 980 / 847 956.
+for off, tag in (([0.5, 0.5, 0.5], 'half a cell'), ([0.3, 0.7, 0.1], '0.3/0.7/0.1 cells')):
+    c = np.array(off) * h
+    f = lambda P, c=c: np.linalg.norm(P - c, axis=1) - 0.15
+    V0, F0 = mesh_extract(f, bmin, bmax, h=h)[:2]
+    c0, b0, n0 = closed(V0, F0)
+    for s in (10, 20):
+        V, F = mesh_extract_slabs(f, bmin, bmax, h=h, slabs=s, axis=0)
+        c, b, n = closed(V, F)
+        exact = len(V) == len(V0) and len(F) == len(F0) and (c, b, n) == (c0, b0, n0)
+        bad += not exact
+        print('   off-node %-14s slabs %-2d  V %6d/%6d F %6d/%6d  chi %d/%d  %s'
+              % (tag, s, len(V), len(V0), len(F), len(F0), c, c0, 'EXACT' if exact else 'DIFFERS'), flush=True)
+
 print('\n%d configurations failed. A closed surface is not optional, and chi with it.' % bad)
 assert bad == 0
 print('ALL OK')

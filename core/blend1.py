@@ -199,7 +199,7 @@ def tangency(A, B, h):
     return float((d > TANGENT_COS).mean()), int(len(P))
 
 
-def blend(A, B, r, h, policy='refuse', coarse=4):
+def blend(A, B, r, h, policy='refuse', coarse=4, slabs=1):
     """Blend two solids at their junction, or refuse with the measurement that forbids it.
 
     PRECONDITION 1, the one that binds most often (main, p16/p17): a fillet radius r requires the THIN SOLID AT THE
@@ -236,9 +236,15 @@ def blend(A, B, r, h, policy='refuse', coarse=4):
     a, b = _union(A), _union(B)
     def d(Q):
         return C._runion(a(Q), b(Q), r)
-    from core12 import mesh_extract
+    # THE EXTRACTION IS THE ONLY PART OF blend() THAT IS NOT ALREADY SCALE-SEPARATED. Everything above this line - the
+    # tangency gate, the radius cap, the local feature size, the curvature cap - runs on the junction, at O(junction) cost,
+    # on a body of any size. This call runs over the UNION of both boxes at one h, so it is the whole cost. slabs>1 hands it
+    # to slab1, whose peak memory is divided by the slab count and whose mesh is now exact (closed, chi 2, seam cell sets
+    # identical - core/test_slab1_seam.py). It does NOT make a global-h blend affordable: see the cap/floor note in the
+    # module docstring, which is arithmetic and not memory.
+    from slab1 import mesh_extract_slabs
     bmin = np.minimum(a.bmin, b.bmin) - r; bmax = np.maximum(a.bmax, b.bmax) + r
-    V, F = mesh_extract(d, bmin, bmax, h=h, coarse=coarse)[:2]
+    V, F = mesh_extract_slabs(d, bmin, bmax, h=h, coarse=coarse, slabs=slabs)
     V, F = np.asarray(V, float), np.asarray(F, int)
     V, F, _ = C.fix_pinch(V, F, field=d)
     V, F = BOOL.weld((V, F), 0.15 * h)
@@ -246,11 +252,12 @@ def blend(A, B, r, h, policy='refuse', coarse=4):
     return V, F, info
 
 
-def plain_union(A, B, h, coarse=4):
+def plain_union(A, B, h, coarse=4, slabs=1):
     a, b = _union(A), _union(B)
     from core12 import mesh_extract
     d = lambda Q: np.minimum(a(Q), b(Q))
-    V, F = mesh_extract(d, np.minimum(a.bmin, b.bmin) - h, np.maximum(a.bmax, b.bmax) + h, h=h, coarse=coarse)[:2]
+    from slab1 import mesh_extract_slabs
+    V, F = mesh_extract_slabs(d, np.minimum(a.bmin, b.bmin) - h, np.maximum(a.bmax, b.bmax) + h, h=h, coarse=coarse, slabs=slabs)
     V, F = np.asarray(V, float), np.asarray(F, int)
     V, F, _ = C.fix_pinch(V, F, field=d)
     return BOOL.weld((V, F), 0.15 * h)

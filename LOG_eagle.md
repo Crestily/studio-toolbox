@@ -1696,3 +1696,48 @@ function, it is NOT fixed here, and it waits until blend() is re-pointed. One fa
 on. The question to ask when it is picked up: one-vertex-per-cell predicts a SINGLE constant shrink, so it explains the coarse
 regime and not the step; a step wants a change of kind, and at h = 0.040 that sole's across dimension is 0.0 - the section is a
 line rather than a small disc.
+
+## THE 12 VERTICES WERE THE COINCIDENCE, NOT A RESIDUAL DISAGREEMENT
+
+The parent would not accept "two legitimate tessellations" as a verdict, and was right. A node where the field is exactly zero
+has an UNDEFINED discrete sign, and the degeneracy there is a property of the test geometry, not of the method. So the sweep was
+re-run with the sphere's centre moved off the grid by fractions of a cell, R/h held at 150.000 exactly:
+
+    centre on a node        whole V 423 992 F 847 980 chi 2 | slabs 423 980 / 847 956 chi 2   DIFFERS by 12 V, 24 F
+    offset half a cell      whole V 424 130 F 848 256 chi 2 | slabs 424 130 / 848 256 chi 2   EXACT
+    offset 0.3 / 0.7 / 0.1  whole V 424 134 F 848 264 chi 2 | slabs 424 134 / 848 264 chi 2   EXACT
+    offset 0.25 cell in x   whole V 424 012 F 848 020 chi 2 | slabs 424 012 / 848 020 chi 2   EXACT
+
+**Off the degenerate configuration the slabbed mesh IS the whole grid's mesh, exactly - vertices, faces, chi, boundary,
+non-manifold.** The 12 was the node-exact coincidence and the method has no residual disagreement. So the gate demands EXACT
+equality wherever no node sits on the surface, and the node-exact case is a documented exception with its reason, not a
+tolerance.
+
+**A TOLERANCE CALIBRATED ON A DEGENERATE TEST CASE IS NOT A TOLERANCE, IT IS A DESCRIPTION OF THE DEGENERACY.**
+
+## PROVENANCE: THE WHOLE GRID IS A SECOND PATH, AND ITS SCOPE IS NOW KNOWN
+
+The slabbed extract is what production uses and the whole grid is not, so every earlier number in this log was measured on a path
+that is no longer the production path. The off-node table above says how much that matters: **the two paths are the same mesh
+everywhere except where a node lies exactly on the surface.** Nothing in this log is retracted; what each number needs is a stamp
+saying which path produced it, and the only ones that could be affected are those taken at a node-exact configuration - none of
+the eagle's panels were, at cell 10.0 mm and EH=0.010. The provenance axis is now: cell, sweep path, frame, sampling, cap state,
+REPAIR STATE (bool1._repair never ran here), and EXTRACTION PATH (whole grid or slabbed).
+
+## BLEND() IS RE-POINTED AND THE EXTRACT IS STILL THE WALL
+
+`blend1.blend()` and `plain_union()` now take `slabs=` and hand the extraction to `slab1` (default 1, so nothing changes for
+existing callers). Measured on a synthetic pair - a 10 mm sphere body and a 0.509 mm sheet piercing it, at the h the cap/floor
+arithmetic demands (h = 0.05 mm; cap = 0.5 x 0.509 = 0.2545 mm; floor r >= 3.5h so h <= 0.0727 mm):
+
+**the gate chain is cheap and correct at that h, and it is not what fails.** Junction grid 807 x 807 x 28 = 1.82e7 points,
+tangency 0.042 against the 0.2 limit, local feature size 0.000509 m - the sheet's own thickness, which is exactly where the cap
+comes from - curvature 4.9 per cent tight against the 0.5 limit. All three in 1.5 s.
+
+**The extraction is the wall, and slab count does not get past it.** At h = 0.05 mm the union box is 3.7e8 cells; `blend()` dies
+at exit 137 WITH NOTHING ON STDOUT at slabs=8 and again at slabs=48. The slab decomposition divides the fine array, but each slab
+still allocates eight boolean corner copies of its own array plus a repeat temporary and a contiguous copy, and the whole-mesh
+accumulation adds a vertex dict over the full surface. So the memory remedy that fixes slab1's correctness does not make a
+global-h blend affordable, and it was never going to: **the arithmetic forbids a global-h blend, which is why the answer is a
+curve-driven local patch at local h, not a better decomposition.** That is item 3's close for this body and the state the next
+window starts from.
