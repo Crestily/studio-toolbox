@@ -606,3 +606,24 @@ arguing about the one instance.
 sheet_prim2_p53 carries a 72 px bar in one panel and a 76 px bar in the other because each panel was framed to its own
 subject, so each carries its own px/m (1416.2 and 1493.5). A reader who sees two different bar lengths will assume one
 is wrong. The sheet must say so where the bars are, not only in the log.
+
+## A SAMPLED MINIMUM CAN ONLY BE LARGER THAN THE TRUE MINIMUM, NEVER SMALLER
+
+The direction of a sampling error, not its size, decides whether a measurement can confirm a construction or merely
+bound it. Nearest distance between two point sets is a minimum over a finite subset of the pairs of points on the two
+surfaces, so it is **greater than or equal to** the true minimum over the surfaces.
+
+That fixes what each row's number can claim, and it fixes the comparison in the per-sheet construction's favour only in
+appearance:
+
+- **Inherited row: exactly 1.00x.** Exact by construction (one offset family, normal offset th + gap). The grid agrees
+  at 1.400 mm on all five pairs. A route that can only overestimate, landing exactly on the predicted value, is the
+  strongest confirmation available.
+- **Per-sheet row: AT LEAST 3.28x, not 3.28x.** The grid's 0.656 mm is an upper bound on the true minimum separation,
+  so the true clearance is at most 0.656 mm and the excess over the declared 0.200 mm is at least 3.28x. No finer grid
+  can make it look better; it can only revise the number upwards.
+- **And the corollary, which is worse for the per-sheet row:** a positive sampled clearance cannot even prove that the
+  vanes do not cross somewhere the sample missed. The grid can report a clean row over an interpenetration.
+
+So the exam's two statements are: inherited, exactly 1.00x, confirmed by a route that could only overestimate;
+per-sheet, at least 3.28x, a grid number that refinement can only make larger.
