@@ -806,6 +806,22 @@ def surfaces(net, verbose=True):
             print('  TRUNK vs TIP COUNT: %d tips -> pipe-implied trunk r %.4f m, built %.4f m, ratio %.2f (n %.2f, r_tip %.4f)'
                   % (_nleaf, float(_rp0[_base]), float(net.r[_base]), float(net.r[_base]) / max(1e-9, float(_rp0[_base])),
                      PIPE_N, float(os.environ.get('PIPE_TIP_R', '0.0028'))))
+        # RADIUS ALONG ONE BRANCH AGAINST ITS OWN PIPE VALUE. A ratio that starts near 1.0 at the base and falls
+        # along the branch is an aggressive taper; a ratio flat at about 0.5 along the whole branch is a branch
+        # uniformly at half pipe, which taper tuning cannot fix. The two look identical in a distribution.
+        if _rp0 is not None:
+            _lat = max((b for b in range(len(net.branches)) if b != getattr(net, 'stem_branch', -1)),
+                       key=lambda b: float(net.r[net.branches[b]['path'][0]]), default=None)
+            for _nm, _bi in (('stem', getattr(net, 'stem_branch', None)), ('thickest lateral', _lat)):
+                if _bi is None:
+                    continue
+                _pth = net.branches[_bi]['path']
+                _fr = (0.0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.90, 1.0)
+                _ks = [int(round(f * (len(_pth) - 1))) for f in _fr]
+                print('  BRANCH PROFILE %s (%d nodes): ' % (_nm, len(_pth)) + ' '.join(
+                    '%.2f:%.3f/%.3f=%.2f' % (f, float(net.r[_pth[k]]), float(_rp0[_pth[k]]),
+                                              float(net.r[_pth[k]]) / max(1e-9, float(_rp0[_pth[k]])))
+                    for f, k in zip(_fr, _ks)))
         _roots = [_i for _i in range(len(net.P)) if int(net.parent[_i]) < 0]
         _c = max(_roots, key=lambda k: float(net.r[k])) if _roots else None
         _chain = []

@@ -1666,3 +1666,22 @@ The distribution is unchanged in the bulk and the maximum multiplier falls from 
 not a calibration. It is on by default for that bound, and the mid-stem fork is where the bound lands. The terminal
 fork criterion is restated: the axis reaches within about ten percent of the crown top and ends in either a tip or a
 fork of comparable leaders; a tip is a leader and a stub is the failure.
+
+## One branch along its length: the stem hugs pipe, the laterals are half pipe, and TRUNK_SCALE is why
+Radius against the pipe value of the same node, sampled along one branch. Real config.
+
+    TRUNK_SCALE 0.50, stem (216 nodes):
+      0.00 0.365/0.286=1.28   0.15 0.275/0.286=0.96   0.30 0.154/0.131=1.18   0.45 0.092/0.085=1.08
+      0.60 0.062/0.052=1.20   0.75 0.032/0.022=1.43   0.90 0.013/0.012=1.13   1.00 0.006/0.003=2.14
+    TRUNK_SCALE 0.50, thickest lateral (142 nodes):
+      0.00 0.054/0.087=0.62   0.15 0.050/0.087=0.57   0.30 0.046/0.087=0.52   0.45 0.024/0.052=0.47
+      0.60 0.006/0.014=0.42   0.75 0.004/0.011=0.36   0.90 0.003/0.009=0.31   1.00 0.001/0.003=0.31
+    TRUNK_SCALE 1.00, same branches: stem 2.56 -> 4.28 along its length, lateral 1.24 -> 0.62.
+
+So the two faults are separate and both are visible only along one branch. The stem HUGS pipe (0.96-1.43) at the
+working setting because the profile inflates it 2.56x and TRUNK_SCALE 0.50 halves it back. The laterals are at 0.62
+at their BASE and fall to 0.31 - they are uniformly about half pipe from birth, not tapered down to it, because
+TRUNK_SCALE multiplies the WHOLE TREE and the laterals were only 1.24x pipe before it. The twiggy read is therefore
+a global scale compensating for a stem-only inflation: the fix is to land the stem at 1.0-1.28x pipe through the
+profile (which the fade does) and set TRUNK_SCALE to 1.0, which leaves laterals at 1.24x pipe at the base instead
+of 0.62.
