@@ -342,3 +342,11 @@ The two disagree in sign, and the honest one is the second: the first divides th
 ## the 0.5 mm sliver: a known visible consequence with a named remedy that is out of scope for this construction
 - The globe shows 0.5 mm below the mouth's lower edge (visible opening 8.60 tall against a mouth 8.05, one island). Cause: the globe is 25 mm across and the lids are MASSES, so the ball's surface passes through the lid's material and emerges below the margin.
 - REMEDY, out of scope here: the lids must be shells over a cavity, not masses with a slot cut through them. That is a different construction, not a repair, so the sliver is closed for this body and stays visible. Logged with its remedy so it does not return as a surprise.
+
+## jaw: the first pass, and the target is missing from the dataset it was supposed to come from
+- MESH, /tmp/head_crease.npz (the h 1.60 crease body). Widest |x| in a band, doubled as a breadth, is NOT a gonion measure until the gonion is located, and the first pass shows why:
+  z -65..-50, y -45..10: 932 verts, max |x| 65.26 mm at (-65.3, -21.4, -50.4), breadth 130.52 mm
+  z -62..-52, y -40..0: 451 verts, max |x| 64.69 mm at (-64.7, -19.8, -52.6), breadth 129.38 mm
+  z -8..8, y -60..-20 (bizygomatic band): 613 verts, max |x| 73.71 mm at (-73.7, -39.0, -6.2), breadth 147.43 mm
+- WHY 130 mm IS NOT THE BIGONIAL: in the scene the jaw-angle masses reach x 40 + 14 = 54 mm and the masseter/parotid fill reaches 44 + 14 = 58 mm, so a point at 65 mm is a different body - the ear lobe, the neck flare or the shoulder. The band, not the anatomy, chose it. The gonion has to be found as the lateral-most point of the mandibular surface with the ear and neck excluded, and that is the next instrument, not a threshold tweak.
+- THE TARGET IS NOT IN ANSUR II's PUBLIC DATA. The published male CSV's own header lists 93 dimensions: bizygomaticbreadth is there, bigonialbreadth is NOT (biacromial, bicristal, bideltoid, bimalleolar, bitragion chin arc, bitragion submandibular arc, bizygomatic - and no bigonial). So "the ANSUR bigonial mean" cannot be quoted from that source, and the jaw comparison needs a source that actually measured bigonial breadth. Recorded so the next attempt does not go looking for a column that does not exist.
