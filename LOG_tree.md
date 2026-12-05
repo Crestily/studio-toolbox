@@ -1536,3 +1536,23 @@ The two sides of the top fork are moved in opposite directions by different stag
 is THINNED 24% by pipe's own smoothing/accumulate/axial_taper (x0.76), while the tip-poor continuation is inflated
 x5.37 by the profile. That is why the radius-continuity walk follows the thin-tipped child and ends in a blunt stub:
 the walk is reading the profile, not the tip load.
+
+## Fifth instance of the window fault, one rule
+The population is defined by what the factor acts on, not by where the nodes are. apply_profile touches stem
+branches only, so a height band holding 7617 mostly-lateral nodes cannot see it, and the band median of 1.24 was
+read as evidence against a factor that was in fact at 5.37 on the nodes that matter. Same fault as a tonal range
+taken over the whole view when the question was one panel, a crease window that counted the head's crest, and a
+coverage figure of 510% over the wrong area. Five instances: before measuring a factor, state the population the
+factor can act on and measure there.
+
+## The fade flips the walk: acceptance on the number, not on the look
+PROFILE_FADE 0 -> 1, same config and seed, factor row printing the side the radius walk chose:
+
+    fade 0: chain 74 nodes, 6 forking nodes.  z 8.76 walk takes pipe_bu 0.0531 (111-tip side, profile x5.37);
+            the 681-tip child is the lateral at 0.1260.
+    fade 1: chain 154 nodes, 53 forking nodes. z 8.79 walk takes pipe_bu 0.1651 (681-tip side);
+            the 111-tip side is the lateral at 0.0664.
+
+Profile factor on the stem: x1.88..x5.37 before, x1.00..x1.24 after (most nodes x1.00..x1.12). The axis no longer
+ends at the stub: 74 -> 154 nodes, 6 -> 53 forks. Still to measure under the fade: the crown-top fraction the chain
+reaches and the blunt-end count. The flag defaults to 0, so main's behaviour is unchanged until it is set.

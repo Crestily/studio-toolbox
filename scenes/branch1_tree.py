@@ -818,11 +818,13 @@ def surfaces(net, verbose=True):
                 _kd = _kk.get(_i, [])
                 if len(_kd) < 2:
                     continue
+                _nxtc = _chain[_chain.index(_i) + 1] if _chain.index(_i) + 1 < len(_chain) else -1
                 for _c2 in sorted(_kd, key=lambda k: -float(net.r[k])):
                     _v = [float(_RCP2.get(_nm, net.r)[_c2]) for _nm in ('pipe', 'profile', 'trunk')]
                     _rb = float(getattr(net, 'r_pipe', net.r)[_c2])
-                    print('    z %6.2f %s  pipe_bu %.4f  pipe_end %.4f (x%.2f)  profile %.4f (x%.2f)  trunk %.4f  final %.4f'
+                    print('    z %6.2f %s%s  pipe_bu %.4f  pipe_end %.4f (x%.2f)  profile %.4f (x%.2f)  trunk %.4f  final %.4f'
                           % (float(net.P[_i][2]), 'cont' if _c2 == sorted(_kd, key=lambda k: -float(net.r[k]))[0] else 'lat ',
+                             ' CHAIN' if _c2 == _nxtc else '      ',
                              _rb, _v[0], _v[0] / max(1e-9, _rb), _v[1], _v[1] / max(1e-9, _v[0]), _v[2],
                              float(net.r[_c2])))
         for _i in _chain:
