@@ -321,3 +321,19 @@ square, so S.point(u, v) = (u, v, h) and projecting by h(x, y) is exact):
 The next shell measurement has to refine in the patch's OWN parameter space (uv) and map with S.point, which is what
 patch_tri does; refine_bisect leaves that to the caller, so the caller is what needs fixing before any bisect shell number is
 quoted again.
+
+## 06:03 - the evidence behind the withdrawal, measured: the patch's uv is not (x, y)
+
+`S.point(u, v)` on the hills patch, measured: point(0, 0) = (-60, -60, 0); point(10, 5) = (1141.76, 542.00, 122240.92)
+against h(10, 5) = 8.539; point(21.90, 11.60) = (1690.67, 1056.00, 1.883e7). So the interpolant's parameter space is not the
+grid's x, y, and a 3D edge midpoint projected through h(x, y) lands nowhere near the surface - which is exactly why the
+bisect shell table read -7.95e7 and inf at levels 1 and 2. The table was measured through a projection that is only valid
+when the patch IS a height field over its own parameters, so those volumes were not that shell's volumes.
+
+The small-body table is unaffected and the distinction is now explicit: there I defined the surface as point(u, v) =
+(u, v, h(u, v)), so the projection is exact by construction and the convergence numbers are the mesh's.
+
+CHECK 2 (loop density n = 40 / 80 / 160) IS SET UP BUT NOT RUN. The loops in use come from out/ssi1_state.pkl, produced by an
+earlier intersector run at a fixed n, and the two surfaces for that run live in scenes/ssi1_bodies.py. Re-running the
+intersector at 80 and 160 and rebuilding the four-patch shell from each loop is the next run's work; nothing was measured
+tonight at a second loop density.
