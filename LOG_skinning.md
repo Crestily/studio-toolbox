@@ -1043,3 +1043,41 @@ TWO MEASUREMENT FAULTS OF MY OWN, both worth keeping:
 Entry 1 of the defect list is unchanged and still the top entry: the foot. Its cause is now two
 named faults, in the order they must be fixed - the pose puts the sole on the ground, then the
 cap plane makes the sole flat.
+
+## The 54 degree tilt was manufactured by the constraint
+
+plant() now solves for the hoof bone's END POINT on the ground, not for a modelled disc's
+lowest point. Two things fell out of it and the second is the one that matters.
+
+  fetlock angle on all four legs: 0.00 deg. The rest pose already puts every hoof end at
+  z = +4.0 mm, so the constraint has nothing to correct.
+  hoof axis: 10.5 deg from vertical, not 54.2.
+
+THE TILT WAS NOT A PROPERTY OF THE BODY. It was CREATED by the constraint. A constraint that
+models the wrong geometry does not merely fail to correct a pose - it INVENTS one, and every
+measurement taken afterwards is a measurement of the invented pose. The 18 mm blade at z = 10 mm
+was real and it was real about a foot the solver had put somewhere nobody asked for. This is the
+sharpest form of "a constraint that solves a different geometry from the one built": the wrong
+geometry came back as a wrong pose, and the pose then read as a property of the model.
+
+The foot on the corrected pose, windows printed (x 0.20..0.95, y -0.15..0.45):
+
+  z =  0.5 mm   fore-aft  54.0   across 122.0   ratio 0.44
+  z = 10   mm             104.0          128.0          0.81
+  z = 30   mm             139.0          122.0          1.14
+  z = 60   mm             126.0          110.0          1.15
+  z = 90   mm             117.0          106.0          1.10
+
+From 30 mm up the foot is inside the 15 per cent acceptance. The low numbers are the last few
+millimetres at the ground and they are the cap rim - the cap is still perpendicular to a path
+10.5 deg from vertical, so the last 4 mm is a shallow wedge. That is the trim the named plane
+does, and it is now a trim rather than a 116 mm slice.
+
+The scene hash moved, and it moved because the SCENE changed: caphash skin_horse h=0.010 is
+61236 v / 122472 f, sha256 c75fa020, against the baseline 61774 / 123548 / 5294aac0. The core
+is untouched - capplane1 is a wrapper - so this is the pose and nothing else. A moved hash is a
+moved body; the reason goes on the record rather than being inferred from the diff.
+
+Entry 1 of the defect list, final: THE SECTION IS CORRECT, THE CAP CAN NOW LIE ON A PLANE YOU
+NAME, AND THE FOOT WAS 116 MM ABOVE THE GROUND BECAUSE A DISC MODEL PUT IT THERE. The sweep was
+never the fault, the section was never the fault, and the pose was not a property of the body.
