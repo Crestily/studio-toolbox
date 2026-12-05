@@ -359,3 +359,31 @@ The limit is the TOP PATCHES' interior refinement, which is the first-order stor
 OWN uv space and mapped with S.point - inside patch_tri, not through the 3D midpoint projection that invalidated the earlier
 bisect table. Until that exists, no shell volume in this lane is within tolerance, and the loop's density is not where the
 error lives.
+
+## 07:22 - edge bisection moved inside patch_tri, in uv: 0.52 becomes 0.189 then 0.057, then it DIVERGES at refine 5
+
+THE MAPPING PRE-CHECK, answered with numbers: S.point evaluated at patch_tri's own uv for this loop gives rim z = 10.0000 to
+10.0000 against the cut plane 10.0000, max |z - 10| = 9.255e-13, x 10.261..33.649. So patch_tri's u, v ARE S's parameter
+space - the rim lands on the cut plane to 9e-13 - and the earlier 3D-projection failure was the caller's map, not this one.
+
+THE FIX: `_bisect_uv`, inside patch_tri, bisects every interior edge at its uv midpoint and never touches a boundary edge, so
+the rim keeps its samples and the new vertices land exactly on the surface when mapped with S.point. patch_tri's `refine=n`
+now means n passes of this, not n centroid splits.
+
+TARGET STATED BEFORE MEASURING: about 0.25 per step, i.e. errors near -514 / -128 / -32; a ratio back at 0.52 would mean the
+bisection was not reaching the surface. Reference V_ref(K=80) = 1885.8602 for this 71-point loop; tolerance unchanged at
+|V - V_ref| <= 0.5 mm3.
+
+| refine | faces | volume | error | % | boundary | s |
+|---|---|---|---|---|---|---|
+| 2 | 1962 | 1807.2149 | -78.6453 | -4.1703 | 8 | 0.2 |
+| 3 | 7658 | 1871.0271 | -14.8331 | -0.7865 | 8 | 0.6 |
+| 4 | 30442 | 1886.6995 | +0.8393 | +0.0445 | 8 | 2.2 |
+| 5 | 121578 | 1890.6946 | +4.8344 | +0.2563 | 8 | 8.7 |
+
+Ratios 0.189 / 0.057 / 5.760. The first two steps beat the 0.25 target, the error crosses zero between refine 3 and 4, and
+refine 4 lands at +0.84 mm3 - 0.045 %, just outside the 0.5 mm3 tolerance - and then refine 5 goes BACKWARDS by 5.8x to
++4.83 mm3. That divergence is not explained and it is not being smoothed over: a refinement that improves to 0.045 % and then
+degrades is a second defect, and the suspects are the surface evaluator at ~1e-3 uv spacing (the NURBS interpolation's own
+conditioning) and the sliver triangles the ear-clip interior produces before bisection. Next run measures the per-patch
+surface integral at refine 5 against refine 4 to see whether the excess lives in the tops or in the bases.

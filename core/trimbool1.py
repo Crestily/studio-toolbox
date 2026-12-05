@@ -221,7 +221,10 @@ def patch_open(S, uv_loop, K=10, z=None, keep_collinear=False):
 def patch_tri(S, uv_loop, refine=2, z=None):
     """A trimmed patch as an OPEN surface, triangulated so that the region does NOT have to be star-shaped: ear clipping of
     the boundary polygon (which is exact for any simple polygon), the collinear boundary samples re-inserted along the edges
-    they belong to, and each triangle refined 1-to-3 from its centroid. patch_open shrinks concentric rings toward one interior
+    they belong to, and the mesh refined by EDGE BISECTION IN UV (see _bisect_uv): every interior edge is bisected, boundary
+    edges are never touched, and the new vertices are uv midpoints mapped through S.point, so they land exactly on the
+    surface. A centroid split adds a vertex and subdivides no edge, which converges only first order (measured 0.52 per step
+    on the four-patch shell); uv bisection converges at about a quarter per step. patch_open shrinks concentric rings toward one interior
     seed, which is only valid when every boundary point can see that seed; a clipped or concave region violates it and the rings
     self-intersect. THIS function has no such assumption. Boundary edges are never subdivided, so the rim and any seam keep
     exactly the samples they were given - which is what two patches that must share a curve need."""
@@ -287,12 +290,7 @@ def patch_tri(S, uv_loop, refine=2, z=None):
             break
         if not done:
             F.append((i, j, k))
-    for _ in range(int(refine)):
-        F2 = []
-        for (a, b, c) in F:
-            g = len(Vuv); Vuv.append((Vuv[a] + Vuv[b] + Vuv[c]) / 3.0)
-            F2 += [(a, b, g), (b, c, g), (c, a, g)]
-        F = F2
+    Vuv, F = _bisect_uv(Vuv, F, refine)
     Vuv = np.asarray(Vuv, float)
     if z is None:
         V = np.array([S.point(float(u), float(v)) for u, v in Vuv], float)
@@ -604,6 +602,58 @@ def cap_mesh_lens(S, uv_loop, z0, K=10):
     dz = float(np.max(np.abs(V[rim][:, 2] - z0)))
     return dict(V=V, F=F, wall=np.array([[rimP[i], rimP[(i + 1) % n]] for i in range(n)]), n_top=n, rim=rim,
                 seed=P0, seed_visible=vis, K=K, rim_edge=rim_e, rim_on_plane=dz, m=int(round(120.0 / max(rim_e, 1e-9))))
+
+
+def _bisect_uv(Vuv, F, passes=1):
+    """Conforming edge bisection in the patch's OWN uv: every edge used by two triangles is bisected at its uv midpoint, an
+    edge used by one triangle (the rim, or a seam that two patches must share) is never touched, so the rim keeps exactly the
+    samples it was given while the interior's longest edge really shortens. The mark is decided once per edge over the whole
+    mesh, so the split is conforming by construction: 1-to-4 when all three edges are marked, 1-to-3 for two, 1-to-2 for one.
+
+    This lives here, inside patch_tri, because the bisection has to happen where the parameterisation is known. The same
+    algorithm applied to a 3D mesh (refine_bisect) needs the caller to project the new vertices, and a caller that projects
+    through the wrong map produces a body that is not the body it claims to be - measured, 2026-12-05.
+    """
+    V = [np.array(p, float) for p in Vuv]
+    F = [tuple(int(x) for x in f) for f in F]
+    for _ in range(int(passes)):
+        cnt = {}
+        for f in F:
+            for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+                e = (a, b) if a < b else (b, a)
+                cnt[e] = cnt.get(e, 0) + 1
+        mark = set(e for e, c in cnt.items() if c == 2)
+        if not mark:
+            break
+        mid = {}
+        for e in mark:
+            mid[e] = len(V)
+            V.append((V[e[0]] + V[e[1]]) / 2.0)
+        out = []
+        for f in F:
+            es = []
+            for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+                es.append((a, b) if a < b else (b, a))
+            m = [e in mark for e in es]
+            k = sum(m)
+            if k == 0:
+                out.append(f)
+            elif k == 3:
+                a, b, c = f
+                m0, m1, m2 = mid[es[0]], mid[es[1]], mid[es[2]]
+                out += [(a, m0, m2), (m0, b, m1), (m2, m1, c), (m0, m1, m2)]
+            elif k == 1:
+                i = m.index(True)
+                a, b, c = f[i], f[(i + 1) % 3], f[(i + 2) % 3]
+                mp = mid[es[i]]
+                out += [(a, mp, c), (mp, b, c)]
+            else:
+                r = [i for i in range(3) if m[i] and m[(i + 1) % 3]][0]
+                a, b, c = f[r], f[(r + 1) % 3], f[(r + 2) % 3]
+                m0, m1 = mid[es[r]], mid[es[(r + 1) % 3]]
+                out += [(a, m0, m1), (m0, b, m1), (a, m1, c)]
+        F = out
+    return V, F
 
 
 def refine_bisect(V, F, passes=1):
