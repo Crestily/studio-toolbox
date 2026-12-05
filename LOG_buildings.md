@@ -517,3 +517,26 @@ share of turning), so the length term adds weight where turning is zero and the 
 
 Cost at 600: envelope 180 002 verts / 360 000 faces, peak RSS 163 MB at build, export 10.52 MB, 708 000 tris. The export
 carries the same groups (stone/slab/frame) and the same per-piece arrays.
+
+**The rings are sloped, and the scene was printing a mean as if it were a height.** Measured on the loop the opening's
+placement uses: at u = 0.26254 (asked z 33.0) the ring spans z 31.366 to 34.156, mean 32.761 - a spread of 2.790 m. At
+the other levels the spread is 3.426 m (z 30), 4.436 m (z 60), 2.512 m (z 90), 2.886 m (z 120). A mean over a sloped
+ring is not a height, and the scene's "[open] ... at z = 32.23 m" line was printing the mean.
+
+The cutter is built at the loop point P0, whose z is 33.747 m, so the opening is 0.75 m HIGH of the asked 33.0, not
+0.77 m low. The placement picks the loop point with the flattest wall facing the camera, and on a sloped ring that point
+is not at the asked height. Fix: among the flat run, pick the point whose own z is nearest OPEN_Z, and print its z and
+the ring's spread beside it. A sheet must carry P0's z and the spread, never the mean.
+
+**A sheet was cut from an uncut mesh.** exports/twr1_mesh.npz is written by builds without CUT=1, so it carries no
+opening; the first section sheet was cut from it and its recess detectors were fitting the plan's own flats (a 0.5 m
+"inward deviation" at heights where no opening exists). The fix in use: scenes/sec_sheet_twr1.py imports the scene with
+CUT=1 and sections the mesh in-process, so no file sits between the build and the sheet. Every sheet must state which
+build produced its input.
+
+**Detectors that measure the plan instead of the opening.** Three failed in a row on this cut: a global median-radius
+comparison (3.47 m of "depth"), a PCA line fitted across the curved wall (0.05 m, and a 3239 mm "width" where the
+opening is 2437 mm - a straight line across a curve flags sqrt(8*R*thr) either side, 1.9 m at R = 15 m), and a 1 m
+arc-length median residual (0.328 m). The mouth width is settled at 2437 mm against 2400 declared; the depth on the
+sheet (416 mm) is still a detector fault against the scene's four marching probes at 0.61/0.60/0.60/0.61. A depth is a
+distance along the wall's own normal from the mouth to the back face, not a distance from a chord.
