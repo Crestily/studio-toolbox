@@ -3094,3 +3094,48 @@ distance at those same points is -0.03 to -4.5 mm rather than 0.
 
 VERDICT: UNDETERMINED. Per the rule set for this window, that means the four vertices are declared and the exam shelves. The
 expected-red stays as it is and I have not made it permanent: that is your decision, not mine.
+
+## SHELF STATE: the eagle exam is parked here (Saturday 5 December, 08:35)
+
+THE EXAM IS ON THE SHELF until the taper question comes back from Mohamed. Nothing further runs on the eagle. This entry is
+the resume point, so a later window starts here and does not re-measure any of it.
+
+SETTLED
+  - The body has FOUR BOWTIE VERTICES and no other part has any: 840, 1027, 3309, 3374, at both STAGE 3 (31 parts) and
+    STAGE 5 (47 parts). A bowtie is a vertex with two face fans; the body passes boundary 0, non-manifold-edge 0, chi +0.
+  - The body surface PASSES THROUGH ITSELF at those four points, so the body is not a solid. The vertex-fan test is the only
+    instrument in the tree that sees it. Same class as the interpenetration rule, with one body in place of two parts.
+  - ONE SHEET, ONE BONE, at every vertex: both fans belong to the same bone's own field (forearmL/R at the wing pair,
+    humerusL/R at the shoulder pair), the second-nearest bone is 8.9 to 33.5 mm away, and the vertex sits 3.5 to 6.3 mm
+    INSIDE its own section. Not two authored sheets meeting at a point.
+  - THE FOLD IS AT THE CHORD ENDS, measured in the sweep's own frame: one fan on the skin (B/w +0.57 to +0.80), the other on
+    the chord axis (B/w -0.19 to -0.01, |N/h| 1.00). The chord ends are where the authored outline closes to a single point
+    (yt = 0 at xc = 0 and at xc = 1).
+  - NOT A BEND: curvature radius 4,417 mm at the wing pair against a half-chord of 88 mm, h/R 0.02. NOT STATION DENSITY: the
+    wing pair is FOUR STATIONS apart (7 and 11 of 55), 16 mm of path. NOT THE POLYGON: the authored outline is a simple closed
+    curve, separated by 2*yt/tk > 0 everywhere except at its two endpoints.
+
+NOT SETTLED
+  - CONSTRUCTION VERSUS SHAPE. Whether the four surface points are OFF the outline they claim (a fault in how the sweep
+    closes the point, touching no shape) or ON it with the outlines crossing in their own plane (a shape consequence for
+    Mohamed). The last two windows narrowed it and did not answer it.
+
+THE ONE MISSING PIECE
+  - The OUTLINE a point was measured against. f.local(Q) exposes (w, h, outline, unit x, unit y) at the fractional u, and the
+    outline comes back None because the distance on this path does not go through the branch the accessor reads. Expose it on
+    the branch the distance actually takes, and the same nine points answer the question in one run.
+
+THE NINE POINTS AND THEIR FIELD NUMBERS, so nobody re-measures them (unit section coords, field's own division):
+
+  vertex  840  fan 0 (+1.12, +0.85), (+0.93, +0.87), (+1.19, +0.79)   fan 1 (-0.01, +0.85), (+0.70, +0.96), (-0.01, +0.99)
+  vertex 1027  fan 0 (+0.96, -0.86), (+0.61, -0.98), (+1.12, -0.84)   fan 1 (-0.01, -0.84), (-0.01, -0.99), (-0.03, -0.84)
+  vertex 3309  fan 0 (-0.42, -0.51), (-0.12, -0.53)                   fan 1 (+0.35, -0.56), (+0.54, -0.53), (+0.30, -0.58)
+
+THE STRONGEST LEAD, AND IT IS A LEAD AND NOT A CONCLUSION: several of those points sit at |x| ABOVE 1.0, past the outline's
+own thickness extent, where a surface point should not be, and the field distance at those same points reads -0.03 to
+-4.5 mm rather than 0. That is what a surface folded through itself looks like from the field's side, and it is not proof:
+the outline that would confirm it is the missing piece above.
+
+THE REGISTER: core/test_fanbowtie1.py is EXPECTED-RED as ACCEPTED, NOT OWED, with the four addresses and the prohibition -
+the body may not be used as an operand for any boolean, shell or assembly until the four are resolved. Its expiry date is a
+requirement of scripts/pins.py, which refuses a dateless exemption and refuses an expired one; it is not a promise to fix.
