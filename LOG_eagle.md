@@ -2822,3 +2822,64 @@ THE DEPENDENCY IS PART OF THE INSTRUMENT. shapely 2.1.2 is now recorded in DEPEN
 packages the rest of the tree needs, and core/fanexact1.py raises a named SystemExit when shapely is missing. There is
 deliberately NO FALLBACK to the raster: a fallback that produces a plausible number is worse than an import error, and the
 raster is the instrument this one exists to check rather than a substitute for it.
+
+## A closed, edge-manifold body is not a solid: the bowtie, and the interpenetration rule beside it (Saturday 5 December, 08:24)
+
+ONE ENTRY FOR TWO FAULTS, because they are the same fault: both are things a body can carry while every gate in this tree
+says it is fine.
+
+A BOWTIE IS A VERTEX WHERE TWO OR MORE FACE FANS MEET AT A POINT. The body mesh has FOUR of them at h 13.00 mm, and
+boundary edges are 0 and non-manifold edges are 0 on every one of the 47 parts, so every edge test passes:
+
+  vertex  840  (-0.0297, -0.2490, 0.3639)  fans 2, 8 incident faces
+  vertex 1027  (-0.0295,  0.2473, 0.3638)  fans 2, 8 incident faces
+  vertex 3309  ( 0.1206, -0.0663, 0.3396)  fans 2, 8 incident faces
+  vertex 3374  ( 0.1210,  0.0640, 0.3398)  fans 2, 6 incident faces
+
+EVERY EDGE STILL HAS EXACTLY TWO FACES AND THE SURFACE STILL CLOSES. What fails is that a neighbourhood of the vertex is
+two cones joined at their apex, not a disc. Chi cannot see it either: the vertex is counted once whichever way its fans are
+joined. So a check that counts edges CANNOT see the thing the check exists to guarantee, and the body can be closed,
+edge-manifold, and still not a solid.
+
+THE TESTS THAT ESTABLISH SOLIDITY ARE VERTEX FAN CONNECTIVITY AND VOLUME CONSISTENCY, not boundary and non-manifold edge
+counts. core/fanbowtie1.py is the fan test: for each vertex, take the faces incident to it, join two when they share an
+edge that contains that vertex, count the components; more than one is a bowtie. It runs beside the signed volume, because
+a bowtie pair can also close with the wrong orientation and only the volume knows.
+
+THE INTERPENETRATION RULE IS THE SAME CLASS OF FAULT. Two closed solids that pass through each other are each closed and
+each edge-manifold; the union is not a solid, and no per-part edge count reports it. Both need the same discipline: a
+topology claim about a body is a claim about the SET of its parts, and the tests that carry it are per-vertex connectivity
+and volume, not edge counts.
+
+THE INSTRUMENT FAILED ITS OWN SELFTEST FIRST, and that is the part worth keeping. Version one ran a global union-find over
+all faces and then counted roots per vertex. That is wrong: two faces in DIFFERENT fans at v can be joined through a path
+elsewhere in the mesh, so the two fans read as one. It reported 0 bowties on a mesh that has 4. Its selftest also passed a
+broken detector, because the second tetrahedron was built at vertices 4-7 and shared nothing with the first. Fixed: the
+union-find runs PER VERTEX over only that vertex's faces, and the selftest's second tetrahedron reuses vertex 0. The test
+now prints PASS on a known bowtie (two tetrahedra at one point: boundary 0, non-manifold-edge 0, chi +3, two fans at the
+shared vertex). CHI +3 IS ODD, AND AN ODD CHI IS IMPOSSIBLE FOR A CLOSED SURFACE, so chi is a detector for this fault too -
+which is why the body's chi of +0 does NOT clear it: an even chi is what a bowtie pair produces when both fans close. and PASS on a single tetrahedron, and only then runs on the bird.
+
+WHERE THEY ARE: the nearest bone SURFACE to any of the four is 71.5 mm away at the wing pair and 18.1 mm at the shoulder
+pair - 11.6 cells and 1.4 cells. They are NOT bone-envelope contacts, so no root move and no bone radius is the answer, and
+the nearest-centreline attribution that pointed at the forearm is meaningless on a cambered chord section, where the
+surface is a membrane rather than a tube.
+
+## The wing's trailing edge is a declared feature 16 to 65 times thinner than the cell (Saturday 5 December, 08:24)
+
+The wing bones carry airfoil_unit, whose trailing-edge term is te = 0.0025 in unit section space. Measured in metres on the
+built sections, at the last station before the trailing-edge point:
+
+  humerus  u 0.0  chord 230.0 mm  TE 0.578 mm = 0.044 cells   sub-cell for the last 3.2 mm of chord
+  humerus  u 1.0  chord 185.0 mm  TE 0.464 mm = 0.036 cells   sub-cell for the last 5.5 mm
+  forearm  u 0.5  chord 152.5 mm  TE 0.382 mm = 0.029 cells   sub-cell for the last 8.9 mm
+  forearm  u 1.0  chord 120.0 mm  TE 0.300 mm = 0.023 cells   sub-cell for the last 59.1 mm
+  hand     u 1.0  chord  80.0 mm  TE 0.199 mm = 0.015 cells   sub-cell for the last 39.4 mm
+
+A SHARP TRAILING EDGE IS THE SHAPE, NOT A FAULT OF THE SHAPE: a wing closing to a line at its trailing edge is what an
+aerofoil does. What the number says is that at h 13 mm the cell merges the two surfaces over that band, and the trailing
+edge is declared on the sheet beside the tip as a feature below the cell - the same family as the brow at 0.3 cells and the
+tip at 0.01 cells. Thickening it to suit the mesh is the ring again: a construction that would look like a fix.
+
+IT EXPLAINS THE MERGE AND NOT THE BOWTIES. A sub-cell band makes two sheets meet; it does not make them meet at a vertex
+with two fans, and the four vertices need their own answer. The trailing edge is not accepted as their cause.
