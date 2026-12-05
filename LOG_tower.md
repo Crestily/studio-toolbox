@@ -303,3 +303,33 @@ ring PLATE_OUT makes. The terraces as built are chamfered drum transitions, not 
 Instrument note: probe_step6 (wall-only, face-area weighted) and probe_step7 (max radius per band) are both
 contaminated - the rail bands and the plates add stone at the same heights, and the upper trend fits came out at
 -2.29 m/m in places. Neither figure is used. probe_step7 is kept as the record of that.
+
+## pass 71 - the setback keyed to HEIGHT, and the plates become the decks
+
+Fixed at the source, not at the three call sites: one accessor `z_at_u(u)` next to `u_at_z(z)` in twr1.py, and
+`radius()` now takes its terrace index from the section's own height:
+
+    _z = z_at_u(u);  k = number of TERRACE_Z strictly below _z;  frac = (_z - k * 30.0) / 30.0
+
+The rule is in the docstring so the next instance cannot repeat it: a term keyed to a DECLARED HEIGHT goes through
+u_at_z(z); a term keyed to a rail PARAMETER goes through z_at_u(u). TERRACE_Z moved up to the constants block, because
+radius() needs it while the section parameter is being built.
+
+Audit added, and it is the check that would have caught the old fault:
+  [audit] setback keyed to height: declared terrace z, height at which the section steps in: [(30.0, 30.0), (60.0, 60.0), (90.0, 90.0)]
+  [audit] u=0.25/0.50/0.75 sit at z=[31.396, 62.994, 93.014] - the rail is not linear in u, so u is never a height
+
+BEFORE / AFTER on the same instrument:
+  volume            84 819.48 -> 83 286.32 m3   (-1 533.16 m3 of stone that was on the wrong side of the step)
+  setback height    +1.396 / +2.994 / +3.014 m above the terrace  ->  exactly at 30.0 / 60.0 / 90.0
+  opening           2.40 x 1.20 m at z=33.00, tris 360 156, closed, manifold, 0 boundary edges, drop 1.729 m3 (unchanged)
+  reveal            0.60 / 0.61 / 0.61 / 0.61 m (unchanged)
+  plates            buried inside the wall above them -> now the deck edge, standing 5 mm proud of the drum below
+
+The boolean is now cached to /tmp/twr1_cut_<scene-hash>.npz and reloaded, so a render cannot draw an uncut shell while
+a measurement is taken on a cut one. FRESHCUT=1 forces the recompute.
+
+NOT DONE, and carried: the four-view sheet at 800x1096 with every number marked changed or unchanged; the oblique
+detail view of a deck (a straight elevation shows a deck edge-on by construction, so the plate lip is what this view
+can show); the plate-edge field check prints 0.16 / 1.62 / 1.45 m against a target of 1.20 m and I have not yet
+established whether that predates this change; the two presentation notes.

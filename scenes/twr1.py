@@ -31,6 +31,9 @@ FLOOR_H = 3.75                    # metres, floor to floor
 H = FLOORS * FLOOR_H              # 120.0 m, the tower's height, not a placeholder
 TERRACE_EVERY = 8                 # a walkable terrace every eighth floor: four of them, not eight
 TERRACES = FLOORS // TERRACE_EVERY
+TERRACE_Z = [TERRACE_EVERY * k * FLOOR_H for k in range(1, TERRACES + 1)]
+# TERRACE_Z is defined up here, with the other constants, because radius() keys its setback to height and
+# is called while the section parameter is being built. A constant that a function needs cannot live below the call.
 PANEL_W = 3.0                     # metres, one glass panel's width on the curve
 
 # The twist is a decision, not a default: 4.5 degrees per floor, 144 degrees base to top. Three lobes repeat every
@@ -114,6 +117,33 @@ SETBACK = 2.20            # metres the envelope steps in above every terrace. A 
                           # carrying the rest of the rhythm, rather than eight ledges pretending to be terraces.
 
 
+def z_at_u(u):
+    """The section's own HEIGHT at rail parameter u, in metres - the inverse of u_at_z, and the one accessor every
+    height-keyed term must go through.
+
+    This exists because the same fault was patched where it was found and left alive where it was caused. u_at_z's own
+    docstring records an opening 2.3 m above its label; the terrace term in radius() was the next instance of exactly
+    that bug and nobody saw it for the whole build. The terrace term keyed its step to u = 0.25 / 0.50 / 0.75, and the
+    rail - whose control points are at u = 0, 0.35, 0.70, 1.00 - puts those at z = 31.396 / 62.994 / 93.014 m, so every
+    setback sat 1.396 / 2.994 / 3.014 m ABOVE the terrace it is the edge of, and every plate was buried in the stone
+    above it. Nothing in the mesh instrument could have said so: the mesh has to close a discontinuity over one vertex
+    row, so a peak detector reports the middle of that row, about 0.25 m, not the 1.4 to 3.0 m that was wrong.
+
+    Rule, from here on: a term keyed to a DECLARED HEIGHT goes through u_at_z(z); a term keyed to a rail PARAMETER
+    goes through z_at_u(u). Height is never used as a parameter and u is never assumed to be z.
+    """
+    key = round(float(u), 9)
+    if key in _Z_CACHE:
+        return _Z_CACHE[key]
+    z = float(_rail_at(u)[0][2])
+    if len(_Z_CACHE) < 20000:
+        _Z_CACHE[key] = z
+    return z
+
+
+_Z_CACHE = {}
+
+
 def radius(u):
     """Mean radius in metres at height fraction u, including the setback above every terrace.
 
@@ -122,8 +152,12 @@ def radius(u):
     instead of being bolted to the surface. It also removes the ripple: a plate whose edge is a setback line on the
     envelope is a clean curve, where a plate offset into empty space inherits the lobe's variation.
     """
-    k = min(TERRACES, int(u * FLOORS // TERRACE_EVERY))
-    frac = min(1.0, max(0.0, (u * FLOORS - k * TERRACE_EVERY) / TERRACE_EVERY))   # 0 at the drum's foot, 1 at its top
+    # THE STEP IS KEYED TO HEIGHT, not to u: the k-th terrace is at TERRACE_Z[k], and the drum's foot is the terrace
+    # below it. Keying this to u put every setback 1.4 to 3.0 m above its own terrace (see z_at_u).
+    _z = z_at_u(u)
+    k = min(TERRACES, sum(1 for _t in TERRACE_Z[:-1] if _z > _t))
+    _drum_h = TERRACE_EVERY * FLOOR_H
+    frac = min(1.0, max(0.0, (_z - k * _drum_h) / _drum_h))   # 0 at the drum's foot, 1 at its top
     return (_interp(R_KEYS, u) * H - SETBACK * k + SETBACK) * (1.0 - DRUM_TAPER * frac)
 
 
@@ -296,7 +330,6 @@ NOBAND = os.environ.get('NOBAND') == '1'
 PLATE_OUT = float(os.environ.get('PLATE_OUT', 0.005))   # metres the plate's outer edge stands proud of the envelope   # drop the floor bands, to see whether the terrace teeth are their lip   # the plates and bands alone, to see whether the crumb is in their own mesh
 
 # terrace levels, in metres: every TERRACE_EVERY floors
-TERRACE_Z = [TERRACE_EVERY * k * FLOOR_H for k in range(1, TERRACES + 1)]
 
 # the cross-section drawing: one closed ring at every terrace level, taken from the same section function the surface
 # uses, so the section cannot disagree with the model
@@ -525,6 +558,22 @@ def _report():
         _got = float(_loop(_u, 24)[:, 2].mean())
         _aud.append((_z, round(_got, 2), round(_got - _z, 2)))
     print('[audit] terrace level: nominal z, achieved z at u=z/H, error (m):', _aud)
+    # the setback is keyed to height now, so this is the audit that would have caught the old fault: for every terrace,
+    # the height at which the section's own terrace term changes must BE the declared height.
+    _sb = []
+    for _k, _t in enumerate(TERRACE_Z[:-1], start=1):
+        _lo, _hi = 0.0, 1.0
+        for _ in range(60):                       # bisect for the u at which k changes, then read its height
+            _m = 0.5 * (_lo + _hi)
+            _kk = min(TERRACES, sum(1 for _tt in TERRACE_Z[:-1] if z_at_u(_m) > _tt))
+            if _kk < _k:
+                _lo = _m
+            else:
+                _hi = _m
+        _sb.append((round(_t, 2), round(z_at_u(0.5 * (_lo + _hi)), 3)))
+    print('[audit] setback keyed to height: declared terrace z, height at which the section steps in (m):', _sb)
+    print('[audit] u=0.25/0.50/0.75 sit at z=%s - the rail is not linear in u, so u is never a height'
+          % [round(z_at_u(_u), 3) for _u in (0.25, 0.5, 0.75)])
     print('[audit] every placement must go through u_at_z(z); height/H is wrong because catmull samples the rail by index')
     print('[frame] twist deg by terrace height:', [(round(z, 1), rail1.frame_twist(_T, _N, _B, at=(z / H,))[0][1])
                                                    for z in TERRACE_Z])
@@ -570,7 +619,19 @@ def _cut_openings():
     _cut = B.prism(_poly, _P0 - _n0 * OPEN_DEEP, _P0 + _n0 * OPEN_PROUD, up=_tan)
     _V0, _F0 = G['stone'][0]
     _v0 = B.volume((_V0, _F0))
-    G['stone'][0] = B.subtract((_V0, _F0), _cut)
+    # THE BOOLEAN IS PAID ONCE AND RELOADED, keyed to this file's own hash, so a render cannot draw an uncut shell and a
+    # measurement cannot be taken on a different mesh from the picture. FRESHCUT=1 forces the recompute.
+    import hashlib as _hl
+    _ck = '/tmp/twr1_cut_%s.npz' % _hl.md5(open(__file__, 'rb').read()).hexdigest()[:10]
+    if os.path.exists(_ck) and os.environ.get('FRESHCUT') != '1':
+        _cd = np.load(_ck)
+        G['stone'][0] = (np.asarray(_cd['v'], float), np.asarray(_cd['f'], int))
+        print('[open] reloaded the cut from %s (%d verts %d faces) - same boolean, not recomputed'
+              % (_ck, len(_cd['v']), len(_cd['f'])), flush=True)
+    else:
+        G['stone'][0] = B.subtract((_V0, _F0), _cut)
+        np.savez(_ck, v=G['stone'][0][0], f=G['stone'][0][1])
+        print('[open] cut computed and cached to %s' % _ck, flush=True)
     _rss('after the boolean')
     _chk = B.check(G['stone'][0])
     print('[open] one opening %.2f x %.2f m (module %.2f m, pier %.2f m) at z=%.2f m (asked for %.1f), flat run deviation %.2f deg, '
