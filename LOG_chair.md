@@ -245,3 +245,21 @@ statement on its own.
 
 CREASE CLAUSE PRINTED ONCE. On a one-cell sheet the two cells are the same cell, and the same number in two wordings
 reads as two measurements. One clause per cell; two cells print as "at h = A and at h = B".
+
+## Arc-matched band count, and the fit margin on the sheet
+
+BAND COUNT, MEASURED WHERE THE BAND IS. scripts/chair_arcbands.py renders the cove window in flat and in split on the
+same mesh, camera, scale and light, and for four scanlines reports the arc the line crosses on the surface, the arc in
+cells, the triangles it crosses, and the grey step AT EACH TRIANGLE BOUNDARY.
+Result at h=4.0 mm, split 25 deg: a scanline crosses 38-58 cells of surface in 92-142 triangles (about one triangle per
+0.4 cells - a grazing crossing, which is why a scanline sees so many facets). At those boundaries the median step is 0.0
+levels in BOTH modes, because most neighbouring triangles are near-coplanar and their shared edge is invisible. The
+facet banding lives in a minority: 9, 11, 13, 9 of 125, 141, 120, 91 boundaries step more than 2 levels under flat, and
+0, 0, 3, 3 under split. So the bands are facets, they are concentrated where the dihedral is large, and the split
+removes them; and a plateau count over the whole row cannot say this, because a steep smooth gradient at 8 bits also
+produces plateaus of 2-3 px. That is the correction to my own first attempt at this counter, which called a smooth ramp
+77 bands.
+
+FIT MARGIN. Every panel's caption now carries "fit margin N px", the smallest gap between the subject and the panel edge.
+On this sheet: 70 px for the three orthographic views, 166 px for the top, and 19 px for the three-quarter - which is the
+panel where the fit is nearly exhausted, now visible on the sheet instead of being noticed later as a straight edge.

@@ -1180,7 +1180,7 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         pb[v] = (P[:, 0].min(), P[:, 0].max(), P[:, 1].min(), P[:, 1].max())
     ext = max(max(p[1] - p[0], p[3] - p[2]) for p in pb.values())
     scale = 0.94 * cell / max(ext, 1e-12)
-    masks, imgs, ctr, graz, tone = {}, {}, {}, {}, {}
+    masks, imgs, ctr, graz, tone, fitm = {}, {}, {}, {}, {}, {}
     Nc = sheet_normals(M, shading, split_deg)      # built once for the whole sheet, reused by every view
     for v, _ in VIEW_ORDER:
         x0, x1, y0, y1 = pb[v]
@@ -1199,6 +1199,11 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
             _m = _m.reshape(imgs[v].shape[0], ss_, imgs[v].shape[1], ss_).all(axis=(1, 3))
         _sh = imgs[v][_m]
         tone[v] = float(255.0 * (np.ptp(_sh) if _sh.size else 0.0))
+        # FIT MARGIN: the smallest gap between the subject and the panel edge, in final-size pixels. At a 0.94 fit it is
+        # about 19 px, and the next object may be taller, so a near-crop has to be visible on the sheet before anyone
+        # notices a straight edge where a curve should be.
+        _ys, _xs = np.nonzero(rr['mask'])
+        fitm[v] = int(min(_ys.min(), rr['mask'].shape[0] - 1 - _ys.max(), _xs.min(), rr['mask'].shape[1] - 1 - _xs.max()) / ss_) if len(_ys) else 0
     # the footer is wrapped to the sheet's width: a single unwrapped line ran off the right edge and lost the cell range
     import textwrap
     _fw = max(40, int((3 * cell - 20) / 7.2))
@@ -1232,8 +1237,8 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         sheet.paste(cellim, (x, y))
         d.rectangle([x, y, x + cell - 1, y + cell - 1], outline=int(0.72 * 255))
         d.text((x + 8, y + cell + 2), lab, fill=40, font=ft)
-        d.text((x + 8, y + cell + 18), 'grazing %.0f%% (within 15 deg of edge-on)   tonal range %.0f of 255 levels'
-               % (100 * graz[v], tone[v]), fill=60, font=_font(11))
+        d.text((x + 8, y + cell + 18), 'grazing %.0f%% (within 15 deg of edge-on)   tonal range %.0f of 255 levels   fit margin %d px'
+               % (100 * graz[v], tone[v], fitm[v]), fill=60, font=_font(11))
     bar = 0.1 * ext
     d.text((8, 4), title or 'clay, orthographic, one scale, one light', fill=30, font=ft)
     d.text((8, 24), shading_header(M, shading, split_deg), fill=60, font=_font(12))
@@ -1246,6 +1251,7 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         d.text((8, 2 * (cell + RB) + 44 + 17 * i), line, fill=30, font=_font(14))
     masks['grazing'] = graz
     masks['tonal_range'] = tone
+    masks['fit_margin'] = fitm
     masks['shading'] = dict(mode=shading, split_deg=(None if shading == 'flat' else (180.0 if shading == 'smooth' else shading_split_deg(split_deg))))
     return sheet, masks, scale
 
