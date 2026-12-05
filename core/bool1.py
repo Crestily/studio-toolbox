@@ -1102,6 +1102,7 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     # half-edges to 63 in round 1, then found nothing in rounds 2-14 and returned 63 open edges with no error and no count.
     # This is a reporting change only: no coordinate, no tolerance, no split decision moves, and the geometry is identical before and after.
     _tj = dict(examined=0, splits=0, rounds_used=0, open_before=None, open_after=None, exit='rounds-exhausted')
+    _owed = {}                                   # undirected edge -> the refusal that removed it (EDGE_DEBT_REGISTER)
     new = []; new_face = []; _pieces_all = []   # carried across rounds: a face lost in round 2 may be tiled by a piece round 1 added
     _losses = []; _losses_committed = []   # losses are recorded mid-loop and DECIDED at pass end, against the committed body
     _Apass0 = 0.5 * float(np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum()) if len(F) else 0.0
@@ -1220,6 +1221,10 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                                                   edges=[(min(_rp[i], _rp[(i + 1) % 3]), max(_rp[i], _rp[(i + 1) % 3])) for i in range(3)],
                                                   centroid=tuple(map(float, np.asarray(V[np.asarray(_rp, np.int64)], float).mean(axis=0))),
                                                   area=0.5 * float(np.linalg.norm(np.cross(V[_rp[1]] - V[_rp[0]], V[_rp[2]] - V[_rp[0]])))))
+                    if EDGE_DEBT_REGISTER:
+                        for _i in range(3):
+                            _u2 = (min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3])))
+                            _owed.setdefault(_u2, tuple(int(x) for x in F[f]))
                     _skipped += 1; _refused = True; _why = 'dupe_' + str(_clause); _why_f.append(_why)
                     FIX_LAST.setdefault('stuck', []).append(dict(clause=_clause, tri=tuple(int(x) for x in tr), face=tuple(int(x) for x in F[f]),
                         edges=[(min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3])), _ecnt.get((min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3]))), 0)) for _i in range(3)]))
@@ -1264,6 +1269,9 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                     for _de in _ds: _dir.add(_de)
                     if os.environ.get('DEC_TRACE'):
                         DECISIONS.append((int(_rd), tuple(np.round(np.asarray(V[F[f]], float).mean(axis=0), 6)), 'add'))
+                    if EDGE_DEBT_REGISTER:
+                        for _i in range(3):
+                            _owed.pop((min(int(tr[_i]), int(tr[(_i + 1) % 3])), max(int(tr[_i]), int(tr[(_i + 1) % 3]))), None)
                     new.append(tr); new_face.append(f); continue
                 # THE COLLISION IS A DECISION, NOT A REFUSAL (main, 6:10 PM). The new triangle inherits the winding of the face it
                 # was cut from, so it always agrees with its own piece; the disagreement lives in the EXISTING face E. E belongs on
@@ -1554,6 +1562,17 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
     _k = _u[:, 0].astype(np.int64) * len(V) + _u[:, 1]
     _cnt = np.unique(_k, return_counts=True)[1]
     _tj['open_after'] = int((_cnt == 1).sum())
+    if EDGE_DEBT_REGISTER and _owed:
+        _uk2, _uck2 = np.unique(_k, return_counts=True)
+        _own = dict(zip(_uk2.tolist(), _uck2.tolist()))
+        # OWED MEANS OPEN, NOT ABSENT (8:34 AM). First version counted every owed edge that did not have exactly two owners, and it
+        # reported 8 owed edges on a CLOSED body - those edges had zero owners because the piece was dropped and the region was re-tiled
+        # without them, which is not a debt at all. A debt is an edge the refusal left with ONE owner.
+        _out = [e for e in _owed if _own.get(int(e[0]) * len(V) + int(e[1]), 0) == 1]
+        _tj['owed_at_exit'] = len(_out)
+        if _out and not QUIET_RETRY:
+            print('bool1: _fix_tjunctions OWES %d edge(s) at exit=%s: %d refusal(s) took edges the body did not get back'
+                  % (len(_out), _tj['exit'], len({_owed[e] for e in _out})), file=__import__('sys').stderr)
     if os.environ.get('RES_TRACE') and (RES_SITES or _tj['open_after']):   # diagnostic only: never on the pipeline's path
         _uk, _uck = np.unique(_k, return_counts=True)          # counts are per UNIQUE edge; _u has one row per face-edge
         _op = _uk[_uck == 1]
@@ -2769,6 +2788,14 @@ AUTO_VERIFY_TOL = 3e-4
 # and never fails is a line everyone learns to read past - that is how the 2.355e-02 stayed invisible. A number nobody is required to
 # act on is not a check.
 UNRECORDED_SURFACE_REFUSES = False   # 2026-12-05: prints. FLIP TO TRUE when the cause is located and the pinned residue is zero.
+EDGE_DEBT_REGISTER = False          # 2026-12-05 8:33 AM, the register. RULE: a refusal owes the edges it removes. Each refusal records the
+                                   # three undirected edges of the piece it dropped, each placement that contains such an edge settles it, and the
+                                   # pass may not return quietly while an edge it took is still owed - it states the count on its exit record.
+                                   # WHAT IT IS NOT: the re-proposal half is ALREADY IN THE PASS - `bnd` is recomputed every round from the
+                                   # body's edge counts, so every open edge is re-examined each round and a refusal's dropped edges appear as
+                                   # open edges in the next one. Measured 8:33 AM: passes end owing for two reasons only, `no-splits-found`
+                                   # (nothing left to propose) and `rounds-exhausted` (the 6-round budget). So the register adds the
+                                   # VERDICT, not the proposal.
 SUB_WTOL_RESIDUE_CANNOT_VETO = False  # 2026-12-05 7:30 AM, shape 2. RULE: a piece whose own HEIGHT above the shared directed edge
                                    # is below wtol AND which lies in the refused piece's plane may not veto. Its destination is named in
                                    # the rule: it is removed and the refused piece is placed in its place, because the residue's area lies

@@ -5641,3 +5641,37 @@ attempt (0-5) were comparing ids from different arrays. Replaced by the within-p
 
 (2,1,0) STEP 1 IS NOT A CLEAN CASE and must not be read as one: no refusal fires in any pass of that step, so the rule has nothing to
 do there and the body is the boolean's own doing. It says nothing about the mechanism.
+
+## 8:34 AM - THE REGISTER BUILT, AND WHAT IT SAYS: REFUSALS OWN A MINORITY OF THE OPEN EDGES
+
+Built: `EDGE_DEBT_REGISTER` in `_fix_tjunctions`. Every refusal records the three undirected edges of the piece it dropped; every
+placement that contains such an edge settles it; at pass exit the pass counts the edges it still owes and says so on its exit record
+instead of returning quietly. Flag off. L4 green with it in.
+
+TWO CORRECTIONS FOUND BY THE INSTRUMENT ITSELF, both before the rule could act on a wrong number:
+1. "Owed" means OPEN, not ABSENT. The first version counted every owed edge without exactly two owners and reported 8 owed edges on a
+   CLOSED body - those edges had ZERO owners because the piece was dropped and the region was re-tiled without them. That is not a
+   debt. A debt is an edge the refusal left with ONE owner. With that definition the closed body reads 0, as it must.
+2. The re-proposal half of the rule ALREADY EXISTS in the pass: `bnd` is recomputed every round from the body's edge counts, so every
+   open edge is re-examined each round and a refusal's dropped edges appear as open edges in the next one. What was missing was the
+   verdict, not the proposal. Measured 8:33 AM: passes exit owing for exactly three reasons - `no-splits-found` (nothing left to
+   propose), `rounds-exhausted` (the 6-round budget) and `rolled-back`.
+
+THE NUMBERS, register on, both shapes on, per step: edges still owed at the pass exit against the step's open edges.
+(0,1,2) s1 1 of 4     s2 2 of 18 (and 8 on each rolled-back pass)
+(0,2,1) s1 0 of 8     s2 0 of 3
+(1,0,2) s1 0 of 3     s2 3-4 of 16
+(1,2,0) s1 2 of 8     s2 0 of 14
+(2,0,1) s1 2 of 13    s2 1 of 11
+(2,1,0) s1 0 of 0     s2 3 of 14
+
+PLAINLY: refusals own a MINORITY of the open edges. Between 0 and 8 per step against 3 to 18, and four steps owe nothing at all at
+exit while still carrying 3 to 14 open edges. So the register is a verdict and not a fix: a rule that re-proposes at the owed edges
+would act on 0 to 8 edges while the other 10 to 16 stay open. It changes no body at all - face counts and open counts are identical to
+the flag-off run in all twelve steps, which is what a verdict should do and is also the reason it cannot be described as progress on the
+hole.
+
+WHAT IT IS GOOD FOR, and it is not nothing: the pass can now say, at exit, that it took edges it did not get back, and name the refusal
+that took them. That is the first time the pipeline states a debt rather than returning quietly with an open count. It ships off with the
+other two, and the next thing to try is not another rule at this level: four steps owe nothing at exit and are still open, so the
+remaining open edges come from somewhere the refusal bookkeeping does not see.
