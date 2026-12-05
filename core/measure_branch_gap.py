@@ -60,6 +60,35 @@ if best[1] is None:
 else:
     print('branch gap %.6f m at (%.4f, %.4f, %.4f), measured along y  [field measure, no cell size]  core %s / core41 %s'
           % (best[0], best[1][0], best[1][1], best[1][2], st['core_commit'], st['core41_commit']), flush=True)
+# The y direction is not the gap's own normal. Take the gradient normal at the narrowest line and re-measure along it.
+if best[1] is not None:
+    p0 = best[1].copy()
+    eps = 2e-5
+    Q = np.vstack([p0] + [p0 + eps * e for e in np.eye(3)] + [p0 - eps * e for e in np.eye(3)])
+    v = np.asarray(F(Q), float).reshape(-1)
+    g = (v[1:4] - v[4:7]) / (2 * eps)
+    n = g / max(np.linalg.norm(g), 1e-12)
+    P2 = p0[None, :] + ts[:, None] * n[None, :]
+    V2 = np.asarray(F(P2), float).reshape(-1)
+    pos2 = V2 > 0
+    if pos2.any():
+        idx = np.where(pos2)[0]
+        k = int(np.argmin(np.abs(ts)))
+        j = idx[np.argmin(np.abs(idx - k))]
+        lo = j
+        while lo > 0 and pos2[lo - 1]: lo -= 1
+        hi = j
+        while hi < len(ts) - 1 and pos2[hi + 1]: hi += 1
+        def cr(a, b):
+            fa, fbv = V2[a], V2[b]
+            return ts[a] + (ts[b] - ts[a]) * (fa / (fa - fbv)) if fa != fbv else ts[a]
+        w = cr(hi, min(hi + 1, len(ts) - 1)) - cr(max(lo - 1, 0), lo)
+        print('along the gradient normal at the same point: %.6f m  (normal %.3f %.3f %.3f)'
+              % (w, n[0], n[1], n[2]), flush=True)
+    else:
+        print('along the gradient normal the field is not positive anywhere: the branches have no outside slab '
+              'between them in that direction, which means they touch', flush=True)
+
 print('grid: %d lines x %d samples, y half-width 0.5 mm at 0.002 mm; %d lines had a positive slab'
       % (len(base), len(ts), int(pos.any(1).sum())), flush=True)
 sys.stdout.flush(); os._exit(0)
