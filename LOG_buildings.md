@@ -540,3 +540,22 @@ opening is 2437 mm - a straight line across a curve flags sqrt(8*R*thr) either s
 arc-length median residual (0.328 m). The mouth width is settled at 2437 mm against 2400 declared; the depth on the
 sheet (416 mm) is still a detector fault against the scene's four marching probes at 0.61/0.60/0.60/0.61. A depth is a
 distance along the wall's own normal from the mouth to the back face, not a distance from a chord.
+
+**The rings are sloped because the sweep frame is, and the design is level.** The scene asks for terraces at z = 30/60/90/120
+with plates and floor bands at every floor line; nothing in it asks for a sloped floor. But `rail1.sweep` builds each ring
+in the rail's own frame, and that frame's binormal is not horizontal:
+  rail   0: N.z +0.0925, B.z +0.0000, section plane tilted 0.00 deg
+  rail  75: N.z +0.0807, B.z +0.0095, tilt 0.54 deg
+  rail 150: N.z -0.0332, B.z +0.1243, tilt 7.14 deg
+  rail 225: N.z -0.1055, B.z -0.0202, tilt 1.16 deg
+  rail 299: N.z -0.1138, B.z -0.0329, tilt 1.89 deg
+A 7.14 deg tilt over a 34 m ring gives 2.8 m of z spread, which is the 2.790 m measured on the opening's ring. So every
+terrace, plate and band carries a 2.5 to 4.4 m tilt that the design does not ask for. The rail's own wall slope is
+-1.54 deg, so the tilt is the frame's, not the taper's.
+Fix: sweep in a horizontal frame (B = +z, N = horizontal radial), keeping the rail point and the twist. Plan dimensions
+move by the taper angle (1.54 deg) and must be reported before and after.
+
+**"Section at z" is a chord on a sloped ring.** A constant-z cut through a wall sloped by theta is 1/cos(theta) longer than
+the wall's true width - 0.55 per cent at 6 deg. Of the 1.5 per cent excess on the 2437 mm mouth against 2400 declared, at
+most 0.6 is the slope; the rest is unexplained and the width stays open. Every sheet now carries the ring's z spread
+beside the z it claims.
