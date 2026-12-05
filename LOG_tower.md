@@ -378,3 +378,15 @@ belongs on the sheet so the next person who renders a small preview knows why be
 Build provenance: the cut cache /tmp/twr1_cut_599ae0b1b3.npz was computed at 18:01 from the scene file as it stood then.
 Every number reported for the height-keyed fix belongs to that build, i.e. to the boolean before 7e7b8c3. 7e7b8c3 is not
 in this repository's history as fetched here; the next build after a rebase will pick it up and will say whether it builds.
+
+## pass 74 - repair is off by default in the new boolean, and my cut no longer finishes in one run
+
+core/bool1.py at 7e7b8c3 (now in this tree after a rebase) sets REPAIR_ON_DEFECT = False and reaches _repair only from
+line 784, guarded by `if not (closed and manifold) and REPAIR_ON_DEFECT`. So _repair cannot run under the default and the
+2 duplicate faces in this build are a property of the geometry the boolean produced, not the repair's handiwork.
+
+With the repair wrapper in place (scenes/wrap_build_twr1.py) and FRESHCUT=1, the build ran 112 s with no [open] line, no
+[repair] line and no exception: it was cut off inside the boolean. The same cut took about 37 s before 7e7b8c3. Not yet
+established whether the new boolean is slower or stuck on this cut; that is the first job next run, before any render.
+
+Every number reported tonight comes from the cached cut computed at 18:01 under the boolean BEFORE 7e7b8c3.
