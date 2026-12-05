@@ -305,6 +305,12 @@ def _run_once(rel, extra_env=None):
                     parsed=len(parsed), sites=0, problems=[])
     lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
     last = lines[-1] if lines else '(no output)'
+    # A VERDICT THAT DOES NOT NAME ITS ARM CANNOT BE QUOTED, so it cannot reach a commit. A line whose stripped text STARTS
+    # with VERDICT and carries ARM UNSTATED came off a code path that could not say what produced it - that is a malformed
+    # artefact, not a formatting choice, and printing it loudly is not the same as refusing it (a reader can quote the
+    # number and skip the bracket). Keyed on the line STARTING with VERDICT so a test that PRINTS such a line to prove it is
+    # malformed is not itself flagged.
+    unstated = unstated_in(out)
     n = None
     for ln in lines:
         m = re.match(r'ASSERTIONS EXECUTED: (\d+)$', ln)
@@ -342,7 +348,10 @@ def _run_once(rel, extra_env=None):
                                 'executed nothing is not a green run, whatever it printed' % len(parsed))
             problems.append('%d guard site(s) (chk(..., False): they run only when the thing they guard fails) - not counted as '
                             'unexecuted checks' % len(guards))
-    return dict(status='green' if rc == 0 else 'red', last=last[:160], seconds=round(time.time() - t0, 2), got=sorted(got),
+    if unstated:
+        problems.append('ARM UNSTATED in a verdict line: %s' % unstated[0][:140])
+    return dict(status=status_for(rc, unstated), last=(('ARM UNSTATED: ' + unstated[0][:120]) if unstated else last[:160]),
+                seconds=round(time.time() - t0, 2), got=sorted(got),
                 n=n, parsed=sum(1 for _i, _l, k in parsed if k == 'check'), sites=len(got & {i for i, _l, k in parsed if k == 'check'}),
                 guards=len([1 for _i, _l, k in parsed if k == 'guard']), problems=problems)
 
@@ -409,6 +418,23 @@ def _phase_note(rel, ph, got_sites):
     return ('PHASE PARTIAL: %d of %d sites executed across phases so far (this phase %s ran %d). The rest belong to other phases; '
             'the pin is green only when the union covers the file, and the union is counted per file content hash'
             % (len(union), len(ids), ph, len(got_sites)))
+
+
+def unstated_in(out):
+    """VERDICT lines that do not name the arm that produced them.
+
+    A VERDICT line whose text carries ARM UNSTATED came off a code path that could not say what measured it. That is a
+    malformed artefact, not a formatting choice, and printing it loudly is not the same as refusing it: a reader can quote
+    the number and skip the bracket. Keyed on the line STARTING with VERDICT, so a test that PRINTS such a line to prove it
+    is malformed is not itself flagged.
+    """
+    return [ln.strip() for ln in (out or '').splitlines()
+            if ln.strip().startswith('VERDICT') and 'ARM UNSTATED' in ln]
+
+
+def status_for(rc, unstated):
+    """Green only when the file passed AND every verdict line it printed named its arm."""
+    return 'green' if (rc == 0 and not unstated) else 'red'
 
 
 def run(item):

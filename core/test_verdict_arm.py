@@ -67,5 +67,56 @@ try:
 except Exception as e:                                    # the tiny mesh may be refused before the verdict
     chk('check() carries the arm on its verdict dict', False, 'check() raised: %r' % (e,))
 
+# THE THREE CONSUMERS ARE WHERE THE FIX LANDS. A verdict line is only useful if the lines people actually read and paste
+# carry the arm, and two of them carried PROSE that ASSERTED the arm instead - "exact triangle test" as fixed text, which a
+# plane-only run would have printed as a lie. Checked on the SOURCE with ast: an arm expression in the line's own format
+# args, and no hard-coded arm claim anywhere in the file. A revert to `si['verdict']` with prose fails this.
+import ast
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONSUMERS = {'scripts/chair_measure.py': 'chair_measure PASS line',
+             'scripts/form1_panels.py': 'form1_panels four-verdict line',
+             'scripts/chair_report.py': 'chair_report verdict line'}
+CLAIMS = ['exact triangle test', 'exact test', '(exact)']
+for rel, what in CONSUMERS.items():
+    src = open(os.path.join(ROOT, rel)).read()
+    tree = ast.parse(src)
+    chk('%s builds its line from an arm, not a bare verdict' % what,
+        'arm_label' in src or 'self_intersection_arm' in src)
+    # ONLY STRING CONSTANTS COUNT. A comment that explains which prose was removed is not a claim to a reader; a string the
+    # program can print is. Grepping the raw source would fail on the note saying the claim is gone.
+    strs = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    hits = sorted({c for c in CLAIMS for v in strs if c in v})
+    chk('%s no longer asserts the arm in prose' % what, not hits, str(hits))
+    # the arm must be in the format ARGS of a VERDICT-shaped line, not merely imported somewhere in the file
+    found = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+            fmt = node.left
+            if isinstance(fmt, ast.Constant) and isinstance(fmt.value, str) and fmt.value.strip().startswith('VERDICT'):
+                if 'arm' in ast.dump(node.right):
+                    found = True
+    chk('%s puts the arm in the VERDICT line\'s own format args' % what, found)
+
+# A VERDICT THAT DOES NOT NAME ITS ARM CANNOT REACH A PUSH. Printing ARM UNSTATED loudly is not refusing it. The gate treats
+# such a line as a refusal whatever the file's exit code, and this exercises the gate's OWN functions rather than a copy of
+# the rule - if the refusal is removed, this goes red.
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import pins as PINS
+CLEAN = ('pin output\n'
+         'VERDICT  fold-backs PASS | resolution floor PASS | self-intersection PASS [exact+pierce@b62c1c2] | creases scored\n'
+         'ASSERTIONS EXECUTED: 4\n')
+UNSTATED = ('pin output\n'
+            'VERDICT  fold-backs PASS | resolution floor PASS | self-intersection PASS [ARM UNSTATED] | creases scored\n'
+            'ASSERTIONS EXECUTED: 4\n')
+MENTION = ('PASS a verdict with no arm prints ARM UNSTATED\n'
+           'VERDICT  fold-backs PASS | resolution floor PASS | self-intersection PASS [exact+pierce@b62c1c2] | creases scored\n')
+_u = PINS.unstated_in(UNSTATED)
+chk('the gate catches an ARM UNSTATED verdict line', len(_u) == 1 and 'ARM UNSTATED' in _u[0], str(_u))
+chk('the gate leaves a line that names its arm alone', PINS.unstated_in(CLEAN) == [], str(PINS.unstated_in(CLEAN)))
+chk('a non-VERDICT line mentioning the phrase is not a verdict', PINS.unstated_in(MENTION) == [], str(PINS.unstated_in(MENTION)))
+chk('a run whose only fault is the unstated line is RED', PINS.status_for(0, _u) == 'red', PINS.status_for(0, _u))
+chk('the same exit code with a clean line is green', PINS.status_for(0, []) == 'green')
+chk('a failing file stays red with a clean line', PINS.status_for(1, []) == 'red')
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

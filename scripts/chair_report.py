@@ -207,9 +207,12 @@ _sep = rep['sheets'].get('min_separation')
 _floor = (('no opposed pair thinner than %.2f mm found at h=%.1f mm (%.2f cells, %.2fx the threshold; converging from above - a sampled minimum can only fall as the cell refines)'
            % (1000 * _sep, 1000 * href, _sep / href, _sep / rep['sheets']['threshold']))
           if _sep else 'no opposed pair (solid members)')
-line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s %s | self-intersection: %s (%d crossing pairs, exact triangle test; plane-straddle-only count %d) | %s') % (
+# THE ARM IS PRINTED, NOT ASSERTED IN PROSE. This line used to say "exact triangle test" as fixed text, so a plane-only
+# verdict would have claimed to be exact - the label has to come off the run, not off the author.
+_arm = FC.arm_label(rep['self_intersections'])
+line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s %s | self-intersection: %s [%s] (%d crossing pairs; plane-straddle-only count %d) | %s') % (
     PASS, H8, vd['fold_backs'], vd['resolution_floor'], _floor,
-    vd['self_intersection'], rep['self_intersections']['n_crossing_pairs'], rep['self_intersections'].get('n_plane_straddle_pairs', -1), _cr_clause)
+    vd['self_intersection'], _arm, rep['self_intersections']['n_crossing_pairs'], rep['self_intersections'].get('n_plane_straddle_pairs', -1), _cr_clause)
 R['verdict_line'] = line
 open(os.path.join(D, TAG + '_verdict.txt'), 'w').write(line + '\n')
 # ---- print the verdict line and the cell range ON the sheet: a PASS without the cell range it holds over is unsupported

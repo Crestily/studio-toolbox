@@ -29,7 +29,7 @@ M = FC.Mesh(V, F)
 R['mesh'] = dict(V=len(V), F=len(F), components=int(M.n_comp), closed=bool(M.all_closed), boundary_edges=int(M.n_boundary_edges), nonmanifold_edges=int(M.n_nonmanifold_edges), volume_m3=float(M.volume), bbox_min=M.bmin.tolist(), bbox_max=M.bmax.tolist())
 cr = FC.creases(M); R['fold_backs'] = cr.get('verdict', 'REFUSED') if not cr.get('refused') else 'REFUSED: ' + cr.get('reason', '')
 sh = FC.sheet_separation(M); R['resolution_floor'] = dict(verdict=sh['verdict'], min_sep_mm=1000 * (sh.get('min_separation') or 0), n_pairs=sh['n_pairs'], median_edge_mm=1000 * M.edge_median)
-si = FC.self_intersections(M); R['self_intersection'] = dict(verdict=si['verdict'], crossing=si['n_crossing_pairs'], plane_straddle_only=si['n_plane_straddle_pairs'], dup_faces=si['n_duplicate_faces'])
+si = FC.self_intersections(M); R['self_intersection'] = dict(verdict=si['verdict'], arm=FC.arm_label(si), crossing=si['n_crossing_pairs'], plane_straddle_only=si['n_plane_straddle_pairs'], dup_faces=si['n_duplicate_faces'])
 R['creases_global'] = {'%.1f mm' % (1000 * h): pop(v, f) for h, (v, f, n) in meshes.items()}
 # joint patch (front-left leg into the seat underside) at the two global cells and at finer local cells
 lo, hi = (-0.30, -0.30, 0.30), (-0.05, -0.05, 0.48); inner = ((-0.26, -0.26, 0.32), (-0.08, -0.08, 0.46))
@@ -72,8 +72,8 @@ R['measured']['windows'] = {
 sel = V[(z > 0.60) & (z < 0.80) & (np.abs(x) < 0.15) & (N[:, 1] > 0.7)]   # back panel rear face (normal toward +y)
 sl = np.polyfit(sel[:, 2], sel[:, 1], 1)[0]; R['measured']['back_rake_deg_rear_face_fit'] = float(np.degrees(np.arctan(sl)))
 cg = R['creases_global']; k1, k2 = '%.1f mm' % (1000 * min(HS)), '%.1f mm' % (1000 * max(HS)); a, b = cg[k1], cg[k2]
-R['verdict_line'] = ('VERDICT pass %d %s | fold-backs: %s | resolution floor: %s | self-intersection: %s (%d pairs, exact test) | creases: %d of %d edges (%.2f%%) over %g deg at h=%s, %d of %d (%.2f%%) at h=%s; concave over %d / %d; peaks %.0f / %.0f deg' % (
-    PASS, R['hash'], R['fold_backs'], R['resolution_floor']['verdict'], R['self_intersection']['verdict'], R['self_intersection']['crossing'], a['over'], a['edges'], 100 * a['fraction'], THR, k1, b['over'], b['edges'], 100 * b['fraction'], k2, a['concave_over'], b['concave_over'], a['peak'], b['peak']))
+R['verdict_line'] = ('VERDICT pass %d %s | fold-backs: %s | resolution floor: %s | self-intersection: %s (%d pairs) | creases: %d of %d edges (%.2f%%) over %g deg at h=%s, %d of %d (%.2f%%) at h=%s; concave over %d / %d; peaks %.0f / %.0f deg' % (
+    PASS, R['hash'], R['fold_backs'], R['resolution_floor']['verdict'], R['self_intersection']['verdict'] + ' [' + R['self_intersection']['arm'] + ']', R['self_intersection']['crossing'], a['over'], a['edges'], 100 * a['fraction'], THR, k1, b['over'], b['edges'], 100 * b['fraction'], k2, a['concave_over'], b['concave_over'], a['peak'], b['peak']))
 D = os.path.join(ROOT, 'renders', 'chair', 'measure_%s_p%d_%s' % (name, PASS, R['hash'])); os.makedirs(D, exist_ok=True)
 json.dump(R, open(os.path.join(D, 'numbers.json'), 'w'), indent=1, default=float); open(os.path.join(D, 'verdict.txt'), 'w').write(R['verdict_line'] + '\n')
 np.savez_compressed(os.path.join(D, 'mesh_h%.1fmm.npz' % (1000 * href)), V=V.astype(np.float32), F=F.astype(np.int32))

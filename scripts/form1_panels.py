@@ -645,8 +645,9 @@ if _PH:
     # where it came from. Same body, same views, same scale, same footer text apart from the two lines added above.
     rep['verdict']['fold_backs'] = 'UNPROVEN'
     _v = rep['verdict']
-    _vline = 'VERDICT  fold-backs %s | resolution floor %s | self-intersection %s | creases %s' % (
-        _v['fold_backs'], _v['resolution_floor'], _v['self_intersection'], _v['creases'])
+    _vline = 'VERDICT  fold-backs %s | resolution floor %s | self-intersection %s [%s] | creases %s' % (
+        _v['fold_backs'], _v['resolution_floor'], _v['self_intersection'],
+        _v.get('self_intersection_arm', 'ARM UNSTATED'), _v['creases'])
     # A SHEET THAT WOULD CLIP ITS OWN FOOTER MUST REFUSE TO RENDER, AND THE FIT IS MEASURED IN PIXELS. The sheet wraps its
     # footer on a CHARACTER count (263 chars at this cell size) against an assumed 7.2 px per character, while ordinary words
     # run about 7.28, so a greedy line can end five pixels past the margin - measured tonight at x=1914 of 1920 twice, and
