@@ -1006,3 +1006,33 @@ rule, returns its old +7.5 mm3 plateau through the shared helper. Both windings 
 invisible because that script reverses the whole mesh when the volume is negative - which is itself the reason the square was
 never a control for the WINDING, only for the rate. Until that is resolved the square test is not a control and the helper is
 not trusted below the plane.
+
+## 09:05 - measured with the gate's own fan detector: the crossings are clean, the SEAM is welded at points
+
+The question was whether the two crossing points - where the caps' seam curve terminates on z0 and the base's rim passes
+through the same point, three sheets at one vertex - are a shared vertex or a defect. Not decided by argument; measured with
+core/fanbowtie1.fans(), the detector the gate already uses on the eagle, because a shared vertex that produces two fans would
+be a bowtie with a good story attached.
+
+| refine | faces | non-manifold | bowties | fans at the two crossings | max distance of a bowtie to the seam line | fans |
+|---|---|---|---|---|---|---|
+| 2 | 1428 | 0 | 4 | 1, 1 | 0.4103 mm | 2 |
+| 3 | 5236 | 0 | 44 | 1, 1 | 0.4103 mm | 2 |
+| 4 | 20468 | 0 | 240 | 1, 1 | 0.4103 mm | 2 |
+
+CONTROL, the same region as ONE patch with no seam: 0 bowties and 0 non-manifold edges at refine 3 (2994 faces) and refine 4
+(11698 faces). So the detector is quiet on a clean body and the counts above are the seam's.
+
+TWO ANSWERS, and they are different:
+1. THE CROSSINGS ARE CONFORMAL. One fan at each, at every level. The shared vertex is right, the seam does not need to stop
+   short of z0, and this is NOT instance five. Design (a) stands on measurement.
+2. THE SEAM IS WELDED AT POINTS. Every bowtie vertex is within 0.41 mm of the seam line, all of them have exactly two fans, all
+   sit on the caps above z0, and the population GROWS with refinement (4 -> 44 -> 240). The two caps' seam curves are the same
+   samples, but their triangulations along it do not meet face to face, so the weld closes the seam point-wise. That is
+   instance 3's shape - two sheets joined at isolated vertices - moved onto the seam, and it is why this route stays at ~0.40
+   per doubling while the same region as one patch converges at 0.25: the pinch population grows instead of shrinking.
+
+WHAT THIS CHANGES ABOUT THE NEXT STEP. The base seam sampling is not the remaining defect; the CAPS' shared seam is. The fix
+the note's rule points at is the same object either way: a seam curve sampled at the cell size that BOTH caps' triangulations
+are built from, so the two sides meet face to face along it rather than being welded afterwards. The fan count is the test of
+whether it worked - zero bowties along the seam, measured by scripts/trim1_seamfans.py, at every level.
