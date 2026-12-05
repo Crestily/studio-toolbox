@@ -629,9 +629,8 @@ footer += ('  BODY: this panelized envelope only (tube offset -0.75 mm). LOWER B
            ' AT MOST %.2f mm short of 36.00. ring 75%% INVALID (its station picks a neighbouring feature).'
            % (1000 * _LO['longitudinal'][0], 1000 * (GAP - _LO['longitudinal'][0])))
 if _PH:
-    footer += ('  FOLD-BACKS: UNPROVEN, alignment-dependent - fold edges %s at grid x-phase 0 and %s at x-phase 1/2, locations'
-               ' moving between phases, so no single alignment measures the surface.'
-               % ('/'.join(map(str, _x0)), '/'.join(map(str, _x1))))
+    footer += ('  FOLD-BACKS UNPROVEN: %s at x-phase 0 vs %s at x-phase 1/2 over 8 grid phases - the word moves with the'
+               ' alignment.' % ('/'.join(map(str, _x0)), '/'.join(map(str, _x1))))
 
 rep, M2 = K.analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=18,
                     out_prefix=OUT + '/panels', title='panelized envelope: %.1f mm gaps, %.1f mm deep' % (1000 * GAP, 1000 * DEPTH),
