@@ -375,3 +375,22 @@ import charges every importer, and the bill lands on whoever measures last: the 
 build it never asked for. Lazy build through a module `__getattr__`, with `PARTS` lazy too because it read the mesh at
 module level and defeated the wrapper. Same family as core41's silent ROUND -> FLAT: the thing that reports is not the
 thing that broke, and a cap that changes its own construction is a wrong answer wearing the right label.
+
+## 2026-12-04 16:55 - three kernels, one defect rate, and a vertex count that wanders
+
+The same case - head-neck, collar on, h 0.010, box 8, band x 0.85-1.00 / z 1.45-1.75 - read on three kernel revisions
+tonight:
+
+| core41 | verts | edges >25 | fraction | fold-backs | closest approach |
+|---|---|---|---|---|---|
+| 0b825e6 | 5,716 | 18 of 4,388 | 0.41% | 0 | 0.0061 m = 0.61 cells |
+| 74391f2 | 5,830 | 16 of 4,407 | 0.36% | 0 | 0.0065 m = 0.65 cells |
+| 5a3116d | 5,718 | 18 of 4,409 | 0.41% | 0 | 0.0061 m = 0.61 cells |
+
+**A count that moves with the tessellation is not a defect count; only the rate is comparable.** The defect rate has not
+left 0.36-0.41% across three kernel revisions while the vertex count wanders by about a hundred, 5,716 to 5,830. The
+kernel's defect behaviour is stable and its tessellation density is not. Anyone comparing 5,830 against 5,716 will report a
+regression or an improvement and both would be wrong: what changed is how finely the same shape was cut, not how well.
+
+This is only visible because the three readings sit side by side. A single row updated in place would have hidden three
+kernel revisions of stability behind one number.
