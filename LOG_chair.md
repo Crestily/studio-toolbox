@@ -306,3 +306,27 @@ driver also prints a timestamp per stage, because "it timed out" is not a diagno
 
 CELL NOTE FIXED. The auto cell note read "5.58 mm = 0.00 cells" because it looked up a key sheet_separation does not
 set; it now divides by the cell it is quoting.
+
+## Resolution floor: three cells, and the value settles
+
+Measured on the same geometry at three cells, n=120000 samples, seed 0, with the three-condition test:
+h=4.0 mm 6.62 mm = 1.66 cells | h=3.0 mm 5.58 mm = 1.86 cells | h=2.5 mm 5.48 mm = 2.19 cells.
+The pair drops 1.04 mm from 4.0 to 3.0 and 0.10 mm from 3.0 to 2.5, so it is converging to about 5.5 mm, not still
+descending, and the margin in cells RISES as the cell refines. The sheet therefore quotes the floor as a bound - "at least
+5.58 mm = 1.86 cells" - because while a quantity is still moving with the cell, the number is an upper bound on the pair
+and only the bound is supported. The three-cell series is in this log and in the numbers; the sheet measured two of them.
+
+## Scale bar, measured back out of the saved file
+
+The bar is the only long run of its own colour (30) anywhere on the sheet, so it can be found and measured after the fact:
+62 px at 587.6 px/m = 0.1055 m against 0.1024 m declared, 3.1% high, which is the two endpoint pixels of a 60.2 px line.
+A declared scale on a sheet whose job is dimensions is the one place a declared number is not good enough.
+
+## Timber, re-measured under the corrected wall test (pass 10)
+
+Timber pass 9's PASS predates 297e4a7, so it was a pass from a different instrument. Re-run under the corrected test with
+the split shading at both cells: VERDICT pass 10 b6e65c5b | fold-backs PASS | resolution floor PASS, no opposed pair
+within 3x the threshold (the timber chair is solid members, so it has no two sheets to be thin) | self-intersection PASS,
+0 crossing pairs, plane-straddle-only 1411 | creases 19301 of 387942 (4.98%) at h=3.0 mm and 15579 of 216444 (7.20%) at
+h=4.0 mm, concave 2023 and 1451. The timber crease population is three times the moulded one, which is the shape: every
+edge of a square member is a hard edge and a visible boolean.

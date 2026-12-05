@@ -545,11 +545,17 @@ def loops_with_area(seg, close_tol=1e-9):
     return sorted(out, key=lambda t: -t[0])
 
 
-def section_series(M, a, n=24, margin=0.03):
+def section_series(M, a, n=24, margin=0.03, extra=None):
+    """n sections across the axis, plus `extra` fractions sampled on top of them. A 24-step series across a chair puts the
+    seat's whole transition inside one step: the area goes 0.00763 at 40% to 0.1625 at 44%, so the feature that matters is
+    under-resolved by a factor of a few while 80% of the samples sit on the legs and the back."""
     a = unit(a)
     pr = M.V @ a
     lo, hi = pr.min(), pr.max()
-    ts = np.linspace(lo + margin * (hi - lo), hi - margin * (hi - lo), n)
+    ts = list(np.linspace(lo + margin * (hi - lo), hi - margin * (hi - lo), n))
+    if extra:
+        ts += [lo + float(f) * (hi - lo) for f in extra]
+        ts = sorted(set(round(t, 12) for t in ts))
     rows = []
     for t in ts:
         s = section(M, a, t)
@@ -1287,6 +1293,9 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
     masks['grazing'] = graz
     masks['tonal_range'] = tone
     masks['fit_margin'] = fitm
+    masks['scale_bar_units'] = float(bar)
+    masks['row_band'] = int(RB)                 # so a caller can find the scale bar in the saved file
+    masks['bar_y'] = int(2 * (cell + RB) + 26)      # the bar as DRAWN, so a caller can measure it back out of the saved file
     masks['shading'] = dict(mode=shading, split_deg=(None if shading == 'flat' else (180.0 if shading == 'smooth' else shading_split_deg(split_deg))))
     return sheet, masks, scale
 
@@ -1468,6 +1477,8 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     if out_prefix:
         sheet.save(out_prefix + '_sheet.png')
     rep['silhouette'] = silhouette_numbers(M, up, front, masks, scale)
+    rep['sheet'] = dict(scale_px_per_unit=float(scale), cell=int(cell), fit_margin=masks.get('fit_margin', {}),
+                        bar_declared_units=masks.get('scale_bar_units'))
     rep['shading'] = masks.get('shading', dict(mode=shading))
     if axis == 'auto':
         a, sd = principal_axis(M)
@@ -1478,7 +1489,8 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     else:
         a = unit(axis)
         rep['axis'] = dict(mode='given', vector=a.tolist())
-    rows, lo, hi = section_series(M, a, n_sections)
+    # the dense band is where the object changes: 38-54% at 1.5% steps, which is the seat on a chair and costs 10 sections
+    rows, lo, hi = section_series(M, a, n_sections, extra=[f for f in np.arange(0.38, 0.545, 0.015)])
     metric = 'area'
     if (REFUSE_OPEN and not M.all_closed) or M.face_closed.mean() < CLOSED_FRACTION_MIN:
         # fewer than 90% of faces sit in closed components: an area is not trustworthy, so the progression runs on outline length and says so

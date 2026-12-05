@@ -1,0 +1,1 @@
+VERDICT  pass 10 b6e65c5b | fold-backs: PASS | resolution floor: PASS (thinnest opposed pair none mm vs 3.0 mm cell) | self-intersection: PASS (0 crossing pairs, exact triangle test; plane-straddle-only count 1411) | creases: 19301 of 387942 edges (4.98%) over 25 deg at h = 3.0 mm and 15579 of 216444 (7.20%) at h = 4.0 mm; concave over 2023 and 1451

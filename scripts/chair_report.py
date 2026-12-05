@@ -199,8 +199,10 @@ else:
     _cr_clause = ('creases: %d of %d edges (%.2f%%) over %g deg at h = %s and %d of %d (%.2f%%) at h = %s; concave over %d and %d'
                   % (cr['over'], cr['edges'], 100 * cr['fraction'], THR, k, cr2['over'], cr2['edges'], 100 * cr2['fraction'], k2,
                      cr['concave_over'], cr2['concave_over']))
-line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s (thinnest opposed pair %s mm vs %.1f mm cell) | self-intersection: %s (%d crossing pairs, exact triangle test; plane-straddle-only count %d) | %s') % (
-    PASS, H8, vd['fold_backs'], vd['resolution_floor'], ('%.2f' % (1000 * rep['sheets']['min_separation']) if rep['sheets'].get('min_separation') else 'none'), cr['median_edge_mm'],
+_floor = (('at least %.2f mm = %.2f cells' % (1000 * rep['sheets']['min_separation'], rep['sheets']['min_separation'] / href))
+          if rep['sheets'].get('min_separation') else 'no opposed pair within 3x the threshold')
+line = ('VERDICT  pass %d %s | fold-backs: %s | resolution floor: %s (thinnest opposed pair %s vs %.1f mm cell) | self-intersection: %s (%d crossing pairs, exact triangle test; plane-straddle-only count %d) | %s') % (
+    PASS, H8, vd['fold_backs'], vd['resolution_floor'], _floor, cr['median_edge_mm'],
     vd['self_intersection'], rep['self_intersections']['n_crossing_pairs'], rep['self_intersections'].get('n_plane_straddle_pairs', -1), _cr_clause)
 R['verdict_line'] = line
 open(os.path.join(D, TAG + '_verdict.txt'), 'w').write(line + '\n')
@@ -225,6 +227,39 @@ if os.path.exists(_sp):
     for _i, _t in enumerate(_parts):
         _dr.text((10, 7 + 20 * _i), _t, fill=(20, 20, 20), font=_f)
     _out.save(_sp)
+    # MEASURE THE SCALE BAR BACK OUT OF THE SAVED FILE. A declared scale on a sheet whose job is dimensions is the one
+    # place a declared number is not good enough: read the drawn bar's length in pixels and convert with the sheet's own
+    # scale, then print both numbers side by side.
+    _g = np.asarray(_I.open(_sp).convert('L'))
+    _sc = rep['sheet']['scale_px_per_unit']
+    _best, _by = 0, 0
+    # the bar is the only long run of the exact bar colour (30) anywhere on the sheet: find it by its own pixels
+    _runs = []
+    for _y in range(_g.shape[0]):
+        _r = (_g[_y] == 30)
+        if not _r.any():
+            continue
+        _d = np.diff(np.r_[0, _r.astype(np.int8), 0])
+        _st, _en = np.nonzero(_d == 1)[0], np.nonzero(_d == -1)[0]
+        if len(_st):
+            _k = int(np.argmax(_en - _st))
+            if _en[_k] - _st[_k] >= 25:
+                _runs.append((int(_en[_k] - _st[_k]), _y))
+    _best = max(_runs)[0] if _runs else 0
+    _decl = rep['sheet']['bar_declared_units']
+    _meas = _best / _sc if _sc else 0.0
+    _pm = 1.0 / _sc if _sc else 0.0
+    _line = ('SCALE BAR measured from the saved file: %d px at %.1f px/m = %.4g m (+/- %.4g m, one pixel), declared %.4g m'
+             ' - %s' % (_best, _sc, _meas, _pm, _decl,
+                        ('agrees within one pixel' if abs(_meas - _decl) <= 1.5 * _pm else 'DISAGREES by %.1f%%' % (100 * (_meas / _decl - 1) if _decl else 0.0))))
+    _parts.append(_line)
+    _out2 = _I.open(_sp).convert('RGB')
+    _bh2 = 20 * len(_parts) + 14
+    _fin = _I.new('RGB', (_out2.width, _out2.height + 20), (252, 252, 252))
+    _fin.paste(_out2, (0, 0))
+    _dr2 = _ID.Draw(_fin); _dr2.text((10, _out2.height + 4), _line, fill=(20, 20, 20), font=FC._font(12))
+    _fin.save(_sp)
+    print(_line, flush=True)
     print('sheet titled: %s' % _sp, flush=True)
 json.dump(R, open(os.path.join(D, TAG + '_numbers.json'), 'w'), indent=1, default=float)
 print(line); print(json.dumps(R['measured'], indent=1, default=float)); print(json.dumps(R['creases_joint'], indent=1)); print(D, '%.0fs' % (time.time() - t0))
