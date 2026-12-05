@@ -782,6 +782,23 @@ if os.environ.get('WALL_SHELL') == '1':   # NOT 'SHELL': that name is process-su
         _ap = [(_k0, _k1, _j0, _j1)]
         _cw = float(np.linalg.norm(_out[_k0][_j1 - 1][:2] - _out[_k0][_j0][:2]))
         _ch = float(abs(_out[_k1][_j0][2] - _out[_k0][_j0][2]))
+        # THE ARC IS MEASURED BETWEEN THE SAME TWO POINTS THE CHORD IS MEASURED BETWEEN. Solving for an arc of the opening's
+        # width reports the solver's target, not the surface - that is how a 2.4000 m "arc" came out shorter than a
+        # 2.4040 m chord, which is impossible for a curve. Both are measured here, between the aperture's own jamb points.
+        _jamb = _out[_k0][_j0:_j1]
+        _arc_ap = float(np.linalg.norm(np.diff(_jamb, axis=0), axis=1).sum())
+        assert _arc_ap >= _cw - 1e-9, ('the arc between the jamb points (%.4f m) is SHORTER than the chord between them '
+                                       '(%.4f m): the endpoints disagree with the surface, so one of the two is not a '
+                                       'measurement of this ring' % (_arc_ap, _cw))
+        _chord_v = _jamb[-1] - _jamb[0]
+        _mid = _jamb[len(_jamb) // 2]
+        _sag_ap = float(np.linalg.norm(np.cross(_mid - _jamb[0], _chord_v)) / max(np.linalg.norm(_chord_v), 1e-12))
+        _r0 = float(np.linalg.norm(_out[_k0][_j0][:2])); _r1 = float(np.linalg.norm(_out[_k1][_j0][:2]))
+        print('[aperture] JAMB MEASURED, both numbers between the same two points: chord %.4f m, arc along the ring %.4f m, '
+              'sagitta across the width %.5f m (arc - chord %.5f m) - the arc is measured, not solved, so it is not the '
+              'solver\'s target. ACROSS THE HEIGHT the wall leans in: radius %.4f m at the sill row and %.4f m at the head '
+              'row, a change of %+.4f m over the %.2f m opening height, which is the taper and not a sagitta'
+              % (_cw, _arc_ap, _sag_ap, _arc_ap - _cw, _r0, _r1, _r1 - _r0, OPEN_H), flush=True)
         _corners = np.array([_out[_k0][_j0], _out[_k0][_j1 - 1], _out[_k1][_j0], _out[_k1][_j1 - 1]])
         _cen = _corners.mean(0)
         print('[aperture] WHERE: the hole\'s centre is (%.3f, %.3f, %.3f) and the anchor P0 is (%.3f, %.3f, %.3f), '
