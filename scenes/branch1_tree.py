@@ -216,6 +216,8 @@ def build(verbose=True):
     # at. A line that states the mode, the node budget and the tip count cannot be silent about that.
     print('  BUILD MODE %r (tips=%s) node budget %s, trunk scale %s' % (
         MODE, _MODE_TIPS, os.environ.get('TIP_NODES', '-'), os.environ.get('TRUNK_SCALE', '-')))
+    print('  BUILD SCALES trunk_scale %s profile_fade %s flare_gain %.2f' % (
+        os.environ.get('TRUNK_SCALE', '1'), os.environ.get('PROFILE_FADE', 'unset'), FLARE_GAIN))
     runA = stage(pA, seedsA, 0.52, 2.30 * INF_SCALE, 0.95, 34, 0.45, 0.12)
 
     # ---- the crown: one volume, not a disc. Each limb carries its own patch of light, so the crown volume is the
@@ -509,8 +511,6 @@ def build(verbose=True):
 
     # the stem's own profile: the flare table on the radii, and the ridges that carry down into the roots
     stem_b = [b for b in range(len(net.branches)) if net.system[net.branches[b]['start']] == 'stem'][0]
-    for i in net.branches[stem_b]['path']:
-        net.r[i] *= 1.0 + FLARE_GAIN * _flare(net.P[i][2])
     # roots: each one's base width follows the ridge it grows from, and the taper keeps its own shape
     for b, br in enumerate(net.branches):
         if net.system[br['start']] != 'root':
@@ -525,6 +525,12 @@ def build(verbose=True):
                           fade_power=float(os.environ.get('PROFILE_FADE_P', '1.0')),
                           law=getattr(net, 'r_pipe', None), law0=bool(int(os.environ.get('PROFILE_LAW0', '1'))))
         net.stage('stem profile')
+    # THE FLARE ACTS AFTER THE PROFILE, not before it: the profile now takes its base radius from the law, which
+    # has no flare in it by construction, so a flare applied first is overwritten. Measured before this move: the
+    # stem base came out at exactly the pipe value and the root flare vanished.
+    for i in net.branches[stem_b]['path']:
+        net.r[i] *= 1.0 + FLARE_GAIN * _flare(net.P[i][2])
+    net.stage('flare')
     # NO GEOMETRIC MINIMUM RADIUS. A clamp changes the object to make a picture: at 41.4 px/m a 6 mm twig is
     # 0.49 px, and raising the radius to 12.1 mm to reach one pixel rewrote the radius profile that every other
     # measurement in this log is about. The geometry keeps its declared radii; the renderer draws a sub-pixel

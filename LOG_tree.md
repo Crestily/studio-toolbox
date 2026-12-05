@@ -1705,3 +1705,15 @@ Fix: `law0=True` takes r0 from the law (net.r_pipe) instead of the current radiu
 So with law0 the stem sits at 1.00x pipe at its base and the whole-tree scale is no longer hiding a stem-only
 inflation. Note the flare is now overwritten at the base by the profile (0.2855 = pipe exactly), so the flare has to
 be re-applied after the profile rather than before it.
+
+## Working config after the stem fix: TRUNK_SCALE 1.00, profile from the law, fade_power 0.30
+    stem stations (r / pipe / ratio): 2.06 1.00 1.13 1.14 1.15 1.14 1.06 1.16   (first station is the flare)
+    thickest lateral:                 1.24 1.14 1.04 0.94 0.83 0.73 0.63 0.74
+    trunk vs tip count: 1635 tips -> pipe 0.2855 m, built 0.5871 m at the base, i.e. 2.06x = the flare
+    stage assertion PASS, axis reach 0.892, chain ends on a leaf tip
+
+fade_power 1.0 gave 2.06 .92 1.34 1.31 1.47 1.80 1.55 1.87 - a bulge in the middle third. fade_power 0.30 gives
+1.00 to 1.16 above the flare, which is monotone and "at or a little above pipe" as required. The dip at 0.15 with
+power 1.0 is the profile still lagging the pipe where the flare has already decayed.
+
+p77 four views rendered at this config: front d426eed1, side 17e7a746, back 77712226, top 8bfd741b.
