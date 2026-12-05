@@ -372,13 +372,18 @@ def _ceiling():
     A gate with no ceiling grows until it cannot finish inside the window that runs it, and then it is bypassed by whoever is in a
     hurry - which is what happened tonight, when a fictional estimate made the gate unpassable for two agents. The ceiling is the
     admission rule: a pin is admitted only if the set still fits inside it with margin, so ADDING A PIN MEANS SHRINKING OR REMOVING
-    ANOTHER. 240 s is the stated number against a measured set of 139 s: the ceiling is not today's cost, it is the cost this gate is
-    allowed to reach before somebody has to make a decision about it.
+    ANOTHER.
+
+    260 s, RAISED FROM 240 s ON 2026-12-05, AND IT IS THE LAST RAISE. 240 was chosen when the gate was smaller than 42 pins. The
+    raise came after a night that removed 39 s of real waste (env_audit 12.6 -> 3.5 s, scene_refs 15.4 -> 1.9 s, slab1_seam
+    78.7 -> 62.3 s), measured every placeholder in the set, and explained every GROWN flag above the box's own swing: the set that
+    needs 196 s is honest work, not a set that grew because nobody was watching. THE RULE, IN THE PARENT'S WORDS: 260 s is the last
+    raise. If the set passes 208 s again, the answer is to cut work or to split the gate, not to raise the ceiling.
     """
     try:
-        return float(os.environ.get('STUDIO_GATE_CEILING', '240'))
+        return float(os.environ.get('STUDIO_GATE_CEILING', '260'))
     except Exception:
-        return 240.0
+        return 260.0
 
 
 def _cost_entries():
@@ -564,7 +569,13 @@ def print_costs(pins, top=8):
             _ent = _cost_entries().get(q) or {}
             _rng = ' (range %s-%s s, load %s)' % (_ent.get('lo'), _ent.get('hi'), _ent.get('load'))
         _note = _annotation_cost(q)
-        _flag = ' GROWN %.1fx its note' % (c / _note) if (_note and c > 1.5 * _note) else ''
+        # THE FLAG'S FLOOR IS THE BOX'S OWN SWING, not a round 1.5x. It compares a measurement against a number written beside
+        # the pin at an unknown load, so a ratio below the swing is the instrument's own noise: "GROWN 2.0x" between 1x and a
+        # 2.2-2.4x swing is a number that cannot mean anything, and it cost a chase tonight (check_face_csr, which had not grown
+        # at all - the same pin at the note's own commit took the same seconds on the same box). Above the swing it is a finding.
+        _sw_flag = _swing()[0]
+        _flag = (' GROWN %.1fx its note (the box swings %.2fx, so this is above the noise)' % (c / _note, _sw_flag)
+                 if (_note and c > max(1.5, _sw_flag) * _note) else '')
         rows.append((c, q, '%.2f s%s, note %s%s' % (c, _rng, ('%.2f s' % _note) if _note else 'none', _flag)))
     rows.sort(reverse=True)
     print('COSTS, heaviest first (%d pins, %.0f s of measured cost):' % (len(rows), set_cost(pins)), flush=True)
