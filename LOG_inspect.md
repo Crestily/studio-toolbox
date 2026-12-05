@@ -107,3 +107,33 @@ vertical and horizontal fields (a portrait viewport is limited horizontally, whi
 was clipped off the bottom of the frame). Verified: at base -15, elbow 90, head 30 the whole body
 is in frame, and the adjacent regions still touch - min vertex distance 0.0000 m at base|arm1,
 arm1|arm2 and arm2|head, measured on the posed body.
+
+## 2026-12-05 02:55 - the pose tore the body apart, and the measurement said it did not
+
+The engine lamp at base -15, elbow 90, head 30 rendered as three separate pieces. Two checks said
+it was fine: the FK composed to the analytic pivots, and the minimum vertex distance between every
+adjacent region was 0.000000 m. Both numbers were true and both were about the wrong space.
+
+The vertex data is centred at build time (V - centre). The node matrices are in world coordinates.
+A matrix for centred data is T(-c) W T(+c), so its translation is W.c - c. The viewer was applying
+W and then subtracting c, which shifted every part by its own amount. At the built pose W is the
+identity, so the error collapsed to one uniform shift and the picture looked right - the fault only
+appears the moment a joint moves, which is exactly when nobody was looking.
+
+Fixed: partM returns T(-c) W T(+c). Added selfCheck(), run once at load: at the built pose every
+part matrix must be the identity, and a failure prints a red banner saying the pose cannot be
+trusted. That is the check that would have caught this, and it costs one frame.
+
+Proof, every number labelled with the pose it was taken in:
+- posed.glb baked at base -15, elbow 90, head 30 and read back. Min vertex distance, POSED pose:
+  base|arm1 0.000000, arm1|arm2 0.000000, arm2|head 0.000000, head|head.cavity 0.000000 m.
+  Built pose, same pairs: 0.000000 m. The pose preserves contact.
+- components 7 in both poses; boundary edges 0 in both; non-manifold 128 built, 2 posed - the
+  arm1|arm2 seam welds differently at 90 degrees, a welding artefact rather than a break.
+- posed.glb against the in-memory posed geometry: max coordinate difference 1.5e-8 m, so the
+  measurement and the picture are about the same vertices.
+
+Camera: the view buttons framed the posed body with the BUILT bounds, which is why the posed body
+fell outside the frame in every view. Fit now uses the posed bounds in whichever view is chosen,
+the narrower of the two fields, and a 1.45 margin. Four views of the posed body, top, front, side
+and three-quarter, each show one connected piece.
