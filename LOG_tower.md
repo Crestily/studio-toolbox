@@ -560,3 +560,28 @@ measurement. Panel drawing: renders_adv1/p71_band10_dim.png.
 NEXT RUN, IN ORDER: (1) the three prints - offset the plate edge 1.20 m outward and query expecting +1.20 (tests the
 field), the raw plate-edge field (tests the plate), and the step the plate spans against 2.20 (tests the inner edge);
 (2) fix the loop's step placement; (3) the band panel onto the sheet with the plate fault carried as numbers.
+
+## pass 80 - the plate is not placed at its step, and its depth is a parameter offset pretending to be metres
+
+THE INNER EDGE, MEASURED AT LAST. The plate's span is built as `_loop(u_at_z(z))` to `_loop(u_at_z(z) - 0.002)`:
+a CONSTANT OFFSET IN A PARAMETER standing in for a declared 2.20 m. Over all 32 floor stations (du/dz 0.0046..0.0093,
+nearly constant) the span is a BINARY, not a range:
+  0.05-0.11 m everywhere, and 1.63 / 1.89 m only where a step happens to fall inside the 0.002 u window.
+  worst 1.888 m at z 90.0, least 0.043 m at z 93.8, against SETBACK 2.20.
+AT THE THREE TERRACES: 1.636 / 0.060 / 1.893 m, short by 0.56 / 2.14 / 0.31. At z 60 the plate is SIX CENTIMETRES DEEP.
+AND THE u VALUES NAME THE CAUSE: terraces are declared at z 30 / 60 / 90 and u_at_z returns 0.2389 / 0.4764 / 0.7226,
+while the section steps at fixed u 0.25 / 0.50 / 0.75. z 30 sits 0.011 u below its step and catches it, z 90 sits 0.027
+below and catches it, z 60 sits 0.024 below and misses it. The plate is not placed at its step at all - it is placed at
+u_at_z(z) minus a constant and hopes the step is nearby.
+
+THE FIELD IS PROVEN RIGHT BY ITS OWN ARITHMETIC. A point offset 1.20 m out from the plate edge reads +1.396 / +2.823 /
++2.651, which is the plate-edge field (+0.160 / +1.620 / +1.450) plus exactly 1.20 to within 0.036 / 0.003 / 0.001. So
+the +1.20 nominal was never reachable while the edge was off by the same amount, and the instrument measures what it says.
+
+THE SHEET LOOKS CORRECT AND THE BODY IS NOT. The front elevation shows three projecting ledges and the z 60 one reads the
+same as the other two - the 6 cm plate does not show as a hole at 6.539 px/m. Nothing in the picture would make anyone
+look, so both plate faults are printed in red above the scale line: outer edge 0.16 / 1.62 / 1.45 off the envelope, inner
+edge spans 1.636 / 0.060 / 1.893 against SETBACK 2.20.
+
+THE FIX IS BOTH HALVES OR NEITHER: place the plate at the step's own u, AND solve the second edge for 2.20 m of real
+separation. Doing only the first leaves every plate correctly placed and 5 cm deep.
