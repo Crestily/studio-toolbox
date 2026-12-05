@@ -976,6 +976,34 @@ def debris_report(M):
     return out
 
 
+def edge_report(M, p0, p1, tol=None):
+    """Diagnose one edge by its two endpoints: the faces on it, their face-connectivity components, and whether each face has a
+    COINCIDENT partner (distinct vertices, same geometry) among the others on that edge. That last number is what separates two
+    coincident shells (every face has a partner: weld, the duplicate caps are not material) from genuinely concurrent sheets (no
+    partners: no weld can help). Prints nothing; returns a dict."""
+    V, F = _asmesh(M); p0 = np.asarray(p0, float); p1 = np.asarray(p1, float)
+    tol = tol or 1e-6 * _scale(M)
+    d0 = np.linalg.norm(V - p0, axis=1); d1 = np.linalg.norm(V - p1, axis=1)
+    i0 = int(np.argmin(d0)); i1 = int(np.argmin(d1))
+    if d0[i0] > 1e-3 * _scale(M) or d1[i1] > 1e-3 * _scale(M):
+        raise ValueError('edge_report: no vertex within 1e-3 of scene scale of both endpoints (nearest %.3g, %.3g)' % (d0[i0], d1[i1]))
+    want = {i0, i1}
+    faces = [k for k in range(len(F)) if want <= set(int(x) for x in F[k])]
+    lab = _face_components(V, F)
+    cen = V[F].mean(1); nor = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    nor = nor / np.maximum(np.linalg.norm(nor, axis=1), 1e-300)[:, None]
+    partners = {}
+    for k in faces:
+        c = [j for j in faces if j != k and np.linalg.norm(cen[j] - cen[k]) <= tol
+             and abs(float(nor[j] @ nor[k])) > 1 - 1e-6]
+        partners[k] = c
+    return dict(vertices=(i0, i1), length=float(np.linalg.norm(V[i0] - V[i1])), faces=faces,
+                components=[int(lab[k]) for k in faces], coincident_partners=partners,
+                verdict=('two coincident shells: every face has a coincident partner, so the duplicate pair is not material - weld'
+                         if faces and all(partners[k] for k in faces) else
+                         'no coincident partners: the faces are genuinely concurrent - no weld can help, the scene must move a sheet'))
+
+
 def _defect_sites(M, k=4):
     """Coordinates of the first bad edges of a defective result: list of (midpoint, edge length, how many bad edges share that
     midpoint). Used in the error message so a defect names a place, not only a count."""

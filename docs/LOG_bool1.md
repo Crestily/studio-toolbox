@@ -725,3 +725,19 @@ ten-blade chain through the public entry point on any NEEDLE_H setting, and it i
 
 Also recorded: on main the 28x10 RAW chain is clean for eight of nine steps and defective only at the last
 ([0,0,0,0,0,0,0,0,3]), which is better than the earlier "raw never passes" characterisation - that one was about 64x18.
+
+## 4 Dec 4:25 PM - edge_report(): one edge, its faces, their components, and whether any face has a coincident partner
+
+edge_report(M, p0, p1) finds the edge by its endpoints and reports: length, the faces on it, their face-connectivity components, and
+for each face whether another face on that edge is COINCIDENT with it (distinct vertices, same centroid and normal). That last number
+is the discriminator between the two remedies: partners present = duplicate caps, weld and the duplicate is not material; no partners
+= genuinely concurrent sheets, no weld can help.
+
+Eagle crossing pair, the bad edge found from the mesh (not assumed), length 0.642 mm:
+  faces [25283, 25565, 25694, 25695], components [0, 0, 3, 3], coincident partners: none for any of the four
+  verdict: genuinely concurrent - two distinct shells each contributing two faces to the same edge, NOT duplicate caps.
+So "two coincident shells" from _defect_components was right about the component split (2+2) and wrong if read as duplicate surfaces:
+the shells touch along the edge and neither duplicates the other. The remedy is to move a sheet, not to weld.
+
+Self-test note: calling edge_report with the same midpoint as both endpoints is a degenerate query (it returns every face on the
+nearest vertex, 8 of them) and its verdict is not evidence. Use the edge's two vertex coordinates.
