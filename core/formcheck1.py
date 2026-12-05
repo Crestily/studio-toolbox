@@ -136,7 +136,9 @@ def component_roles(M, F=None, lab=None, comp_closed=None):
     else:
         # the positional form: component_roles(V, F, lab, comp_closed), used by the Mesh constructor below. Without this
         # branch V was unbound on that path and every Mesh with more than one component raised UnboundLocalError - two
-        # pins (test_formcheck_selfx, test_cellalign) were red from the commit that added the stable entry point.
+        # pins (test_formcheck_selfx, test_cellalign) were red from the commit that added the stable entry point. Found
+        # twice independently in the same hour, from the chair side by a clipped local mesh at a 2.5 mm cell (two
+        # components where the 1 mm clip was one) and from the pins by the agent that owns them; the fix is one line.
         V = np.asarray(M, float)
     n = len(comp_closed)
     reps = np.zeros((n, 3))
@@ -256,9 +258,58 @@ LIGHT_KEY = unit([-0.45, 0.55, 0.70])      # in camera space: upper left, toward
 LIGHT_FILL = unit([0.60, -0.20, 0.50])
 
 
-def rasterise(V, F, R, centre, scale, size, ss=2):
+SHADING_MODES = ('flat', 'smooth', 'split')   # the three states of the flag; 'flat' is the pre-existing behaviour
+
+
+def shading_split_deg(default=None):
+    """The smoothing split angle: a PER-SHEET declaration, not a constant. It defaults to the angle the exam's own crease
+    figure is quoted at (CREASE_DEG), and SPLIT_DEG overrides it for a sheet that needs a different one."""
+    return float(os.environ.get('SPLIT_DEG', CREASE_DEG if default is None else default))
+
+
+def sheet_normals(M, shading, split_deg=None):
+    """Corner normals for one sheet's shading mode, built ONCE per mesh and reused by every view on that sheet.
+    flat -> None (the rasteriser uses face normals); smooth -> a split at 180 deg, i.e. every incident face and no hard
+    edges; split -> a split at the declared angle."""
+    if shading == 'flat':
+        return None
+    if shading == 'smooth':
+        return corner_normals(M, 180.0)
+    if shading == 'split':
+        return corner_normals(M, shading_split_deg(split_deg))
+    raise ValueError('shading must be one of %s, not %r' % (SHADING_MODES, shading))
+
+
+def hard_edges(M, angle_deg):
+    """Edges a smoothing split at `angle_deg` leaves HARD, out of all interior edges. Both signs count, because the split
+    test is |dihedral| > angle; the crease score counts concave only, so the two numbers are not the same number."""
+    ang, mid, a, b, ok = edge_dihedrals(M)
+    n = len(ang)
+    hard = int((np.abs(ang) > float(angle_deg)).sum())
+    return hard, n, (hard / float(n) if n else 0.0)
+
+
+def shading_header(M, shading, split_deg=None):
+    """The line a sheet prints about its own shading, so a reader can check a crease against the count instead of taking
+    either on trust."""
+    if shading == 'flat':
+        return 'shading flat: face normals, every edge hard'
+    if shading == 'smooth':
+        hard, n, f = hard_edges(M, 180.0)
+        return 'shading smooth: every edge blended (split 180 deg, %d edges hard of %d)' % (hard, n)
+    a = shading_split_deg(split_deg)
+    hard, n, f = hard_edges(M, a)
+    return 'shading split %g deg, %d edges hard of %d (%.2f%%)' % (a, hard, n, 100 * f)
+
+
+def rasterise(V, F, R, centre, scale, size, ss=2, shading='flat', Nc=None):
     """Orthographic z-buffer. R rows are camera axes. scale = pixels per world unit at final size. Returns dict(mask,
-    zbuf, nrm) at size*ss. nrm is the camera-space face normal turned toward the viewer."""
+    zbuf, nrm) at size*ss. nrm is the camera-space normal turned toward the viewer: the face normal under 'flat', the
+    interpolated corner normal under 'smooth' and 'split' (Nc, world space, aligned to F.ravel(), from sheet_normals)."""
+    if shading not in SHADING_MODES:
+        raise ValueError('shading must be one of %s, not %r' % (SHADING_MODES, shading))
+    if shading != 'flat' and Nc is None:
+        raise ValueError('shading %r needs corner normals from sheet_normals(); flat is the only mode that does not' % shading)
     S = size * ss
     s = scale * ss
     P = (V - centre) @ R.T
@@ -316,9 +367,28 @@ def rasterise(V, F, R, centre, scale, size, ss=2):
     mask = (idbuf >= 0).reshape(S, S)
     nrm = np.zeros((S * S, 3))
     hit = idbuf >= 0
-    nrm[hit] = nrm_f[idbuf[hit]]
+    if shading == 'flat':
+        nrm[hit] = nrm_f[idbuf[hit]]
+    else:
+        # INTERPOLATED normal at each pixel: the winning triangle's three corner normals, weighted by barycentrics
+        # RECOMPUTED here from the winning triangle and the pixel centre. The candidate loop keeps only the winner's
+        # triangle id; carrying 3 barycentrics per candidate pixel would cost more than the z-buffer itself.
+        pix = np.nonzero(hit)[0]
+        t = idbuf[pix]
+        cx, cy = (pix % S) + 0.5, (pix // S) + 0.5
+        ax, ay, bx, by, qx, qy = (tri_x[t, 0], tri_y[t, 0], tri_x[t, 1], tri_y[t, 1], tri_x[t, 2], tri_y[t, 2])
+        d = (by - qy) * (ax - qx) + (qx - bx) * (ay - qy)
+        d = np.where(np.abs(d) > 1e-12, d, 1.0)
+        l0 = ((by - qy) * (cx - qx) + (qx - bx) * (cy - qy)) / d
+        l1 = ((qy - ay) * (cx - qx) + (ax - qx) * (cy - qy)) / d
+        l2 = 1.0 - l0 - l1
+        C = Nc.reshape(-1, 3, 3)[t] @ R.T          # corner normals of the winning triangle, world -> camera space
+        nn = l0[:, None] * C[:, 0] + l1[:, None] * C[:, 1] + l2[:, None] * C[:, 2]
+        nn = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-30)
+        nn = np.where((nn[:, 2] < 0)[:, None], -nn, nn)     # same turn-toward-the-viewer rule as the face normals
+        nrm[pix] = nn
     return dict(mask=mask, zbuf=zbuf.reshape(S, S), nrm=nrm.reshape(S, S, 3), ss=ss, size=size, scale=scale,
-                fid=idbuf.reshape(S, S))
+                fid=idbuf.reshape(S, S), shading=shading)
 
 
 def shade(r):
@@ -1080,7 +1150,7 @@ VIEW_ORDER = [('front', 'FRONT'), ('left', 'LEFT'), ('back', 'BACK'),
               ('right', 'RIGHT'), ('top', 'TOP'), ('three_quarter', 'THREE-QUARTER')]
 
 
-def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=None):
+def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=None, shading='flat', split_deg=None):
     """Six orthographic clay views at one scale and one light on one flat background. Returns (PIL image, masks, scale).
 
     Every view is centred on ITS OWN projected bounds and all six share ONE scale, taken from the largest projected
@@ -1098,10 +1168,11 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
     ext = max(max(p[1] - p[0], p[3] - p[2]) for p in pb.values())
     scale = 0.94 * cell / max(ext, 1e-12)
     masks, imgs, ctr, graz, tone = {}, {}, {}, {}, {}
+    Nc = sheet_normals(M, shading, split_deg)      # built once for the whole sheet, reused by every view
     for v, _ in VIEW_ORDER:
         x0, x1, y0, y1 = pb[v]
         ctr[v] = M.centre + 0.5 * (x0 + x1) * Rv[v][0] + 0.5 * (y0 + y1) * Rv[v][1]
-        rr = rasterise(M.V, M.F, Rv[v], ctr[v], scale, cell, ss_)
+        rr = rasterise(M.V, M.F, Rv[v], ctr[v], scale, cell, ss_, shading=shading, Nc=Nc)
         masks[v] = rr
         imgs[v] = shade(rr)
         # GRAZING FRACTION: the share of VISIBLE area whose surface is within 15 deg of edge-on to this view. A picture
@@ -1147,6 +1218,7 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         d.text((x + 8, y + 24), 'grazing %.0f%% (within 15 deg of edge-on)   tonal range %.0f of 255 levels' % (100 * graz[v], tone[v]), fill=60, font=_font(11))
     bar = 0.1 * ext
     d.text((8, 4), title or 'clay, orthographic, one scale, one light', fill=30, font=ft)
+    d.text((8, 24), shading_header(M, shading, split_deg), fill=60, font=_font(12))
     cap = 'scale bar 10%% of largest extent = %.4g units' % bar
     d.text((3 * cell - 12 - d.textlength(cap, font=_font(12)), 6), cap, fill=60, font=_font(12))
     x1 = 3 * cell - 12
@@ -1156,6 +1228,7 @@ def contact_sheet(M, up, front, cell=640, ss=2, title='', notes=None, footer=Non
         d.text((8, 2 * cell + 44 + 17 * i), line, fill=30, font=_font(14))
     masks['grazing'] = graz
     masks['tonal_range'] = tone
+    masks['shading'] = dict(mode=shading, split_deg=(None if shading == 'flat' else (180.0 if shading == 'smooth' else shading_split_deg(split_deg))))
     return sheet, masks, scale
 
 
@@ -1300,7 +1373,7 @@ def cells_count(sep, h, median_edge):
 
 
 def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, crease_deg=CREASE_DEG, cell=640,
-            junction_mask=None, out_prefix=None, title='', footer=None, h=None):
+            junction_mask=None, out_prefix=None, title='', footer=None, h=None, shading='flat', split_deg=None):
     """Full validation of one mesh. Writes <out_prefix>_sheet.png, _sections.png, _creases.png and returns the numbers."""
     M = Mesh(V, F)
     rep = dict(mesh=dict(vertices=len(M.V), faces=len(M.F), components=int(M.n_comp), closed=M.all_closed,
@@ -1311,10 +1384,12 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
     notes = {'front': 'W %.4g x H %.4g   W/H %.3f' % (pr['front'][0], pr['front'][1], pr['front'][0] / max(pr['front'][1], 1e-12)),
              'left': 'D %.4g x H %.4g   D/H %.3f' % (pr['left'][0], pr['left'][1], pr['left'][0] / max(pr['left'][1], 1e-12)),
              'top': 'W %.4g x D %.4g   W/D %.3f' % (pr['top'][0], pr['top'][1], pr['top'][0] / max(pr['top'][1], 1e-12))}
-    sheet, masks, scale = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=footer)
+    sheet, masks, scale = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=footer,
+                                         shading=shading, split_deg=split_deg)
     if out_prefix:
         sheet.save(out_prefix + '_sheet.png')
     rep['silhouette'] = silhouette_numbers(M, up, front, masks, scale)
+    rep['shading'] = masks.get('shading', dict(mode=shading))
     if axis == 'auto':
         a, sd = principal_axis(M)
         rep['axis'] = dict(mode='principal (PCA of surface samples)', vector=a.tolist(), spread=sd.tolist())
@@ -1439,7 +1514,8 @@ def analyse(V, F, up=(0, 0, 1), front=(0, -1, 0), axis='auto', n_sections=24, cr
         vline = 'VERDICT  fold-backs %s | resolution floor %s | self-intersection %s | creases %s' % (
             v['fold_backs'], v['resolution_floor'], v['self_intersection'], v['creases'])
         full = vline + '   [' + units_line(h, M.edge_median) + ']' + (('   ' + footer) if footer else '')
-        sh2, _, _ = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=full)
+        sh2, _, _ = contact_sheet(M, up, front, cell=cell, title=title, notes=notes, footer=full,
+                                  shading=shading, split_deg=split_deg)
         sh2.save(out_prefix + '_sheet.png')
     return rep, M
 

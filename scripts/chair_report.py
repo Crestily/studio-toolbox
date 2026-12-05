@@ -14,19 +14,33 @@ HS = [float(x) for x in os.environ.get('HS', '0.003,0.002').split(',')]     # gl
 H_LOCAL = [float(x) for x in os.environ.get('HL', '0.001,0.0007').split(',')]
 UP, FRONT = (0, 0, 1), (0, -1, 0)
 THR = 25.0
+SHADING = os.environ.get('SHADING', 'flat')      # flat | smooth | split; a PER-SHEET declaration, printed on the sheet
+SPLIT = FC.shading_split_deg()
 t0 = time.time()
 
 def mhash(V, F):
     return hashlib.sha256(np.round(V, 6).astype(np.float32).tobytes() + F.astype(np.int32).tobytes()).hexdigest()[:8]
 
+CACHE = os.environ.get('MESH_CACHE', '')     # a build cache: the same build, reloaded, so a report can be run in pieces
+def build(h, box=None):
+    tag = '%s_h%.4fmm%s.npz' % (mod, 1000 * h, ('_box' if box else ''))
+    fn = os.path.join(CACHE, tag) if CACHE else ''
+    if fn and os.path.exists(fn):
+        zz = np.load(fn); return zz['V'], zz['F']
+    VV, FF = S.mesh(h) if box is None else S.mesh(h, box=box)
+    if fn:
+        os.makedirs(CACHE, exist_ok=True); np.savez(fn, V=VV, F=FF)
+    return VV, FF
+
 meshes = {}
 for h in HS:
-    V, F = S.mesh(h); meshes[h] = (V, F); print('h=%g V=%d F=%d %.0fs' % (h, len(V), len(F), time.time() - t0), flush=True)
+    V, F = build(h); meshes[h] = (V, F); print('h=%g V=%d F=%d %.0fs' % (h, len(V), len(F), time.time() - t0), flush=True)
 href = min(HS)
 V, F = meshes[href]
 H8 = mhash(V, F)
-D = os.path.join(ROOT, 'renders', 'chair', '%s_p%d_%s' % (name, PASS, H8)); os.makedirs(D, exist_ok=True)
-TAG = '%s_p%d_%s' % (name, PASS, H8)
+_sfx = '' if SHADING == 'flat' else ('_%s%g' % (SHADING, SPLIT))   # the directory says which shading this sheet is
+D = os.path.join(ROOT, 'renders', 'chair', '%s_p%d_%s%s' % (name, PASS, H8, _sfx)); os.makedirs(D, exist_ok=True)
+TAG = '%s_p%d_%s%s' % (name, PASS, H8, _sfx)
 def stamp(img, text):
     d = ImageDraw.Draw(img); d.text((8, 6), text, fill=(30, 30, 30) if img.mode == 'RGB' else 30, font=FC._font(14)); return img
 def png(arr, label, fn, colour=False):
@@ -40,19 +54,32 @@ def png(arr, label, fn, colour=False):
     stamp(im, label + '   pass %d   %s' % (PASS, H8)); im.save(os.path.join(D, fn)); return im
 
 M = FC.Mesh(V, F)
+NC = FC.sheet_normals(M, SHADING, SPLIT)      # built once, reused by every view on this sheet
+_hard, _nedge, _hfrac = FC.hard_edges(M, SPLIT if SHADING == 'split' else (180.0 if SHADING == 'smooth' else THR))
+print(FC.shading_header(M, SHADING, SPLIT), flush=True)
 scale = 0.96 * 720 / M.diag
 views = {}
+viewstats = {}
 for v in ('front', 'left', 'back', 'top', 'three_quarter'):
     R = FC.camera(UP, FRONT, v)
-    rr = FC.rasterise(M.V, M.F, R, M.centre, scale, 720, 2)
+    rr = FC.rasterise(M.V, M.F, R, M.centre, scale, 720, 2, shading=SHADING, Nc=NC)
     img = FC.shade(rr); views[v] = img
+    _n = rr['nrm'][rr['mask']]
+    viewstats[v] = dict(grazing=float((np.abs(_n[:, 2]) < np.sin(np.radians(15.0))).mean()),
+                        tonal_range=float(255 * np.ptp(img[rr['mask'] if rr['mask'].shape[0] == img.shape[0]
+                                                          else rr['mask'].reshape(img.shape[0], 2, img.shape[1], 2).all(axis=(1, 3))])))
     for col in (False, True):
         png(img, '%s %s h=%.1f mm' % (name, v, 1000 * href), '%s_%s_%s.png' % (TAG, v, 'colour' if col else 'clay'), col)
 
 # ---- numbers
 R = {}
 R['pass'] = PASS; R['hash'] = H8; R['h_reference_mm'] = 1000 * href
-rep, _M = FC.analyse(V, F, up=UP, front=FRONT, axis='up', n_sections=24, crease_deg=THR, cell=640, out_prefix=os.path.join(D, TAG), title='%s pass %d %s' % (name, PASS, H8))
+R['shading'] = dict(mode=SHADING, split_deg=(None if SHADING == 'flat' else (180.0 if SHADING == 'smooth' else SPLIT)),
+                    hard_edges=int(_hard), edges=int(_nedge), hard_fraction=float(_hfrac),
+                    line=FC.shading_header(M, SHADING, SPLIT), views=viewstats,
+                    note='grazing fraction and tonal range are RENDER-DERIVED: they move when the shading mode moves, so a figure from a flat sheet is not comparable with one from a split sheet')
+rep, _M = FC.analyse(V, F, up=UP, front=FRONT, axis='up', n_sections=24, crease_deg=THR, cell=640, out_prefix=os.path.join(D, TAG),
+                     title='%s pass %d %s' % (name, PASS, H8), shading=SHADING, split_deg=SPLIT)
 R['verdict_raw'] = rep['verdict']; R['self_intersections'] = {k: rep['self_intersections'].get(k) for k in ('verdict', 'n_crossing_pairs', 'n_plane_straddle_pairs', 'n_duplicate_faces', 'tol')}
 R['sheets'] = {k: rep['sheets'].get(k) for k in ('verdict', 'min_separation', 'threshold', 'n_pairs')}
 R['mesh'] = rep['mesh']; R['silhouette'] = {k: rep['silhouette'].get(k) for k in rep['silhouette'] if k not in ('bands', 'width_by_band')}
@@ -75,7 +102,7 @@ lo, hi = (-0.300, -0.300, 0.340), (-0.070, -0.070, 0.500)      # mesh box; creas
 inner = ((-0.25, -0.25, 0.36), (-0.12, -0.12, 0.47))
 R['creases_joint'] = {}; jm = {}
 for h in H_LOCAL:
-    Vj, Fj = S.mesh(h, box=(lo, hi)); jm[h] = (Vj, Fj)
+    Vj, Fj = build(h, box=(lo, hi)); jm[h] = (Vj, Fj)
     cp, (ang, mid) = crease_pop(Vj, Fj, inner=inner); cp['note'] = 'edges counted only inside the inner box (6 mm clear of the mesh clip)'; R['creases_joint']['%.2f mm' % (1000 * h)] = cp
 # the same box cut from the h=ref mesh is not needed: the global rows are the whole chair
 
@@ -134,7 +161,8 @@ c = np.array([-0.205, -0.19, 0.42])
 for lab, d in (('below_front_left', (0.55, -0.7, -0.45)), ('above_front_left', (0.55, -0.7, 0.45))):
     # d points from the object toward the viewer; the rasteriser's z_c row is "toward the viewer"
     Rj = cam_dir((-d[0], -d[1], -d[2]) if False else d)
-    rr = FC.rasterise(Vj, Fj, Rj, c, 4300, 720, 2)
+    _Mj = FC.Mesh(Vj, Fj); _Ncj = FC.sheet_normals(_Mj, SHADING, SPLIT)
+    rr = FC.rasterise(_Mj.V, _Mj.F, Rj, c, 4300, 720, 2, shading=SHADING, Nc=_Ncj)   # Mesh renumbers vertices: V and F must both come from it
     img = FC.shade(rr)
     for col in (False, True):
         png(img, 'leg-seat joint %s h=%.2f mm' % (lab, 1000 * hj), '%s_joint_%s_%s.png' % (TAG, lab, 'colour' if col else 'clay'), col)

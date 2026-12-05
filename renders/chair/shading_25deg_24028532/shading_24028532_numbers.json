@@ -1,0 +1,49 @@
+{
+ "mesh": "/tmp/studio-toolbox/scripts/../renders/chair/measure_moulded_p6_4e40ffd5/mesh_h4.0mm.npz",
+ "mesh_hash": "24028532",
+ "h_mm": 4.0,
+ "split_deg": 25.0,
+ "hard_edges": 7130,
+ "edges": 431289,
+ "hard_fraction": 0.016531838280132348,
+ "window": {
+  "centre": [
+   -0.202,
+   -0.192,
+   0.425
+  ],
+  "dir": [
+   -0.5514910414426276,
+   -0.7520332383308558,
+   0.36097595439881075
+  ],
+  "px": 480,
+  "scale_px_per_m": 2800.0,
+  "width_mm": 171.42857142857142,
+  "ss": 2
+ },
+ "modes": {
+  "flat": {
+   "grazing": 0.0076,
+   "tonal_range": 140.0141114189366,
+   "visible_px": 177210,
+   "split_deg": null
+  },
+  "smooth": {
+   "grazing": 0.008,
+   "tonal_range": 142.50281117766767,
+   "visible_px": 177210,
+   "split_deg": 180.0,
+   "mean_abs_diff_from_flat": 1.2142550880723921,
+   "max_abs_diff_from_flat": 30.773301307215174
+  },
+  "split": {
+   "grazing": 0.0074,
+   "tonal_range": 141.48518403576188,
+   "visible_px": 177210,
+   "split_deg": 25.0,
+   "mean_abs_diff_from_flat": 1.1730534138999564,
+   "max_abs_diff_from_flat": 24.097758475201154
+  }
+ }
+}

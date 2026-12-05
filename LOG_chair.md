@@ -149,3 +149,52 @@ Dish, from the mesh with a window clear of the cove: seat top centre 442.05 mm, 
 The crease metric counts edges over a stated angle at a stated h; a smoothing split is the same quantity. If they are set differently the picture shows creases the metric does not count, or hides creases it does. So the split angle is taken from the same parameter the crease count uses (formcheck1.CREASE_DEG; chair_measure's THR is 25.0, so they already agree), both are printed on the sheet, and the hard-edge fraction in the picture is the metric's own number.
 Refinement (main): the split angle is a PER-SHEET declaration, not a global constant. It defaults to CREASE_DEG but takes the angle the exam's own crease figure is quoted at, and the sheet prints the angle it used. A crease metric at 10 deg counts edges that a 25 deg split smooths away, and the reader then sees a clean surface beside a count that says otherwise. Worked case to check: the tower's 6.5 deg corners are corner sampling rather than design and correctly smooth away at 25 deg; showing them needs a 6 deg split and a sheet that says so.
 Sheet title form: "shading split <angle> deg, N edges hard of M (f%)" - the same sentence as the metric, so a reader can check a crease against the count instead of taking either on trust.
+
+## Pass 10 - the shading flag, and a verdict that changed because the instrument changed
+
+SHADING. The flag is three states, not two: flat (face normals), smooth (every incident face blended), and smooth at a
+DECLARED split angle. `formcheck1.rasterise(..., shading=, Nc=)` takes corner normals from `sheet_normals()`, built once
+per mesh and reused by every view on a sheet; the split angle is a per-sheet declaration defaulting to CREASE_DEG and the
+sheet prints the angle it used with the count it leaves hard ("shading split 25 deg, 7161 edges hard of 430620 (1.66%)").
+Interpolation recomputes barycentrics from the WINNING triangle and the pixel centre after the z-buffer; carrying three
+barycentrics per candidate pixel would cost more memory than the z-buffer itself.
+
+Pins, core/test_shading.py (PASS): a flat plate renders identically in all three modes; one triangle with three different
+corner normals carries their exact average at the centroid pixel (err 1.1e-16, the interpolation pin); a cube at a 25 deg
+split is identical to flat (12 hard edges of 18 - the six diagonals of the two triangles per face are not edges of the
+shape) and at 120 deg identical to smooth; a sphere at a 25 deg split is identical to smooth (sharpest edge 14.9 deg);
+a shuffled sphere renders the same pixels (diff 2.8e-16).
+
+THREE MODES AT ONE WINDOW, one mesh (24028532, h=4.0 mm), one camera, one light, 171 mm across the front-left leg-seat
+cove (renders/chair/shading_25deg_24028532): flat grazing 0.8% tonal 140; smooth 0.8% / 143; split 0.8% / 141. Smooth
+against flat: mean 1.21 levels, max 31. Split against flat: mean 1.17, max 24. What the numbers do not say and the 3x
+strip does: the flat cove is a staircase of facets, smooth blurs the cove's throat into a soft lump, and split keeps the
+throat's hard edge as a crisp feature while blending the cove's own curvature. The staircase in the flat render is the
+"streaking" this log chased through redistance, splatting and dithering: it is facet shading, and no amount of dither
+was ever going to remove it.
+
+EVERY RENDER-DERIVED NUMBER MOVES WITH THE MODE. Grazing fraction and tonal range are computed from the shaded normals
+and the shaded pixels, so a figure from a flat sheet is not comparable with one from a split sheet. Pass 10 records both
+per view in numbers.json with that sentence beside them.
+
+THE VERDICT ROW CHANGED, AND NOT BECAUSE OF THE SHADING. Pass 10 prints resolution floor FAIL: thinnest opposed pair
+3.78 mm against a 4.0 mm cell (pass 9 printed PASS at 6.62 mm). Same mesh, same hash b5d41330. The instrument moved under
+it: commit 297e4a7 replaced "the two normals face each other" with "material lies between the two sheets". Re-measured
+myself at n=120000 samples: 2 pairs under one cell, and BOTH are corners, not walls. 3.858 mm at x -194, y +239, z 431 mm,
+between the seat underside (normal -z) and the back's front face (normal +y); 3.784 mm at x +219, y +191, z 2.4 mm,
+between the foot's outer face (normal +x) and its bottom face (normal -z). Both sit on a SHARP EDGE made by a plane cut
+(the foot clipped at z = 0, and the cove cut at the gate plane - gap 4's knife edge). Across a sharp edge two faces are
+arbitrarily close, and "material between" is true there, so the corrected test admits corners the antiparallel test
+rejected. The test needs the pair separated ALONG the surface normal (near-antiparallel faces), or corners will keep
+failing a wall test. Reported as a gap; the sheet keeps the FAIL it prints, because that is what the current instrument
+says, and a sheet may not print a verdict its instrument does not give.
+
+TOOLBOX BUG, FIXED. `component_roles(V, F, lab, comp_closed)` raised UnboundLocalError on the array form: V was only bound
+on the Mesh path, so every MULTI-COMPONENT mesh died inside Mesh(). A clipped local mesh at a 2.5 mm cell is two
+components where the 1 mm clip was one, which is how it surfaced. Pinned in core/test_component_roles.py (one component
+and two components, roles solid/solid, volumes 1e-3 and 2e-3 m3).
+
+GOTCHA, NOT A BUG. `Mesh(V, F)` renumbers vertices, so its `.F` is not the F you passed in. Pass `M.V` and `M.F` together
+to anything downstream (the rasteriser, corner normals) or the normals will be aligned to the wrong triangle ids. It cost
+an hour of chasing a phantom rasteriser fault: a brute-force reference built from the pre-Mesh arrays disagreed with the
+rasteriser on 766 of 4096 cube pixels, and the rasteriser was right.
