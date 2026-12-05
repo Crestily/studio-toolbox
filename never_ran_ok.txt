@@ -1,0 +1,10 @@
+# NAMED NEVER-RAN EXCEPTIONS: files whose unexecuted check sites are a known, counted, expiring debt.
+#
+# WHY THIS IS NOT expected_red.txt: a file registered there is expected to FAIL, and its rot check fails the gate the moment the file
+# passes. core/test_sheet1.py PASSES - 31 assertions execute - and is counted broken only by the never-ran rule, so it belongs here.
+# THE COUNT IS PINNED. Eleven unexecuted sites is the debt this repo has decided to carry; twelve is a new debt taken without anyone
+# deciding it, and the gate refuses an entry whose count is exceeded, as loudly as an expired one.
+# PRINTED ON EVERY RUN with its age and the days it has left, and it EXPIRES: one renewal with a reason, then the gate refuses it.
+#
+# path | count | the commit that made it fatal | the reason | who owns it | expires (YYYY-MM-DD) | renewed (0/1)
+core/test_sheet1.py | 11 | c5c926a | 11 of its 42 check sites never run (lines 120, 122, 129, 130, 144, 146, 148, 151, 164, 165, 166) while the file itself is GREEN with 31 assertions executed; c5c926a made an unexecuted check fatal and the count is identical on every run, so the sites are unreachable for the sheet this pin builds or a gap in the pin, and which of the two has not been established per site | toolbox | 2026-12-19 | 0

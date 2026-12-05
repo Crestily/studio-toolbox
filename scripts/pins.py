@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.join(ROOT, 'core'))
 import pinrun                     # instruments a pin file and counts its checks AS THEY EXECUTE
 SET_FILE = os.path.join(ROOT, 'scripts', 'pins.txt')
 RED_FILE = os.path.join(ROOT, 'expected_red.txt')
+NR_FILE = os.path.join(ROOT, 'never_ran_ok.txt')
 STATE_FILE = os.path.join(ROOT, 'scripts', 'pin_state.json')
 # PER FILE, and it must stay under the 120 s call window: a bound longer than the window it is measured in can never fire. This is
 # the bound that catches a SEAM regression - test_slab1_seam is 86 per cent of the gate's total and its cost varies 78 s to over
@@ -118,7 +119,8 @@ def scope_pins(pins, base):
         return pins, [], 'git could not report the change'
     if not ch:                                   # nothing changed: there is nothing to gate, and 90 s of pins would say nothing about it
         return [], pins, 'nothing changed against %s' % base
-    gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'core/pinrun.py', 'core/pin_count.py'}
+    gate_files = {'scripts/pins.py', 'scripts/pins.txt', 'expected_red.txt', 'never_ran_ok.txt', 'core/pinrun.py',
+                  'core/pin_count.py'}
     if ch & gate_files:
         return pins, [], 'the gate itself changed (%s)' % ', '.join(sorted(ch & gate_files))
     idx = _module_index()
@@ -181,7 +183,36 @@ def _entry_age_days(commit):
         return None
 
 
-def print_register(reg):
+def never_ran_ok():
+    """NAMED NEVER-RAN EXCEPTIONS: a file whose unexecuted check sites are a known, counted, expiring debt.
+
+    expected_red.txt is the wrong home for this. A file registered there is expected to FAIL, and its rot check fails the gate the
+    moment it passes - which is what happened to core/test_sheet1.py, which PASSES (31 assertions execute) and is counted broken only
+    by the never-ran rule. This register is for that case, and it PINS THE COUNT as well as the file: eleven unexecuted sites is the
+    debt this repo has decided to carry, and twelve is a new debt taken without anyone deciding it. A hole that grows past its entry
+    fails as loudly as an expired one.
+    """
+    if not os.path.exists(NR_FILE):
+        return {}
+    out = {}
+    for ln in open(NR_FILE):
+        ln = ln.split('#')[0].strip()
+        if not ln:
+            continue
+        f = [x.strip() for x in ln.split('|')]
+        if len(f) < 6:
+            raise SystemExit('never_ran_ok.txt: needs path | count | commit | reason | owner | expires(YYYY-MM-DD) [| renewed=0/1], '
+                             'got %r' % ln)
+        try:
+            _n = int(f[1])
+        except Exception:
+            raise SystemExit('never_ran_ok.txt: the second field must be the COUNT of unexecuted sites, got %r' % f[1])
+        out[f[0]] = dict(count=_n, commit=f[2], reason=f[3], owner=f[4], expires=f[5],
+                         renewed=(f[6] if len(f) > 6 else '0'))
+    return out
+
+
+def print_register(reg, title='EXPECTED RED'):
     """THE REGISTER IS PUBLIC DEBT, SO EVERY RUN PRINTS IT, green or red, with each entry's age and the days it has left.
 
     A hole behind a green light is only hidden when nobody sees the light being green. An entry that is not printed on a passing run
@@ -191,7 +222,7 @@ def print_register(reg):
     if not reg:
         return
     _mid = time.mktime(time.localtime()[:3] + (0, 0, 0, 0, 0, -1))
-    print('EXPECTED RED REGISTER (%d): every entry below is a hole behind a green light.' % len(reg), flush=True)
+    print('%s REGISTER (%d): every entry below is a hole behind a green light.' % (title, len(reg)), flush=True)
     _bad = []
     for _p, _e in sorted(reg.items()):
         _age = _entry_age_days(_e['commit'])
@@ -638,12 +669,14 @@ def main(argv):
         if a == '--scope':
             base = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith('--') else 'origin/main'
     reg = expected_red()
+    _nrok = never_ran_ok()
     pins = all_pins() if mode == 'all' else gate_set()
     # SCOPE FIRST, THEN THE PLAN. The plan described the FULL set while --check ran the SCOPED one: commit.sh printed "pin1~73s"
     # for a unit that then executed zero files in zero seconds, because the diff touched no pin. An estimate that describes a
     # different set from the one that runs is the same fault as a bound set from an assumption - the number and the thing it
     # describes live in different places. Scope is applied once, here, before any split, so plan and check see one set.
     print_register(expected_red())
+    print_register(never_ran_ok(), title='NEVER-RAN EXCEPTION')
     scope_note = ''
     scope_skipped = 0
     if base and mode != 'all':
@@ -774,8 +807,24 @@ def main(argv):
         # ZERO CHECK SITES AND NO NAMED EXCEPTION IS A REFUSAL, not a pass with a note: measured on a probe that executed nothing and
         # printed 0 assertions, the gate said "ALL OK, 1 FILES, 0 ASSERTIONS EXECUTED ... 1 not counted" and exited 0. A pass line over
         # a file the counter cannot see is the gate reporting its own silence. A NAMED exception (ZERO_SITE_OK) still passes.
-        if any(('NEVER RAN' in q) or ('ZERO ASSERTIONS' in q) or ('no "ASSERTIONS EXECUTED' in q) or ('ZERO check sites' in q)
-               for q in (r.get('problems') or [])):
+        _broken_now = any(('NEVER RAN' in q) or ('ZERO ASSERTIONS' in q) or ('no "ASSERTIONS EXECUTED' in q) or ('ZERO check sites' in q)
+                          for q in (r.get('problems') or []))
+        if _broken_now:
+            _nr = None
+            for _q in (r.get('problems') or []):
+                _m = re.match(r'^(\d+) of (\d+) check site\(s\) NEVER RAN', _q)
+                if _m:
+                    _nr = (int(_m.group(1)), int(_m.group(2)))
+            if _nr and rel in _nrok:
+                _want = int(_nrok[rel]['count'])
+                if _nr[0] <= _want:
+                    print('%-34s %-7s %6.2fs  NEVER-RAN EXCEPTION: %d of %d site(s) unexecuted, registered at %d - owner %s, expires %s'
+                          % (rel, r['status'], r['seconds'], _nr[0], _nr[1], _want, _nrok[rel]['owner'], _nrok[rel]['expires']))
+                    _broken_now = False
+                else:
+                    print('%-34s %-7s %6.2fs  <-- NEVER-RAN EXCEPTION EXCEEDED: %d of %d site(s) unexecuted against %d registered. '
+                          'The hole GREW: a new unexecuted site is a debt nobody decided to take' % (rel, r['status'], r['seconds'], _nr[0], _nr[1], _want))
+        if _broken_now:
             broken.append(rel)
         was = state.get('pins', {}).get(rel, {}).get('status')
         flag = ''

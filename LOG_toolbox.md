@@ -1879,3 +1879,21 @@ on it.
 
 QUEUE (ahead of anything cosmetic): give the eleven sheet1 sites their conditions so they execute, and delete the expected_red line in
 the same commit. Until then the register carries it, and every run prints it.
+
+## A named never-ran exception, with the count pinned (2026-12-05, 01:22)
+
+The register was the wrong home for sheet1 and the rot check said so: expected_red.txt is for tests that FAIL, and sheet1 PASSES (31
+assertions execute) while the never-ran rule counts it broken. So a second register, never_ran_ok.txt, for exactly that case, with the
+parent's conditions and one more of his:
+
+  path | count | the commit that made it fatal | the reason | owner | expires | renewed
+
+THE COUNT IS PINNED. Eleven unexecuted sites is the debt this repo carries; twelve is a new debt nobody decided, and an entry whose
+count is exceeded fails as loudly as an expired one. Printed on every run with its age and the days left, expiring after one renewal,
+same as the expected-red register. A change to either register file puts every pin in scope, so a register edit cannot ride in unseen.
+
+Proved both directions in a fresh clone with a one-pin gate set: registered 10 against an actual 11 printed "NEVER-RAN EXCEPTION
+EXCEEDED: 11 of 42 site(s) unexecuted against 10 registered. The hole GREW" and exited 1 with the file counted broken; registered 11
+against an actual 11 printed the exception line and finished ALL OK, 31 ASSERTIONS EXECUTED.
+
+QUEUE: the eleven sites are mine and come before anything cosmetic; the line comes out in the same commit that fixes them.
