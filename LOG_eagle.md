@@ -2400,3 +2400,34 @@ Six of six INSIDE, against five of six OUTSIDE before. Plate 394 V 784 F, chi +2
 Its half-thickness now comes from the envelope (half_z minus one cell, clamped) instead of being a constant, so it is a
 few millimetres thick along most of the tail rather than an 11-18 mm blade. The build is unchanged at 17,606 V 35,028 F
 with the same two shoulder pinches, and the render now shows the plate inside the fan rather than above it.
+
+## The humerus root buried, and the pinches move again (Saturday 5 December, 01:17)
+
+Burying the humerus root 26 mm inside the trunk, the way the tail plate's root was buried:
+
+  before   pinches 2, both at (-0.087, +-0.03, +0.325), body chi +0
+           shoulder dihedral median 4.5 deg, p99 78.3, max 167.7, 90 face pairs above 60 deg
+  after    pinches at (-0.030, -0.249, +0.364), (-0.029, +0.247, +0.364), (+0.121, -0.066, ...) - the SHOULDER PAIR
+           IS GONE and the count did not fall; body chi -2
+           shoulder dihedral median 4.2 deg, p99 73.4, max 176.9, 78 face pairs above 60 deg
+
+So the burial worked at the address it was aimed at and the fault relocated to the wing at mid-span (y +-0.25) and to
+the neck, exactly the signature the tail's own fix showed when the tail's eleven moved to the shoulder. A marginal
+improvement in the crease with a slightly WORSE maximum fold: 176.9 deg, which is a fold and not a crease.
+
+RULE, third time at a third address: BURYING A ROOT FIXES THE ADDRESS IT IS AIMED AT AND REVEALS THE NEXT ONE. That is
+useful, not disappointing - each burial converts an unnameable fault into a named address - but it means the pinch count
+is the wrong measure of progress and the addresses are the right one.
+
+## The blend guard, resolved per joint (Saturday 5 December, 01:17)
+
+core/skin1.py now prints, after the joints are built:
+
+  blend guard: 19 joints, fillet = 0.75 x the smaller joint radius; 9 of 19 have a fillet below half a cell or
+  switched off by the gate at h 13.00 mm - EXPECT A CREASE THERE: skull-beakLower 5.62 mm = 0.43 cells,
+  skull-browR 2.40 mm = 0.18 cells, skull-browL 2.40 mm = 0.18 cells, skull-ringR 3.60 mm = 0.28 cells,
+  skull-ringL 3.60 mm = 0.28 cells, humerusR-forearmR 10.41 mm = 0.80 cells GATED OFF
+
+It prints in mm AND in cells so the next body inherits the rule rather than a number, and it names the joints that are
+gated off - a joint with no fillet at all is a crease by construction. Not used to change any value: the fold at the
+shoulder is not a fillet problem and melting the anatomy to pass a topology test is the worst trade available.

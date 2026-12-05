@@ -467,8 +467,13 @@ def bones():
             # superellipse of the same half-sizes because joints, fillets and nominal_area read it.
             CH = WING_CHORD
             for nm, par, c0, c1, k0, k1, ctrl in (
+                    # THE HUMERUS ROOT IS BURIED, not laid against the trunk. Laid against it, the joint pinched at
+                    # two vertices and the shoulder measured a p99 dihedral of 78 deg with a 168 deg fold - a crease
+                    # sharper than the cell, which no blend radius removes. The tail plate taught the same lesson:
+                    # bury the root by two cells and the cap disappears inside the body.
                     ('humerus', 'trunk', CH[0], CH[1], 0.17, 0.15,
-                     [sh, 0.5 * (sh + el) + np.array([0, 0, 0.006]), el]),
+                     [sh - 0.026 * (el - sh) / max(float(np.linalg.norm(el - sh)), 1e-12),
+                      0.5 * (sh + el) + np.array([0, 0, 0.006]), el]),
                     ('forearm', 'humerus' + sfx, CH[1], CH[2], 0.15, 0.12,
                      [el, 0.5 * (el + wr) + np.array([0.004, 0, 0.004]), wr]),
                     ('hand', 'forearm' + sfx, CH[2], CH[3], 0.12, 0.09, [wr, hd])):
