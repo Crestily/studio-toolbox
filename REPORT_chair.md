@@ -124,7 +124,7 @@ The dish contour was identified by area, not by eye: at z = 0.443 m the plan sec
 1. fillet_union flares and bumps where a part ends inside another, or at the end of a crease curve: 22 mm each side at r = 75 mm. A gate is needed, and there is no gated fillet.
 2. shell_offset and thin_shell take a scalar only. The wall as a function of position works as a field expression, and a two-sided wall carries at most (t - core)/2 of the local thickness; that budget is now a refusal (offset1.wall_budget) with both numbers.
 3. A field offset is a distance only where |grad| = 1, so a wall declared as a field offset is not the declared thickness under blends. The re-distanced field fixes it (coves went 4.4 and 4.6 mm to 12.02 and 12.06 median). This is now a statement about the composition operators rather than about one feature: it has TWO sites on this one object, the cove and the seat pan, and at the pan it shows as a tessellation-scale ripple because the surface-nets vertex, the mean of the edge crossings, is unbiased only where |grad| = 1.
-4. No fade-gated fillet: the gap above. Merged with the 90 deg leg-seat edge, which is the same fault seen at the leg.
+4. No fade-gated fillet: the gap above, seen a second time at the leg, where the same gate problem leaves a 90 deg leg-seat edge. Gaps 1 and 4 are ONE fault with TWO sites, which is what makes it a property of the operator rather than of the moulding - exactly as gap 3 has two sites at the cove and the pan.
 5. mesh_extract is one dense grid, so a fine cell over the whole chair is out of reach. The seat rear corner and the leg foot can only be verified at a local 1 mm cell, where they read 11.25 and 11.00 mm minimum with medians of 12.00 and 12.28.
 
 ## Toolbox findings from this exam
