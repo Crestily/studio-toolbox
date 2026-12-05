@@ -3738,3 +3738,28 @@ are also a classification question. Both remaining faults may be one suspect.
 AND THE 189-LOOP'S STRUCTURE, measured: it is a NETWORK, not a seam and not a rim. Vertex degrees inside the component: 91 of degree 2, 37 of
 degree 4, 2 of degree 6, 2 of degree 18. A closed curve around an opening is all degree 2; two parallel chains sewn at their ends give two
 junctions. This has 41 junction vertices. Whole mesh: 231 edges, 168 vertices, degrees {2: 121, 4: 43, 6: 2, 18: 2}.
+
+## 12:28 AM - THE DEFECT REPORT SENTENCE, FINAL FORM
+
+A PERFECT OPERAND GOES IN AND A DAMAGED BODY COMES OUT IN THREE DISTINGUISHABLE WAYS, TWO OF WHICH THE REPAIR WAS HIDING, AND THE TWO WORST
+JUNCTIONS IN THE RESULT SIT EXACTLY ON THE CUTTER'S OWN HEAD PLANE.
+
+The three, by size and by what they say:
+  1. A 31-metre seam: 189 boundary edges in one connected network with 41 junction vertices (degrees {2:91, 4:37, 6:2, 18:2}), at the cut's
+     level, anchored at two degree-18 hubs at z = 33.6000 exactly - the cutter's head plane - at opposite ends of the run.
+  2. Six 6-edge loops, every one exactly on a stone plane, at the cutter's floor and head heights 32.42 and 33.53, 0.51 m across: the pinned
+     coplanar-contact defect at scale, 24 edges.
+  3. Two 3-edge loops at (19.78,-9.19,0.56) and (-0.16,17.33,95.24), 0.76 m and 3.72 m from the nearest cutter plane, the second 62 m above
+     the cut: holes in geometry the cutter never touches.
+
+WHAT IS KILLED BY CONTROL: the post-repair area filter (nothing in the operand is within ten orders of magnitude of its threshold), the
+global weld (zero vertex pairs closer than tol in 180002 vertices), the broad-phase pairing (zero of 534 paired vertices more than 0.5 m
+outside the cutter's box).
+
+WHAT IS LEFT: CLASSIFICATION, in one of two shapes that must be told apart before any fix - a per-face sign test with an undefined answer on
+the surface (the hubs are exactly that case, and the fix is a tie-break applied consistently to every face at the vertex), or a propagated
+inside/outside label where one mis-seeded patch flips a distant region (which is the only shape that explains a 3-edge hole 62 m away with
+clean pairs, no weld and a perfect operand).
+
+Also on the record: the boolean makes 225 boundary edges and the repair closes 192 of them to a floor of 33. The "33" quoted all night was
+the repair's residual, never the boolean's output, and the repair's 192 includes holes the boolean made far from the cut.
