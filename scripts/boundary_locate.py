@@ -10,7 +10,7 @@ if __name__=='__main__':
     def spy(f,b,*a,**k): rec['o']=np.array(b,float); return orig(f,b,*a,**k)
     core12.mesh_extract=spy
     h=float(sys.argv[1]); th=float(sys.argv[2]); fx=float(sys.argv[3]) if len(sys.argv)>3 else 0.0
-    S.LEAF_THICK=th; base=S.leaf('lower',fold=False)
+    S.LEAF_THICK=th; S.LEAF_SCALLOP=float(sys.argv[4]) if len(sys.argv)>4 else S.LEAF_SCALLOP; base=S.leaf('lower',fold=False)
     g=lambda P: base(np.asarray(P,float)); d=np.array([fx*h,fx*h*0.5,0.0]); g.bmin=base.bmin-d; g.bmax=base.bmax.copy()
     V,F=mass1.fillet_fuse([g],[0.012],h=h)
     b,nm=boundary_edges(V,F)
