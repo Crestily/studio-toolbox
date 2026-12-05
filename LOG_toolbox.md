@@ -580,3 +580,13 @@ the measure scale-invariant - a deviation is a property of the SHAPE, not of the
 so "of min(w,h)" now means the section's real size.
 LAW, from main: A FIX CAN RE-CREATE THE FAULT IT FIXED, IN THE PLACE THE FIX CREATED. Any gate introduced to bound a search has at
 least two sides and each needs its own argument; the proof that both are right is that the two forms agree to the last digit.
+
+## 17:00 - the cone gate + golden search is the DEFAULT, and the eagle exam's regression is gone
+Measured by me, same scene, same cells, cap path on, STAGE=5 (the whole bird):
+  EH=0.006   dome 41.0 s   cone 46.0 s      (it was over 115 s on the first, ungated search)
+  EH=0.01    cone 20.0 s                     (was over 115 s)
+So the regression is 1.12x the dome at EH=0.006 and nothing at EH=0.01, against 2.9x before. The field is identical to the shipped
+search on every grid the pin compares (75,395 and 19,471 points, 0.000000 mm, 0 sign flips), which is what makes this a fix and
+not a change. SWEEP_TIP_SEARCH now defaults to 'cone'; SWEEP_TIP=full restores the old search for an A/B.
+The residue is stated rather than chased: 14 outline evaluations per gated point against the dome's closed form. That is the honest
+1.1x, and it buys a cap that follows the section instead of its bounding box.
