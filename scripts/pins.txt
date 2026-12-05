@@ -127,9 +127,12 @@ core/test_multires4.py    # 17.0 s: Phase 3 level 3, the carrier the six-sample 
 core/test_form1.py                 # 29 s with the mesh fixtures current (105 s if the pair has to be rebuilt): the mass library own pin, and the resolution floor vocabulary control - a spacing above half the threshold must answer UNPROVEN. This file was outside the gate when 1acaf8c replaced form1.py with a print script and broke eight consumers.
 core/test_aniso_ratio.py  # 5 s: anisotropic engine ratio as a MEAN over 8 seeds on the mesh, stacked-isotropic control, separation > 1.8,
                           # instrument on axial (0.5%) and oblique (mean 3%) content, 2 samples-per-wavelength refusal (aniso_measure).
-core/test_kinem1.py  # whole file about 110 s (56 checks); SCHEDULED AS THREE PHASE ITEMS (::a 34 s, ::b 26 s, ::c 50 s) because one unit of that size cannot
-                     # report inside the window. Phases measured alone 34.2 / 25.6 / 50 s, 37 + 17 + 2 checks; the sum of the phases is the whole file and
-                     # the union is proven (sorted check names of a, b, c equal the single run exactly, none in two phases, no FAIL). Kinematic assembly +
+core/test_kinem1.py  # whole file about 190 s (65 checks) on THIS box, so it is only pushable phased: SCHEDULED AS FOUR PHASE ITEMS (::a 52 s, ::b 39 s, ::c 42 s,
+                     # ::d 31 s) because one unit of that size cannot report inside the window. BOX NAMED: 1 core, load 0.1 to 0.9 (the run itself), measured
+                     # alone 2:29-2:33 PM Dec 5, a/b/c/d = 51.8 / 38.7 / 42.0 / 30.7 s, 46 + 17 + 1 + 1 checks. An earlier box measured the same code at about
+                     # 1.5x less (34 / 26 / 50 for a/b/c-before-the-split); a figure with no box beside it is not a figure. c = F8 clear run, d = F8 negative
+                     # control (the control stays in a pin and fires on every pass). The union is proven (sorted check names of a, b, c, d = the 54 of the first
+                     # single run + F8 x 2 + G1b + I1-I8 = 65, none missing, none in two phases, no FAIL). Kinematic assembly +
                      # continuous collision detection. The reference (dense sampled poses judged by bool1.inside) is validated against closed forms BEFORE it
                      # judges, and at 10 poses it MISSES the tunnelling plate on purpose. CCD vs closed form 0.399960/0.4, 0.377186/0.377266, 0.528990/0.529;
                      # certificate sharp at 2 x tol and hits at 0.5 x tol; tree distance == brute force; reach bound; profile certificate; chair joints on

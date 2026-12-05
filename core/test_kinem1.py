@@ -29,12 +29,12 @@ import bool1                            # noqa: E402
 import kinem1 as K                      # noqa: E402
 
 PASS = []
-# STUDIO_KINEM_PHASE=a|b|c runs one phase, unset runs both in the original order. Phase b is section F (the chair joints, about half
+# STUDIO_KINEM_PHASE=a|b|c|d runs one phase, unset runs everything in the original order (c = F8 clear run, d = F8 negative control). Phase b is section F (the chair joints, about half
 # the cost); phase a is everything else. The check sites are unchanged; the pin passes only when both phases ran green on one tree
 # (see the PHASED patch in LOG_kinem.md), because a phase that did not run is not a pass.
 PHASE = os.environ.get('STUDIO_KINEM_PHASE', 'all').strip().lower() or 'all'
-if PHASE not in ('all', 'a', 'b', 'c'):
-    raise SystemExit('STUDIO_KINEM_PHASE must be a, b, c or unset (all), not %r' % PHASE)
+if PHASE not in ('all', 'a', 'b', 'c', 'd'):
+    raise SystemExit('STUDIO_KINEM_PHASE must be a, b, c, d or unset (all), not %r' % PHASE)
 RNG = np.random.default_rng(7)
 
 
@@ -255,7 +255,7 @@ if PHASE in ('all', 'a'):
     chk('E at least one pair collides and at least one is clear (the test discriminates)',
         any(v['hit'] for v in rc.values()) and not all(v['hit'] for v in rc.values()))
 
-if PHASE in ('all', 'b', 'c'):
+if PHASE in ('all', 'b', 'c', 'd'):
     # ============================================================================ F. the chair joints
     print('--- F. chair joints (proxy bodies at chair dimensions, metres)')
     CHAIR = dict(hub_r=0.06, hub_z=(0.10, 0.20), arm_len=0.30, arm_t=0.03, n_arms=5,
@@ -323,9 +323,9 @@ if PHASE in ('all', 'b', 'c'):
 
     tC = time.time()
     chair = build_chair(CHAIR['travel'])
-    if PHASE != 'c': chk('F0 every chair body is a closed manifold solid', all(solid(chair.bodies[b]) for b in chair.bodies),
+    if PHASE not in ('c', 'd'): chk('F0 every chair body is a closed manifold solid', all(solid(chair.bodies[b]) for b in chair.bodies),
         str([b for b in chair.bodies if not solid(chair.bodies[b])]))
-    if PHASE != 'c': chk('F1 chair dof: 1 height + 1 seat + 5 swivel + 5 roll = 12', chair.dof() == 12, 'dof=%d' % chair.dof())
+    if PHASE not in ('c', 'd'): chk('F1 chair dof: 1 height + 1 seat + 5 swivel + 5 roll = 12', chair.dof() == 12, 'dof=%d' % chair.dof())
     chair.check_connected()
     # the pairs a person would ask about: every body pair that can move relative to the other
     names = list(chair.bodies)
@@ -335,7 +335,7 @@ if PHASE in ('all', 'b', 'c'):
             a, b = names[i], names[j]
             if set(chair.chain(a)) ^ set(chair.chain(b)):
                 pairs.append((a, b))
-    if PHASE != 'c': chk('F2 pair set built from the joint chains (static-static pairs cannot change and are excluded)', len(pairs) > 20, '%d pairs' % len(pairs))
+    if PHASE not in ('c', 'd'): chk('F2 pair set built from the joint chains (static-static pairs cannot change and are excluded)', len(pairs) > 20, '%d pairs' % len(pairs))
 
     if PHASE in ('all', 'b'):
         # F3 height travel: full stroke, all pairs
@@ -398,7 +398,7 @@ if PHASE in ('all', 'b', 'c'):
             ok = (rc[p]['hit'] == (rf is not None)) and (not rc[p]['hit'] or abs(rc[p]['t'] - rf) <= 1 / 90 + 1e-9)
             chk('F7 %s/%s: CCD agrees with the validated reference' % p, ok, 'ccd t=%s ref t=%s' % (rc[p]['t'], rf))
 
-    if PHASE in ('all', 'c'):
+    if PHASE in ('all', 'c', 'd'):
         # F8 COMBINED motion (the way a chair is actually used): height, seat rotation, every swivel and every roll turn at the SAME time on
         # each straight segment (2 per turn, a half turn each). Clear at the design tolerance, AND a NEGATIVE control on the same path: with tol
         # raised above the rest gaps the contacts must come back at t = 0 on exactly the pairs whose rest distance is below that tol (found
@@ -407,19 +407,21 @@ if PHASE in ('all', 'b', 'c'):
         qc = [dict({j: 2 * np.pi * s / 2 for j in allq}, height=CHAIR['travel'] * s / 2) for s in range(3)]
         rest_d = {p: K.mesh_distance(chair.bodies[p[0]], chair.bodies[p[1]]) for p in pairs}
         near = [p for p in pairs if rest_d[p] < 0.10]      # the pairs that can matter: within 10 cm at rest (the full set costs about 3x more)
-        tF8 = time.time()
-        rcb = K.ccd_path(chair, near, qc, tol=1e-3)
-        print('   F8 clear run %.1f s over %d of %d pairs (rest distance < 100 mm)' % (time.time() - tF8, len(near), len(pairs)))
-        badc = [p for p, v in rcb.items() if v['hit']]
-        chk('F8 combined motion (height + seat + all swivels + all rolls at once, 2 segments), the %d pairs within 100 mm at rest: no contact, certified >= 1 mm' % len(near), not badc, 'hits=%s' % badc)
-        TOLN = 0.012
-        want = sorted(p for p in near if rest_d[p] < TOLN)
-        tF8 = time.time()
-        rcn = K.ccd_path(chair, near, qc, tol=TOLN)
-        print('   F8 control run %.1f s' % (time.time() - tF8))
-        got = sorted(p for p, v in rcn.items() if v['hit'])
-        chk('F8 negative control: tol %.0f mm on the same combined path reports contact at t = 0 on exactly the pairs closer than that at rest' % (TOLN * 1000),
-            len(want) > 0 and got == want and all(rcn[p]['t_global'] == 0.0 for p in got), 'want=%s got=%s' % (want, got))
+        if PHASE in ('all', 'c'):          # phase c: the clear run
+            tF8 = time.time()
+            rcb = K.ccd_path(chair, near, qc, tol=1e-3)
+            print('   F8 clear run %.1f s over %d of %d pairs (rest distance < 100 mm)' % (time.time() - tF8, len(near), len(pairs)))
+            badc = [p for p, v in rcb.items() if v['hit']]
+            chk('F8 combined motion (height + seat + all swivels + all rolls at once, 2 segments), the %d pairs within 100 mm at rest: no contact, certified >= 1 mm' % len(near), not badc, 'hits=%s' % badc)
+        if PHASE in ('all', 'd'):          # phase d: the negative control, the same path with the tolerance raised
+            TOLN = 0.012
+            want = sorted(p for p in near if rest_d[p] < TOLN)
+            tF8 = time.time()
+            rcn = K.ccd_path(chair, near, qc, tol=TOLN)
+            print('   F8 control run %.1f s' % (time.time() - tF8))
+            got = sorted(p for p, v in rcn.items() if v['hit'])
+            chk('F8 negative control: tol %.0f mm on the same combined path reports contact at t = 0 on exactly the pairs closer than that at rest' % (TOLN * 1000),
+                len(want) > 0 and got == want and all(rcn[p]['t_global'] == 0.0 for p in got), 'want=%s got=%s' % (want, got))
 
 
 if PHASE in ('all', 'a'):

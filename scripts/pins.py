@@ -894,9 +894,9 @@ PHASED = {
     # examines: a = the meshes and the three analyse calls, b = the resolution floor, the capsule and self-intersection. Same file,
     # same one assertion site; the all-mode run and the union of the phases make exactly the same 32 verdicts.
     'core/test_formcheck1.py': ('STUDIO_FC1_PHASE', ('a', 'b')),
-    # kinem1: a = sections A-E, G, H (37 checks), b = F chair joints on proxies (17), c = F8 combined motion + negative control (2). The union of the
-    # three phases makes exactly the single run's check names plus the two F8 checks, none in two phases (proven by comm on the sorted names).
-    'core/test_kinem1.py': ('STUDIO_KINEM_PHASE', ('a', 'b', 'c')),
+    # kinem1: a = sections A-E, G, H, I (46 checks), b = F chair joints on proxies (17), c = F8 combined clear run (1), d = F8 negative control (1). The union
+    # of the four phases makes exactly the first single run's 54 check names plus F8 x 2, G1b and I1-I8 (65), none in two phases (comm on the sorted names).
+    'core/test_kinem1.py': ('STUDIO_KINEM_PHASE', ('a', 'b', 'c', 'd')),
 }
 
 
