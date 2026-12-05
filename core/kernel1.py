@@ -793,9 +793,10 @@ def sweep_profile(P, N, B, section, scale=None, twist=None, samples=1, caps='bot
     for i in (0, n - 1):
         sc = _call(scale, i, n, 1.0)
         if np.ndim(sc) == 0 and float(sc) == 0.0:
-            raise ValueError('kernel1.sweep_profile: the scale is 0 at station %d, which collapses the section to a ring '
-                             'of coincident vertices and zero-area faces. A body that ends in a point is kernel1.tube() '
-                             '(core/sweep1.sweep_tube), which makes the tip ONE vertex in a fan.' % i)
+            raise ValueError('kernel1.sweep_profile: the scale is 0 at station %d. Measured, not a style rule: that '
+                             'collapses a 24-point section into 24 coincident-but-distinct vertices and the skin to the '
+                             'previous ring into 48 faces of exactly zero area. A body that ends in a POINT is '
+                             'kernel1.tube() (core/sweep1.sweep_tube), which makes the tip ONE vertex met by a fan.' % i)
     rings = []
     for i in range(n):
         sc = _call(scale, i, n, 1.0)
@@ -923,7 +924,18 @@ class SweptSurface(Surface):
         nu = self.n if nu is None else int(nu)
         us = np.linspace(u0, u1, nu)
         vs = np.linspace(0.0, 1.0, nv, endpoint=not self.closed_section)
-        return np.array([[self._fn(u, v) for v in vs] for u in us])
+        R = np.array([[self._fn(u, v) for v in vs] for u in us])
+        # A COLLAPSED SECTION IS REFUSED HERE TOO. curve_to_surface is the other path that carries a section along a
+        # curve, so a section that closes to a point must fail the same way sweep_profile does rather than quietly
+        # producing a row of coincident vertices and zero-area faces. A body that ends in a point is tube().
+        spread = np.linalg.norm(R - R.mean(axis=1, keepdims=True), axis=2).max(axis=1)
+        big = float(spread.max()) if len(spread) else 0.0
+        if big > 0.0 and float(spread.min()) <= 1e-12 * big:
+            i = int(np.argmin(spread))
+            raise ValueError('SweptSurface.rings: the section collapses to a point at u=%.6g (extent %.3e against %.3e '
+                             'elsewhere). A body that ends in a POINT is kernel1.tube() (core/sweep1.sweep_tube), whose '
+                             'zero-radius station is ONE vertex met by a fan.' % (us[i], float(spread.min()), big))
+        return R
 
     def mesh(self, u0=0.0, u1=1.0, nu=None, nv=48, caps='auto'):
         """Skin a u-range of the surface. A closed section with caps at both ends is a solid; an open section is a sheet
