@@ -2342,3 +2342,44 @@ constructed points, so a real corner is being filled - and it does NOT identify 
 just outside it, so that one reading is on probation and is named as such. And the band is a box in x and z, not a
 surface: 310 of 651 stations have material at root 1.0 against 156 at 0.45, so the two rows are minima over
 DIFFERENT sets of stations and the counts are printed beside them for exactly that reason.
+
+## 2026-12-04 20:28 - The other axis: the knee's bulb is a ball and the hock's is not
+
+knob1 measured the mid-leg joints ACROSS (y) only. A fillet is a ball around the corner, so if the added material
+is the fillet's it should add the same to both axes, and if it is the sections' it need not. `core/knee2.py`
+measures FORE-AFT (x) at the same z stations on the same limb, taking the limb's axis y at each z as the centre of
+the across span measured there rather than at a guessed y. Same one knob: FILLET 0.75 against 0.0 (exactly
+min(a, b), no added material).
+
+**Foreleg, joint z 0.855, rho 37.5 mm** (mm):
+
+| z | across 0.75 | across 0.0 | fore-aft 0.75 | fore-aft 0.0 | fa excess | ac excess |
+|---|---|---|---|---|---|---|
+| 820 | 114.0 | 110.0 | 116.0 | 112.0 | +4.0 | +4.0 |
+| 840 | 116.0 | 108.0 | 116.0 | 108.0 | +8.0 | +8.0 |
+| 860 | 116.0 | 106.0 | 116.0 | 106.0 | +10.0 | +10.0 |
+| 880 | 112.0 | 104.0 | 112.0 | 104.0 | +8.0 | +8.0 |
+| 900 | 110.0 | 108.0 | 110.0 | 108.0 | +2.0 | +2.0 |
+
+**Hindleg, joint z 0.700, rho 36.0 mm** (mm): across 118.0 -> 104.0 at the joint (excess +14.0) and fore-aft
+88.0 -> 88.0 (excess **+0.0**) at every station from 580 to 760.
+
+**The prediction, and what it did.** P1 (fore-aft local max at 0.75, gone at 0.0): HELD at the knee, yes at 0.75
+and no at 0.0. At the hock there is no fore-aft local max at either setting, so the prediction is not so much
+refuted as inapplicable there. P2 (the fore-aft excess within 30 per cent of the across excess): HELD EXACTLY at
+the knee, ratio 1.00, and REFUTED AT ZERO at the hock, ratio 0.00. P3 (the flanking fore-aft widths 60 mm above
+and below do not move): HELD at both joints, 112.0 / 112.0 at the knee and 100.0 / 84.0 at the hock at both
+settings.
+
+**What that says.** At the knee the added material is the same in both axes to the millimetre, station by
+station - a ball, which is what a fillet is. At the hock the fillet adds 14 mm across and nothing at all
+fore-aft: the bulb there is LATERAL. A lateral-only widening is invisible in a side view and shows only as a
+silhouette width, so "the hock has a bulb" and "the hock has a bulb in profile" are different claims and only the
+first is true. The knee's 116 mm is not a bulb at all in the sense the defect was written: at FILLET 0.0 the knee
+is 106 mm and its own sections are the local max, so the 10 mm is the fillet's and the shape under it is a knee.
+
+**Two absences that are absences of subject, not results.** Above z 0.76 the hindleg sweep at a fixed x -0.550
+finds no material at all (nan in every column): the tibia goes up and back, so the fixed x leaves the limb. And
+on the foreleg above z 0.94 the numbers 202-218 across are the trunk, not the leg - the fore-aft excesses of
++30, +46, +66 there are the body's section against the leg's, and they are in this table only because the z range
+was not cut at the limb. Neither row is a measurement of a joint.
