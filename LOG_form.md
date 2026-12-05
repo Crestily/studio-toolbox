@@ -1492,6 +1492,12 @@ each trim. If no trim closes the gap it REFUSES to render. Tonight it trimmed th
 "panelized" in the BODY line, and "panelized shell:" to "gap". Measured after: FITS, widest footer line x=1895 of 1920, 24 px
 clear, third line 1099.
 
+THE TRIM ORDER WAS WRONG ON THE FIRST PASS AND THE SHEET SHOWED IT. Cutting in list order removed ring 75%'s parenthetical -
+the only text on the sheet that says WHY that number is off - while the sentence-labelling prefix "panelized shell:" survived.
+A verdict word with its reason trimmed away is the exact failure this sheet was built to avoid, so the order now goes
+LAST-CLASS-FIRST: prefixes and duplicates of the title go before anything that carries a reason. Re-run: one trim fires
+("panelized shell:" -> "gap"), the parenthetical stays, FITS at x=1895 with 24 px clear.
+
 AND THE FIRST FIX WAS A SENTENCE NOBODY NEEDED. The footer repeated the verdict line in a longer form ("FOLD-BACKS UNPROVEN:
 0/0/0/0 vs 22/18/17/21...") on a sheet whose verdict line already says "fold-backs UNPROVEN". Cutting it was the right first
 move and I went the other way: shortened it, which moved the wrap and clipped again.

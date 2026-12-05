@@ -669,8 +669,12 @@ if _PH:
                     # accepted 1908 of ink and rejected 1914, so the limit for a getlength is about seven pixels below 1900.
     _full = _vline + '   [' + K.units_line(H, M.edge_median) + ']' + (('   ' + footer) if footer else '')
     print('FOOTER fit: %d lines, widest %d px against a %d px limit' % (len(textwrap.wrap(_full, _fw)), _wid(_full), _LIMIT))
-    for _a, _b in [(' (station picks a neighbour)', ''), ('this panelized envelope only', 'this envelope only'),
-                   ('panelized shell: gap', 'gap'), ('; 4 seams (3 ring, 1 open)', ''),
+    # THE TRIM ORDER IS A JUDGEMENT AND IT GOES LAST-CLASS-FIRST: the sentence-labelling prefix ("panelized shell:") and the
+    # duplicate of the title go before anything that carries a REASON. The first order cut ring 75%'s parenthetical, which is
+    # the only thing on the sheet that says WHY that number is off - a verdict word with its reason removed is the failure
+    # this sheet was built to avoid.
+    for _a, _b in [('panelized shell: gap', 'gap'), ('this panelized envelope only', 'this envelope only'),
+                   ('; 4 seams (3 ring, 1 open)', ''), (' (station picks a neighbour)', ''),
                    ('LOWER BOUND, EXACT: ', 'EXACT LOWER BOUND: '), ('AT MOST ', 'at most ')]:
         if _wid(_full) <= _LIMIT:
             break

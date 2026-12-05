@@ -2383,3 +2383,45 @@ finds no material at all (nan in every column): the tibia goes up and back, so t
 on the foreleg above z 0.94 the numbers 202-218 across are the trunk, not the leg - the fore-aft excesses of
 +30, +46, +66 there are the body's section against the leg's, and they are in this table only because the z range
 was not cut at the limb. Neither row is a measurement of a joint.
+
+## 2026-12-04 20:31 - Defect entry 4: the withers notch is not a dip in the top line, it is already filled
+
+Entry 4 as written: "Where the neck leaves the body there is a deep concave dip on the top line, and the neck reads
+as a tube socketed into the barrel rather than as a continuation of it. Visible as a hard change of direction in
+the silhouette at the shoulder."
+
+Instrument: `core/withers1.py`, the top line - the outermost z where the field is inside - every 10 mm in x from
+0.400 to 1.000, at FILLET 0.75 against 0.0. No mesh, no cell size. **A first run read it at y = 0 and I caught it
+before the numbers were used: the mid-plane is not the silhouette**, and a side view shows the outermost z over
+all y. The file was changed to take the maximum over nine y from -0.100 to +0.100, and the answer did not move: the
+two runs print the same profile to the millimetre at every station, so at this body the mid-plane top line IS the
+silhouette's. Both readings are in this entry for that reason.
+
+| x mm | top line 0.75 | top line 0.0 | difference |
+|---|---|---|---|
+| 400 | 1588.0 | 1582.0 | +6.0 |
+| 440 | 1588.0 | 1572.0 | +16.0 |
+| 460 | 1588.0 | **1562.0** | **+26.0** |
+| 480 | 1588.0 | 1572.0 | +16.0 |
+| 520 | 1592.0 | 1590.0 | +2.0 |
+| 540 and forward | 1598.0 -> 1792.0 | identical | 0.0 |
+
+**The prediction, and what it did.** P1 (a local minimum at FILLET 0.75, at least 3 mm deep) is REFUTED: the top
+line at the scene's setting has no local minimum anywhere in x 0.400-1.000 - it is flat at 1588.0 to x 0.480 and
+then rises monotonically to a plateau of 1792.0 at x 0.90-0.93 before falling to 1740.0 at the head end. P2 (the
+dip is deeper at FILLET 0.0 by at least 2 mm) HELD, and by an order more than asked: at 0.0 there is a 20.0 mm dip
+at x 0.460 (top line 1562.0) between maxima of 1582.0 at x 0.410 and 1792.0 at x 0.900. P3 (the flanking heights do
+not move) HELD: from x 0.540 forward the two settings agree to 0.0 mm at every station.
+
+**What that says.** The fillet is already filling this notch, and it is filling it with 26.0 mm of material at
+x 0.460 - the largest single-setting difference measured on this body so far. So entry 4's "deep concave dip" is
+not in the top line at the scene's setting, in the mid-plane or in the silhouette, over the 600 mm where the neck
+leaves the body. What IS there is a change of slope: flat 1588.0 for the first 80 mm, then rising at about 0.5
+through x 0.52-0.90. That is a hard change of direction without a dip, and it is the reading the entry's second
+sentence ("a hard change of direction in the silhouette at the shoulder") matches. The two sentences of entry 4 are
+therefore not the same defect: the dip is refuted, the bend is not measured yet - a bend is a slope, not a height,
+and this instrument prints heights.
+
+**Not yet excluded:** the head end of the range (x > 1.000) and the underside of the neck. Neither is in this
+sweep, and the neck's "tube socketed into the barrel" reading could be a step in the neck's WIDTH rather than in
+its top line. Both are named here rather than left as an absence.
