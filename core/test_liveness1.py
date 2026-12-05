@@ -29,6 +29,52 @@ def rejecting(v=1.0):
     if v > 1.5:
         raise ValueError('out of range')
     return np.zeros((3, 3))
-r2 = L.check(rejecting, dict(v=[1.0, 2.0]), verbose=False)
+r2 = L.check(rejecting, dict(v=[1.0, 1.0, 2.0]), verbose=False)
 chk('rejected is its own bucket, never LIVE', not r2['v']['changed'] and 'v' in r2['partition']['rejected'] and 'v' not in r2['partition']['live'], str(r2['partition']))
+
+# --- a validated parameter is UNTESTED, not rejected, and a scan that looked at nothing never reports clean
+def build_strict(taper=1.0, WALL=1.0):
+    if WALL != 1.0:
+        raise ValueError('WALL out of range')          # a validated parameter: perturbation can never test it
+    return (np.array([[0, 0, 0], [taper, 0, 0], [0, 1, 0]], float), np.array([[0, 1, 2]]))
+
+r5 = L.check(build_strict, dict(taper=[1.0, 2.0], WALL=[1.0, 1.37]), verbose=False)
+chk('a validated parameter is UNTESTED, not rejected', r5['partition']['untested'] == ['WALL'] and r5['partition']['rejected'] == [], r5['partition'])
+chk('coverage counts the untested parameter', r5['coverage']['untested'] == 1 and r5['coverage']['tested'] == 1, r5['coverage'])
+
+def build_partial(taper=1.0, WALL=1.0):
+    if WALL > 1.2:
+        raise ValueError('too big')                     # one value builds, one raises: partial evidence
+    return (np.array([[0, 0, 0], [taper, 0, 0], [0, WALL, 0]], float), np.array([[0, 1, 2]]))
+r6 = L.check(build_partial, dict(WALL=[1.0, 2.0]), verbose=False)
+chk('one build and one raise is UNTESTED too: nothing to compare', r6['partition']['untested'] == ['WALL'], r6['partition'])
+r6b = L.check(build_partial, dict(WALL=[1.0, 1.1, 2.0]), verbose=False)
+chk('two builds and one raise is rejected with the comparison intact', r6b['partition']['rejected'] == ['WALL'], r6b['partition'])
+
+# static_check: the instrument for what perturbation cannot test
+import tempfile, textwrap, importlib.util, os as _os
+d = tempfile.mkdtemp()
+path = _os.path.join(d, 'scene_static.py')
+open(path, 'w').write(textwrap.dedent("""
+    import numpy as np
+    HEIGHT = 2.0
+    UNREAD = 7.0
+    NON_GEOMETRY = ('VIEW_SCALE',)
+    VIEW_SCALE = 3.0
+    def mesh():
+        return (np.array([[0, 0, 0], [HEIGHT, 0, 0], [0, 1, 0]], float), np.array([[0, 1, 2]]))
+"""))
+spec = importlib.util.spec_from_file_location('scene_static', path)
+mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+sc = L.static_check(mod)
+chk('static_check clears a constant the builder reads', 'HEIGHT' in sc['read'] and 'HEIGHT' not in sc['never_read'], sc)
+chk('static_check names a declared constant nothing reads', sc['never_read'] == ['UNREAD'], sc['never_read'])
+chk('static_check respects the scene allowlist', 'VIEW_SCALE' in sc['non_geometry'] and 'VIEW_SCALE' not in sc['never_read'], sc)
+
+class _NoConst:
+    __name__ = 'scene_none'
+    __file__ = __file__
+r7 = L.scan_module(_NoConst, verbose=False)
+chk('a scene with no constants is NOT EXAMINED, not clean', r7['coverage']['examined'] is False and r7['coverage']['tested'] == 0, r7['coverage'])
+
 print('ALL OK' if ok else 'FAIL'); sys.exit(0 if ok else 1)

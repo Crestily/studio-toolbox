@@ -251,3 +251,27 @@ Parent order, from the authoring agent.
 3. commit.sh fetches before it rebases on the retry. Without the fetch the rebase could be told about a remote that had moved
    again, and the script reported "PUSH FAILED AGAIN after a clean rebase" when the rebase was fine - two hand workarounds for
    another agent tonight. bash -n clean.
+
+## 16:16 - liveness1: UNTESTED is its own state, coverage is always printed, static_check for what perturbation cannot test
+Parent correction, both faults the same shape as the night's others.
+1. REJECTED WAS NOT A BUCKET. A perturbation test cannot prove liveness for a parameter that is validated: if the builder raises
+   on every alternate value, the test learned nothing about whether the parameter is read. So a parameter with FEWER THAN TWO
+   successful builds is now UNTESTED - "I could not test this", not "I tested this". 'rejected' now means at least two values
+   built and some raised, where the comparison is still valid. chair_moulded's WALL and FADE move from rejected to untested.
+2. COVERAGE IS ALWAYS PRINTED: "coverage: N constants declared, M tested, U untested, D dead, L live", and a scene with no
+   module-level constants reports NOT EXAMINED instead of returning {} - a scan that found nothing because it had nothing to
+   look at must never read as clean. scan_many() adds the scene-level line.
+3. static_check(mod) / static_reads(mod): the other instrument, for exactly the parameters perturbation cannot test. It parses
+   the builder's source (and the module functions it calls) and reports declared constants nothing reads - dead by pathway.
+
+The two instruments together, on the three scenes that expose a module-level mesh():
+- scenes/chair_moulded.py: WALL, FADE -> UNTESTED by perturbation (the builder validates), and static_check says BOTH ARE READ.
+  So they are connected at the source and cannot be proven live by varying them. Not dead, not proven: untested, read.
+- scenes/donkey_agent.py: H, EXPOSURE -> dead_geometry by perturbation, and static_check separates them: EXPOSURE is NEVER READ
+  (dead by pathway - nothing can make it live), H IS read and still does not move the hash (dead in fact). Two different faults
+  that one instrument alone would have merged. This is the real find of the scan; the scene's owner should be told, and I have
+  not removed anything.
+- scenes/chair_timber.py: NOT EXAMINED - no module-level numeric constants. The ALL_CAPS convention is a coverage gap.
+Pins: validated parameter -> untested; one build and one raise -> untested; two builds and one raise -> rejected with the
+comparison intact; static_check clears a read constant, names a never-read one, and respects the scene allowlist; a scene with
+no constants is NOT EXAMINED and not clean. ALL OK.

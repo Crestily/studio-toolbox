@@ -22,8 +22,17 @@ with them:
                   is geometry in some scenes and WIDTH_PX is a render constant, and a prefix rule would file the
                   first as non-geometry and keep it out of the dead list, a false negative in the one list that is
                   supposed to be the find. Unknown means geometry: it is reported as dead, and a person triages.
-  rejected        a value the builder raised on: not evidence either way, never counted as LIVE
+  rejected        at least two values built and some raised: the comparison is valid, the errors are a note
+  untested        FEWER THAN TWO values built, so there is nothing to compare. A perturbation test cannot prove liveness for a
+                  parameter that is validated: "the builder refused every alternate value" is NOT "I tested this" - it is
+                  "I could not test this", and it gets its own state. The chair's WALL and FADE are here, not in rejected.
+                  Prove those the other way, with static_check() below.
   live            moved the hash at least once with no error
+
+COVERAGE IS PRINTED, ALWAYS. A scan that finds nothing because it had nothing to look at must never report clean:
+  coverage: 14 constants declared, 12 tested, 2 untested, 3 dead, 9 live
+and a scene with no module-level constants says so as NOT EXAMINED rather than as a clean result. The ALL_CAPS convention is a
+coverage gap, not a guarantee: chair_timber keeps its numbers in a dict, so the scan never looked at it.
 
 LIMIT, stated so a clean scan is not over-read: this catches a parameter that does nothing at ANY value. It does
 NOT catch a parameter that is connected but is not the controlling one - the face agent's lead taper changed its
@@ -62,14 +71,18 @@ def check(build, params, hashfn=None, base=None, non_geometry=(), verbose=True):
                 hashes.append(hashfn(build(**dict(base, **{name: v}))))
             except Exception as e:                     # a value the builder rejects is not evidence of liveness
                 hashes.append('ERROR:%s' % type(e).__name__); errs.append(str(e)[:80])
-        changed = len(set(h for h in hashes if not h.startswith('ERROR'))) > 1
-        out[name] = dict(changed=changed, values=values, hashes=hashes, errors=errs)
+        ok = [h for h in hashes if not h.startswith('ERROR')]
+        changed = len(set(ok)) > 1
+        untested = len(ok) < 2        # fewer than two values built: there is nothing to compare, so nothing was tested
+        out[name] = dict(changed=changed, values=values, hashes=hashes, errors=errs, untested=untested)
         if verbose:
             print('%-28s %-8s %s' % (name, 'LIVE' if changed else 'DEAD',
                                      ' '.join('%s->%s' % (v, h) for v, h in zip(values, hashes))))
-    part = dict(dead_geometry=[], non_geometry=[], rejected=[], live=[])
+    part = dict(dead_geometry=[], non_geometry=[], rejected=[], untested=[], live=[])
     for n, r in out.items():
-        if r['errors']:
+        if r['untested']:
+            part['untested'].append(n)
+        elif r['errors']:
             part['rejected'].append(n)
         elif not r['changed']:
             part['non_geometry' if _is_non_geometry(n, non_geometry) else 'dead_geometry'].append(n)
@@ -79,9 +92,71 @@ def check(build, params, hashfn=None, base=None, non_geometry=(), verbose=True):
         print('DEAD GEOMETRY PARAMETERS (%d): %s' % (len(part['dead_geometry']), ', '.join(part['dead_geometry']) or 'none'))
         print('non-geometry, declared in the scene allowlist (%d): %s' % (len(part['non_geometry']), ', '.join(part['non_geometry']) or 'none'))
         if part['rejected']:
-            print('REJECTED at a test value, not evidence either way (%d): %s' % (len(part['rejected']), ', '.join(part['rejected'])))
+            print('REJECTED at some test values, partial evidence only (%d): %s' % (len(part['rejected']), ', '.join(part['rejected'])))
+        if part['untested']:
+            print('UNTESTED - fewer than two values built, so perturbation proved nothing (%d): %s - use static_check()'
+                  % (len(part['untested']), ', '.join(part['untested'])))
     out['partition'] = part
+    out['coverage'] = dict(declared=len(out) - 1, tested=len(out) - 1 - len(part['untested']),
+                           untested=len(part['untested']), dead=len(part['dead_geometry']),
+                           live=len(part['live']), non_geometry=len(part['non_geometry']), examined=True)
+    if verbose:
+        c = out['coverage']
+        print('coverage: %d constants declared, %d tested, %d untested, %d dead, %d live'
+              % (c['declared'], c['tested'], c['untested'], c['dead'], c['live']))
     return out
+
+
+def static_reads(mod, builder='mesh'):
+    """Names the builder actually READS, from the module's source. Works for a parameter that is validated (so every
+    perturbation raises) and for one that is simply never mentioned."""
+    import ast
+    try:
+        src = open(mod.__file__).read()
+    except Exception:
+        return set()
+    tree = ast.parse(src)
+    fns = {n.name: n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    seen, todo, names = set(), [builder], set()
+    while todo:
+        fn = todo.pop()
+        if fn in seen or fn not in fns:
+            continue
+        seen.add(fn)
+        for node in ast.walk(fns[fn]):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                names.add(node.id)
+            elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                todo.append(node.func.id)
+    return names
+
+
+def static_check(mod, builder='mesh', skip=(), non_geometry=()):
+    """Declared constants that the builder never READS: the instrument for parameters perturbation cannot test.
+
+    Returns dict(declared, read, never_read, non_geometry). `never_read` is the find - a declared number nothing reads is dead
+    by pathway, and varying it will never show that, because the builder either ignores it or refuses the variation.
+    """
+    consts = {k for k, v in vars(mod).items()
+              if k.isupper() and isinstance(v, (int, float)) and not isinstance(v, bool) and k not in skip}
+    reads = static_reads(mod, builder)
+    allow = set(non_geometry) | set(getattr(mod, 'NON_GEOMETRY', ()) or ())
+    return dict(declared=sorted(consts), read=sorted(consts & reads),
+                never_read=sorted(consts - reads - allow), non_geometry=sorted(consts & allow))
+
+
+def scan_many(mods, builder='mesh', verbose=True):
+    """Scan several scene modules and report the SCENE-level coverage: how many could be examined at all."""
+    results, not_examined = {}, []
+    for mod in mods:
+        r = scan_module(mod, builder=builder, verbose=verbose)
+        results[getattr(mod, '__name__', str(mod))] = r
+        if not r.get('coverage', {}).get('tested'):
+            not_examined.append(getattr(mod, '__name__', str(mod)))
+    if verbose:
+        print('SCENE COVERAGE: %d scanned, %d with a usable scan, %d NOT EXAMINED (%s)'
+              % (len(mods), len(mods) - len(not_examined), len(not_examined), ', '.join(not_examined) or 'none'))
+    return dict(results=results, not_examined=not_examined)
 
 
 def scan_module(mod, builder='mesh', skip=(), values=None, hashfn=None, verbose=True):
@@ -91,8 +166,10 @@ def scan_module(mod, builder='mesh', skip=(), values=None, hashfn=None, verbose=
     consts = {k: v for k, v in vars(mod).items()
               if k.isupper() and isinstance(v, (int, float)) and not isinstance(v, bool) and k not in skip}
     if not consts:
-        print('liveness: no module-level numeric constants found in %r' % getattr(mod, '__name__', mod))
-        return {}
+        print('liveness: NOT EXAMINED - %r has no module-level numeric constants (the ALL_CAPS convention is a coverage gap, '
+              'not a clean result)' % getattr(mod, '__name__', mod))
+        return dict(partition=dict(dead_geometry=[], non_geometry=[], rejected=[], untested=[], live=[]),
+                    coverage=dict(declared=0, tested=0, untested=0, dead=0, live=0, non_geometry=0, examined=False))
     fn = getattr(mod, builder)
     saved = {k: consts[k] for k in consts}
     params = {}
