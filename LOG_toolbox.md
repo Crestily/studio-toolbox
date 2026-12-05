@@ -382,3 +382,17 @@ Pinned in core/test_cap_ellipse.py (gate set): the deviation function on an elli
 section still builds with the field finite in the cap; the refusal names the deviation, the section, the path position, the
 measured 56 mm case and all three ways out; cap='flat' and SWEEP_CAP=1 both pass; an elliptical outline passes and a non-elliptical
 outline is refused as an outline.
+
+## 16:29 - the pin audit (mutation testing), and the five pins that were not testing their subject
+Method: for each pin in the gate set, inject the fault its own subject is documented to fail from into a git worktree at HEAD, run
+the pin, restore, record CAUGHT or SURVIVED. 20 mutants, 11 pins.
+FIRST PASS, five survivors, each a pin that would have passed with its subject broken:
+  test_iso1 - deleting the global winding correction (every case was inside-negative, where per-tet orientation is already outward)
+  test_refine1 - defining non-manifold as > 3 faces (the torn mesh carried a four-face edge as well)
+  test_thresholds - collapsing the marginal band into dead_by_margin (nothing sat between 1x and 10x)
+  test_terminal_radius - reading the parent radius at r0 instead of r1 (every parent in the pin was straight)
+  test_liveness1 - a validated parameter drifting into live (no case called taxonomy(); only check()'s buckets were pinned)
+Each was closed by adding the case the mutant needed, never by reverting the code: inverted field sign, exactly one three-face
+edge, a comparison at twice its threshold, a tapering parent, and a taxonomy() case with a validated constant.
+SECOND PASS: 19 of 20 caught. The survivor is an invalid mutant of mine, not a pin gap - casting the edge key to int32 AFTER the
+int64 product is a no-op when the face array is already int32, because the product wrapped before the cast.
