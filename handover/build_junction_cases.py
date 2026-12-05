@@ -37,7 +37,7 @@ def build(name, box, h, collar):
     V, F = net.mesh()
     j = [x for x in net.joints if net.bones[x[1]].name in ('head', 'earR')][0]
     p = out_path
-    st = prov.stamp(commit)
+    st = prov.stamp(commit, ignore=own)
     np.savez(p, V=V, F=F, joint_centre=j[3], rho=j[2], h=h, collar=collar, **st)
     print('wrote %s  %d verts  %d faces  h %.4f  collar %.3f  core %s%s' % (p, len(V), len(F), h, collar, st['core_commit'], ' +DIRTY' if st['tree_dirty'] else ' clean'), flush=True)
 

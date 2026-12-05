@@ -47,9 +47,16 @@ def require_clean(what='this script', ignore=()):
     return commit[:7]
 
 
-def stamp(commit=None, extra=None):
-    """Fields to store beside a build so the number carries its provenance."""
+def stamp(commit=None, extra=None, ignore=()):
+    """Fields to store beside a build so the number carries its provenance.
+
+    ignore works as in require_clean: the run's own outputs must not mark the build dirty, or every build after the
+    first would be stamped +DIRTY for a file it wrote itself.
+    """
     c, dirty = git_state()
+    ignore = tuple(ignore)
+    if ignore:
+        dirty = [d for d in dirty if not any(d == i or d.startswith(i) for i in ignore)]
     d = {'core_commit': (commit or c[:7]), 'tree_dirty': bool(dirty),
          'stamp_utc': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')}
     if extra:
