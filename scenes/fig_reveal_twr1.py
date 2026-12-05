@@ -28,25 +28,65 @@ except Exception:
 S = 300
 img = Image.new('RGB', (2 * S + 3 * 40 + 380, S + 150), 'white'); dr = ImageDraw.Draw(img)
 
+
+def clip_rect(poly, rect):
+    """Sutherland-Hodgman clip of a convex polygon against an axis-aligned rectangle."""
+    x0, y0, x1, y1 = rect
+    def clip_edge(pts, inside, inter):
+        out = []
+        for i in range(len(pts)):
+            a, b = pts[i], pts[(i + 1) % len(pts)]
+            ia, ib = inside(a), inside(b)
+            if ia:
+                out.append(a)
+            if ia != ib:
+                out.append(inter(a, b))
+        return out
+    def ix(xc):
+        return lambda a, b: a + (b - a) * ((xc - a[0]) / (b[0] - a[0])) if b[0] != a[0] else a
+    def iy(yc):
+        return lambda a, b: a + (b - a) * ((yc - a[1]) / (b[1] - a[1])) if b[1] != a[1] else a
+    pts = [np.array(v, float) for v in poly]
+    for inside, inter in ((lambda q: q[0] >= x0, ix(x0)), (lambda q: q[0] <= x1, ix(x1)),
+                          (lambda q: q[1] >= y0, iy(y0)), (lambda q: q[1] <= y1, iy(y1))):
+        if not pts:
+            break
+        pts = clip_edge(pts, inside, inter)
+    return pts
+
+
 def panel(ox, oy, title, fn, ext):
     dr.rectangle([ox, oy, ox + S, oy + S], outline='#bbb')
     dr.text((ox, oy - 20), title, font=F1, fill='black')
+    rect = (ox + 1, oy + 1, ox + S - 1, oy + S - 1)
     for nm, m, col in G:
         for f in np.where(m)[0]:
             p = fn(tri[f], ox, oy)
-            if np.all(p[:, 0] > ox + 1) and np.all(p[:, 0] < ox + S - 1) and np.all(p[:, 1] > oy + 1) and np.all(p[:, 1] < oy + S - 1):
-                dr.polygon([tuple(q) for q in p], outline=col, fill=None)
+            # CLIP to the frame, do not drop: a face that straddles the edge is exactly the face that shows the
+            # opening's extent, and a filter that removes it because part of it is inconvenient removes the part that
+            # matters. Sutherland-Hodgman against the four edges, so the drawn polygon is the part of the face inside.
+            q = clip_rect(p, rect)
+            if len(q) >= 3:
+                dr.polygon([tuple(v) for v in q], outline=col, fill=None)
     for k, t in enumerate(ext):
         dr.text((ox + 2, oy + S + 4 + k * 15), t, font=F2, fill='#555')
 
 def el(p, ox, oy):
-    return np.column_stack([ox + ((p[:, :2] - foot) @ ex + 1.4) / 2.8 * S, oy + (0.85 - (p[:, 2] - Z)) / 1.7 * S])
+    # OBLIQUE, 35 deg off the wall normal. A straight-in elevation makes every reveal face edge-on by construction - the
+    # jambs, sill and soffit are perpendicular to that view - so it draws a hairline rectangle however carefully the faces
+    # are clipped. Seen obliquely they are areas, and so is the recess back face, which a straight-in view would show but
+    # these groups do not include.
+    tt = (p[:, :2] - foot) @ ex
+    dd = (p[:, :2] - foot) @ wn            # 0 at the wall, positive outward
+    x = tt + 0.57 * dd
+    y = (p[:, 2] - Z) + 0.35 * dd
+    return np.column_stack([ox + (x + 1.6) / 3.2 * S, oy + (0.95 - y) / 1.9 * S])
 def pl(p, ox, oy):
     return np.column_stack([ox + ((p[:, :2] - foot) @ ex + 1.4) / 2.8 * S, oy + (0.30 - (p[:, :2] - foot) @ wn) / 1.4 * S])
-panel(40, 50, 'elevation on the wall (2.8 x 1.7 m)', el,
-      ['red jambs, blue sill, green soffit', 'drawn only if all three vertices are in frame'])
-panel(40 + S + 40, 50, 'plan through the opening (2.8 x 1.4 m)', pl,
-      ['0.30 m proud of the wall to 1.10 m inside', 'the soffit fan is how the cut triangulates it'])
+panel(40, 50, 'oblique into the opening, 35 deg', el,
+      ['red jambs, blue sill, green soffit', 'clipped to frame; oblique so the reveals read as areas'])
+panel(40 + S + 40, 50, 'plan through the opening', pl,
+      ['0.30 m proud of the wall to 1.10 m inside', 'soffit fan = how the cut triangulates'])
 tx = 40 + 2 * S + 80
 dr.text((tx, 50), 'reveal planes, measured', font=F1, fill='black')
 rows = [
