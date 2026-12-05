@@ -82,6 +82,19 @@ def main():
         raise SystemExit('no host %s; bones: %s' % (host, ', '.join(names)))
     ih = names.index(host)
     fhost = fields[ih]
+    # THE CAP STATE IS A PROVENANCE AXIS FOR THIS MEASUREMENT AND IT MUST TRAVEL WITH THE NUMBER. GAP is a MAXIMUM over field
+    # values taken TENS OF MILLIMETRES from the host's surface, i.e. entirely in the first-order far field, and the far field is
+    # exactly where a change to the cap's distance model bites: the same probe read 30.27 mm before the tip correction was applied
+    # and 65.18 mm after, on the same tree and at both cells, with the outside fraction unmoved at 201 of 224. Nothing about the
+    # object changed; the far-field form did. So every junction number carries the cap it was measured against, the way the
+    # lattice phase is stamped, and two numbers from opposite sides of c4b7ff7/051e791 are not comparable.
+    try:
+        import core41 as _C
+        _cfg = dict(cap=getattr(m, 'CAP', None), cap_follow=getattr(m, 'CAP_FOLLOW', None), tip_search=_C.SWEEP_TIP_SEARCH,
+                    sweep_cap_limit=_C.SWEEP_CAP_LIMIT)
+        print('config ' + ' '.join('%s=%s' % kv for kv in sorted(_cfg.items(), key=lambda kv: kv[0])), flush=True)
+    except Exception as _e:      # a scene that does not import core41 through a module attribute still measures; it just cannot stamp
+        print('config UNAVAILABLE (%s)' % _e, flush=True)
 
     for bn in ([member] if member in names else [member + 'R', member + 'L']):
         if bn not in names:

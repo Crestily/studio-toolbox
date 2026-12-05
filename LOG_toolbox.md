@@ -869,3 +869,25 @@ Also noted from a HEAD run of measure_branch_gap: the site at (0.9400, 0.0790, 1
 the gradient normal the outside run does not close within 500 um, so the site is in open outside space and the y reading is not a gap
 - which is the skinning agent's one-slot-open-at-one-end finding, now in the tool's own output.
 Nothing fixed because nothing was broken; no new modules.
+
+## 17:38 - why a junction GAP can double when a cap changes, and the cap state now travels with the number
+TWO ANSWERS for the eagle's humerus root (30.27 mm -> 65.18 mm across c4b7ff7/051e791, outside fraction unmoved at 201 of 224,
+identical at both cells).
+1. WHY IT IS EXPECTED FOR THIS MEASURE, and the reason is in junction_probe's own docstring: GAP is "the largest distance from the
+member's surface to the host's surface over the member's root region", read from the HOST'S FIELD - and those points sit tens of
+millimetres from the host's surface, which is ENTIRELY in the first-order far field. A cap change is a change to exactly that far
+field: the tip correction replaces the first-order form with the min over heights, and the two differ by a factor of 2.8 at depth
+(measured on the 10 x 40 mm n=5 section: cheap -19.960 mm against a true 7.236). So a factor of two in a MAX over far-field readings
+is the size of the difference the correction makes, and a MAX is the most sensitive statistic there is - it is the single worst point
+in the population, not an average. Nothing about the object moved: the fraction outside the host is identical, which is the topology
+agreeing.
+WHAT IS NOT SETTLED, and should not be read as settled: whether 65.18 mm is RIGHT. It is a far-field reading, and the far field is
+where this kernel is first-order by design. Settling it needs the same instrument discipline as tonight: the field at those root-ring
+points against a brute-force distance to the host's surface, with the MIRROR CHECK run first (my own reference cost two false defects
+tonight for want of it).
+2. THE STAMP EXISTS AND IS NOW ON THE PROBE. measure_branch_gap, sweep_creases and sweep_seams already print
+`config cap=... cap_follow=... tip_search=...`, and scenes/junction_probe.py - the tool that produced the two numbers - did not. It
+now prints the same line before it measures, with a comment saying why: GAP is a far-field maximum, the cap state is a provenance
+axis for it, and two GAP numbers from opposite sides of c4b7ff7/051e791 are not comparable. UNTESTED AT RUNTIME HERE: the eagle build
+exceeds a two-minute call in this box, so the line is verified to parse and is wrapped so a scene that cannot supply the attributes
+prints `config UNAVAILABLE` and still measures.
