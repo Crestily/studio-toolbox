@@ -2382,3 +2382,19 @@ the pass never existed and the red predates the night.
 REPAIR-OFF COLUMN, FINAL: five genuine passes (doubled, inside, selfx, subtract_monotone, tangent); perm red on its own fixture, identical at
 f246633; stack red and pre-existing, identical at 66e67e5; fin, translation and union_step unmeasured at the 22 s cap; repair-on column not
 run.
+
+## 7:59-8:01 PM - the repair-ON column, and what it says about the pins
+
+Every script-style test run as a script with REPAIR_ON_DEFECT=True, tree fbcaa49, 22 s cap:
+
+    doubled pass | inside pass | selfx pass | subtract_monotone pass | tangent pass | union_step PASS
+    fin FAIL - 0 fin pairs with the drop off and on, the same dead test as the OFF column
+    perm FAIL - "1 of 6 orders have raw defects", its own fixture, the same family as its 6-boundary operand
+    translation SKIP, exit 77 by design: counts differ and the canonicalised operands differ by 3.54e-15 against a derived floor of
+        3.55e-15, so the comparison is between slightly different meshes and the counts are not comparable
+    stack UNMEASURED at the 22 s cap (it was 6 boundary edges in the OFF column)
+
+THE ONE COLUMN DIFFERENCE THAT MATTERS: union_step PASSES with the repair on and is unmeasured-at-cap with it off. That is the pin the
+afternoon wrote: it asserts a clean pair union, which is only true of a REPAIRED operand. It is the fifth pin tonight written against a
+repaired body, and it now has a raw-baseline ceiling in the OFF column and a clean pass in the ON column, which is the honest shape - the
+test is measuring the repair, not the union step.
