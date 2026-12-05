@@ -1336,3 +1336,13 @@ this run started. THE WORK IS IN THE LOCAL REPO AND IS NOT ON ORIGIN." A TERM/IN
 command window kills it. Proved in a throwaway repo: commit lands, no token, exit 2, and the line prints with the commit's sha.
 LAW, from main: A SCRIPT THAT DOES SEVERAL IRREVERSIBLE THINGS MUST BE ABLE TO SAY WHICH ONES IT DID. A half-completed push looks
 identical to a completed one from the agent's side.
+
+## 19:43 - repair sweep: inventory only, nothing built
+Next in the queue, scoped read-only so the run that builds it starts from numbers instead of a grep:
+- core/bool1.py: REPAIR_ON_DEFECT (15 references) gates _repair(V, F, wtol) at the closed/manifold check; OFF by default since 6:05 PM
+  because _repair deletes faces and moves the volume (-15/-70/-138 faces, 4.3e-06/9.1e-06/6.9e-06 relative on the 64x18 chain), so a
+  count taken after it is the repair's count. When on, it records LAST['repair'] with face and volume deltas.
+- Other repair sites: scripts/repair_capture.py, scripts/repair_force.py, scripts/audit_repair_axis.py, and the tokens REPAIR_INVOKED,
+  REPAIR_FLAG, REPAIRED.
+The four classes the sweep has to report are not built yet: REPAIR NOT IN PATH (with the import check), the stage beside every boundary
+count, "repair invoked: yes/no" beside every class, and the N-reach-bool1 / M-do-not count. This entry is the starting inventory only.
