@@ -402,3 +402,23 @@ scripts/probe_exact_controls.py against formcheck1.self_intersections, six contr
   polygon clip), scene-scale meshes (these are hand-built pairs and one sphere), and the clean sphere reads 0
   plane-straddle pairs, so it does NOT exercise the old false-positive class - the concave union edge in the pin is what
   does that, and the two belong together.
+
+## 21:08 - both arms on scene-scale bodies: the plane-only arm fails a VALID 116k-face body with 109 pairs, none of which pierce
+scripts/probe_selfx_scene.py, on builds that already existed - nothing rebuilt for it.
+  freeform, 115,928 faces, closed:   exact=True  PASS  0 crossings, 0 dup   0.65 s
+                                     exact=False FAIL  109 crossings, 0 dup 0.65 s
+    ZERO of the 109 straddle pairs pierce. So the plane-only arm fails a valid body on 109 false positives - the same
+    class, and almost the same count, as the chair agent's 108 pairs on a plain 20 mm sphere. The arms DISAGREE here.
+  capital p09 at its built h 4.5 mm, 857,514 faces, not all closed:
+                                     exact=True  FAIL  0 crossings, 12 DUPLICATE faces   6.52 s
+                                     exact=False FAIL  2,390 crossings, 12 dup          6.53 s
+    The arms AGREE on the verdict and for OPPOSITE reasons: the exact arm's evidence is 12 real duplicate faces, the
+    plane-only arm's evidence is 2,390 pairs of which 100 per cent are adjacency. AN AGREEMENT ON A VERDICT IS NOT AN
+    AGREEMENT ON THE EVIDENCE - anyone reading that FAIL at face value would have recorded 2,390 crossings on a body
+    that has none, and the number would have been quoted, not questioned.
+  TIMING, which is what decides whether this can sit in a gate: 0.65 s per arm at 116k faces, 6.5 s per arm at 857k, and
+    the exact arm costs the SAME as the plane-only arm on both bodies (0.65/0.65 and 6.52/6.53). The pierce condition is
+    free at scene scale; the cost is the broad phase and the interval test, which both arms pay.
+  FOUND, NOT FIXED, because it is not mine: the capital at h 4.5 mm carries 12 duplicate faces and is not all-closed.
+  WHAT THIS DOES NOT SAY: one body per size, both from the same library, and no scene-scale mesh with GENUINE crossings
+    was available - building one was out of scope - so the cost of a true positive at 857k faces is unmeasured.
