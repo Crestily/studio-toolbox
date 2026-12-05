@@ -1224,3 +1224,10 @@ WHAT IS STILL OPEN IN THIS CAPABILITY, unchanged and unclaimed: subtraction on a
 closure audit over a multi-patch shell. And the crossings now sit ON the rim curve between its samples, so the rim's own sampling
 - the 3.236963e-02 / 1.481905e-02 shortfall - is untouched: closing the body did not refine the rim, and the rim application
 (the curve object) is still the thing that would.
+
+## 11:20 - the rim's own sampling is NOT what this fixed
+
+One line, so it cannot be over-read: the crossings now sit ON the rim curve between its samples, the rim's own sampling is
+unchanged, and moving it is the rim application's job, not the cut's. The 3.236963e-02 / 1.481905e-02 shortfall is exactly as it
+was before this fix; what changed is only that the crossing vertex is now a point of the boundary curve instead of a point on a
+chord across its corner.
