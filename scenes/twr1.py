@@ -495,19 +495,43 @@ def opening_anchor():
     # comes from is twisted and curved, so over the opening's width and height the real surface sags away from that plane.
     # A dimension taken off a flat drawing of a curved wall is a dimension of something that does not exist unless that
     # sagitta is small enough to say so. Sampled on the surface itself, across the opening's height and +-1.2 m of arc.
-    _sag = []
-    _arcmax = 0.0
+    # THE JAMB IS SOLVED, NOT BOUNDED. The opening's 2.41 m is a CHORD between two points of the ring; the surface between
+    # them is longer than the chord, and the sagitta that matters is the one AT the jamb, not the maximum over a wider
+    # angular span. So the arc length along the section is integrated from P0 outwards until it reaches the chord's half
+    # width, and the deviation is read there - at the sill, the centre and the head heights, because the section changes
+    # with height as the tower tapers and twists.
+    def _arc_to(dth, u2, n=400):
+        _ts = np.linspace(0.0, dth, n + 1)
+        _P = np.asarray([surface_point(u2, th + t) for t in _ts])
+        return float(np.linalg.norm(np.diff(_P, axis=0), axis=1).sum()), _P[-1]
+
+    _half = OPEN_W / 2.0
+    _sag, _sag_c, _arcs = [], [], []
     for _dz in (-OPEN_H / 2.0, 0.0, OPEN_H / 2.0):
         _u2 = u_at_z(OPEN_Z + _dz)
-        for _dt in np.linspace(-0.11, 0.11, 15):
-            _P = np.asarray(surface_point(_u2, th + _dt), float)
-            _sag.append(abs(float((_P - P0) @ n0)))
-            _arcmax = max(_arcmax, float(np.linalg.norm(_P - P0)))
-    print('[aperture] SAGITTA against the flat drawing plane: max %.5f m, mean %.5f m, over +-%.3f m on the surface and '
-          'the opening height %.2f m (%d samples)' % (max(_sag), float(np.mean(_sag)), _arcmax, OPEN_H, len(_sag)), flush=True)
+        _lo, _hi = 0.0, 0.4
+        for _ in range(50):
+            _mid = 0.5 * (_lo + _hi)
+            if _arc_to(_mid, _u2)[0] < _half:
+                _lo = _mid
+            else:
+                _hi = _mid
+        _dth = 0.5 * (_lo + _hi)
+        _a, _Pj = _arc_to(_dth, _u2, 2000)
+        _arcs.append(_a)
+        _sag.append(abs(float((_Pj - P0) @ n0)))
+        _sag_c.append(abs(float((np.asarray(surface_point(_u2, th + 0.0), float) - P0) @ n0)))
+    _chord = float(np.linalg.norm(np.asarray(surface_point(u_at_z(OPEN_Z), th + _dth), float)
+                                  - np.asarray(surface_point(u_at_z(OPEN_Z), th - _dth), float)))
+    print('[aperture] JAMB SOLVED: %.3f m of arc reaches the chord half-width %.3f m at dtheta %.6f rad; the chord between '
+          'those two points is %.4f m and the arc across the opening is %.4f m, so the opening is %.4f m long along the '
+          'surface and %.4f m as a chord' % (max(_arcs), _half, _dth, _chord, 2.0 * max(_arcs), 2.0 * max(_arcs), _chord), flush=True)
+    print('[aperture] SAGITTA AT THE JAMB: %.5f m (max over sill/centre/head), against the flat drawing plane; the arc used '
+          'is %.4f m of half-width, not a bound over a wider span' % (max(_sag), max(_arcs)), flush=True)
     with open('/downloads/exports/twr1_sagitta.txt', 'w') as _f:
-        _f.write('SAGITTA_MAX=%.5f\nSAGITTA_MEAN=%.5f\nSAGITTA_ARC=%.3f\nSAGITTA_SAMPLES=%d\n'
-                 % (max(_sag), float(np.mean(_sag)), _arcmax, len(_sag)))
+        _f.write('SAGITTA_MAX=%.5f\nSAGITTA_MEAN=%.5f\nSAGITTA_ARC=%.4f\nSAGITTA_SAMPLES=%d\n'
+                 'SAGITTA_JAMB=%.5f\nCHORD_OPENING=%.4f\nARC_OPENING=%.4f\n'
+                 % (max(_sag), float(np.mean(_sag)), max(_arcs), 3, max(_sag), _chord, 2.0 * max(_arcs)))
     # CROSS-CHECK ONLY, never the source: the old dense argmin, so the two answers can be compared and any disagreement
     # is visible instead of being decided silently by whichever one ran last.
     _m = 20000
