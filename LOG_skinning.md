@@ -708,3 +708,22 @@ Third instance tonight, and they are one law:
 - **the jaw's max surface dihedral falls 41 -> 34 when h goes 0.010 -> 0.008, while the count over 25 deg stays 10-14 at
   the jaw and 0 at the shoulder and the hip.** A threshold written on a maximum moves with the mesh; a threshold written
   on a rate does not, and even the rate has to be normalised by the junction's own edge count.
+
+## The dots are a render artefact, settled by the pixel ray
+
+`core/ray_probe.py` inverts core/cam.py's own projection, so the ray goes through the matrix that produced the image
+(side view, pos (0.15, -4.30, 1.30), target (0.16, 0.0, 0.86), fov 26, sc 0.4617, 1100x750):
+
+| pixel | first surface hit | point | against its own 1 px ring |
+|---|---|---|---|
+| (550, 210) | t = 4.1519 m | (0.161, -0.148, 1.296) | **-0.0 mm** |
+| (665, 210) | t = 4.1321 m | (0.451, -0.179, 1.296) | **-0.0 mm** |
+
+Both dots hit the barrel at exactly the depth of their neighbours, and the 3 px and 6 px rings agree to 3 mm across the
+curvature. **A hole would give no hit, a dent would give a hit behind its neighbours; neither happens.** So the dots are
+in the render path, not in the object - and the four geometric causes are now all excluded: not a boundary (0 boundary
+edges), not a crease (nothing over 45 deg near the withers), not a dent (depth matches the ring), not a reversed face (the
+one inward-wound face in the mesh is at a front hoof).
+
+**A dot in an image is not evidence of a defect until a measure that could produce it locates it.** Four instruments,
+four exclusions, one conclusion: look at the render path next, not the model.
