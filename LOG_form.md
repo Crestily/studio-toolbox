@@ -1117,3 +1117,29 @@ GATES: gate.py --check exit 0 (3 lines, no reds). pins.py --check on this clone 
 passes at 105.84 s over 20 files - but the cost is one file: core/test_slab1_seam.py takes 92.25 s of the 105.84. That is
 the file the new 100 s bound will name on this clone. NOT PUSHED: the new bound would refuse this commit and the order is
 not to route around it. Held for the builder's scope flag.
+
+## 19:10 the fan is monotone once the grids nest - and my own test was not nested at first
+
+The longitudinal median went 33.75 -> 34.50 when the fan widened, which a minimum search cannot do. Test: the same build at
+three fan widths, same 10 deg step, the grids NESTED so each window contains the last.
+
+  FANTEST longitudinal  fan +- 50 deg, 11 directions: median 33.75 mm, min 28.50, max 37.50, n=6
+  FANTEST longitudinal  fan +- 80 deg, 17 directions: median 33.75 mm, min 28.50, max 37.50, n=6
+  FANTEST longitudinal  fan +-110 deg, 23 directions: median 33.00 mm, min 28.50, max 36.00, n=6
+
+Non-increasing in the median and in the min: it IS a minimum search, and it is monotone in its own window.
+
+THE 33.75 -> 34.50 WAS A CHANGE OF GRID, NOT OF WINDOW, AND THE FLAW WAS IN MY TEST. +-50 in 11 directions lands on EVEN
+multiples of 10 (-50, -40, ... 50). +-85 in 13 lands on odd ones (-85, -75, ... 85), which share only 0 with the first set.
+Two fans whose grids are not nested are not a wider window, they are a different set of candidates, and comparing their
+medians compares two instruments. The first version of this very test used +-85 as the middle point and produced a min that
+ROSE from 28.50 to 30.00 - the tell. Fixed by keeping the parity: 50 / 80 / 110 are all even multiples, the grids nest, and
+both the median and the min are non-increasing.
+
+A SEARCH THAT RETURNS ITS OWN BOUNDARY IS A SEARCH THAT FAILED - and a search whose window cannot be widened monotonically
+is not a search whose answer can be compared with a narrower one. Both statements were needed tonight; the second one
+caught my own instrument.
+
+WHAT IT MEANS FOR THE LONGITUDINAL: the shortfall is not the fan. It sits at 33.75 for both +-50 and +-80 and only drops one
+quantum at +-110, so it is stable, one to two quanta below the declared 36.00, and resolution-limited. H/6 with the wide
+fan, readings at both steps side by side, is the next measurement.

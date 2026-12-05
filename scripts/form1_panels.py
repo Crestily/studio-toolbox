@@ -395,6 +395,32 @@ if len(floor_v):
     except P1.PreconditionError as e:
         print('DECLARED VS MEASURED depth REFUSED: %s' % e)
 
+if os.environ.get('FANTEST'):
+    # A SEARCH THAT RETURNS ITS OWN BOUNDARY IS A SEARCH THAT FAILED, and a wider window can only LOWER a minimum. The two
+    # fans compared so far were NOT nested (+-50 in 11 directions at 10 deg, +-85 in 13 at 14.2 deg), so their medians
+    # were over different grids and the longitudinal's move from 33.75 to 34.50 was a change of GRID, not of WINDOW. Here
+    # the grids are nested: the same 10 deg step, extended. A minimum search must be NON-INCREASING down this column.
+    for name, p, closed in seams:
+        q = np.vstack([p, p[:1]]) if closed else p
+        seg = np.linalg.norm(np.diff(q, axis=0), axis=1)
+        s_arc = np.concatenate([[0.0], np.cumsum(seg)])
+        L = float(s_arc[-1])
+        for lim in (50, 80, 110):   # SAME PARITY: -50..50 and -80..80 and -110..110 are all even multiples of 10, so the grids NEST. +-85 does not: its directions are odd multiples and share only 0 with +-50.
+            globals()['FAN'] = np.deg2rad(np.arange(-lim, lim + 1e-9, 10.0))
+            vals = []
+            for frac in np.linspace(0.05, 0.95, 6):
+                i = min(int(np.searchsorted(s_arc, frac * L)), len(q) - 2)
+                t = q[i + 1] - q[i - 1]
+                t = t / max(np.linalg.norm(t), 1e-12)
+                n = grad_n(q[i][None, :])[0]
+                a = np.cross(n, t); a = a / max(np.linalg.norm(a), 1e-12)
+                g = gap_on_surface(q[i], a, n)
+                if g is not None:
+                    vals.append(1000 * g)
+            v = np.array(vals)
+            print('FANTEST %-14s fan +-%3d deg, %2d directions at 10 deg: median %.2f mm, min %.2f, max %.2f, n=%d'
+                  % (name, lim, len(globals()['FAN']), np.median(v), v.min(), v.max(), len(v)))
+
 allw = np.concatenate([w for _, w, _ in widths]) if widths else np.array([np.nan])
 
 # RING 75% AS ITS OWN OBJECT. It is the only unexplained fault left (median 39.00, max 46.50, wrap difference 10.50 mm
