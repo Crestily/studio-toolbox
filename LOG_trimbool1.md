@@ -436,3 +436,21 @@ every run.
 
 The shell's boundary edges stay at 8 (the known non-planar corner) at every level, so the volume and the corner are separate
 open items and neither has moved the other.
+
+## 07:30 - the reference changes, stated before refine 7 runs
+
+REFERENCE, RETIRED AND REPLACED: 1885.902 is no longer the reference for any volume in this lane. 1892.3590 replaces it -
+the direct quadrature of the surface over the loop, converged (1892.3261 at N=200, 1892.3590 at N=400) and with its own
+domain check (footprint 426.9009 against the loop's own 426.8996, 3e-6 relative). The lens sequence converges cleanly to a
+limit that is 6.46 mm3 below that, so it is retired rather than corrected.
+
+Every table above measured against the lens sequence is BIASED LOW by about 0.34 per cent. They are not restated; each carries
+which reference it used, and anything quoting them must say so. Registered as family entry F3 in docs/DEFECT_FAMILIES.md.
+
+PREDICTION FOR REFINE 7, written before the run: from refine 5 at -1.6644 and refine 6 at -0.5918, the ratio has been
+climbing 0.2943 -> 0.3556, so refine 7 should land at about -0.21 mm3 (a ratio near 0.35), with anything under 0.5 mm3
+meeting the tolerance. If it lands far from -0.21 - say outside -0.35..-0.10 - that is a finding and gets a second look, not a
+shrug. Cost is also part of the record: refine 6 was 486,122 faces in 34.1 s, so refine 7 is about 1.9M faces and roughly two
+and a half minutes, and that is a DIAGNOSTIC mesh, not a production one. To keep the run inside its window the bases are left
+at refine 0 for refine 7: a base patch is flat, its volume is exactly minus ten times its footprint whatever its
+triangulation, so refining it changes no number - only the tops are bisected.

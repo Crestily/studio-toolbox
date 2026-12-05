@@ -58,3 +58,27 @@ Instances:
    levels 1 and 2 (0.400000000 both). The four spoke midpoints read 0.65 / 0.55 / 0.55 / 0.65 against the level-1 pyramid's
    0.60 at all four, equal and opposite on equal areas. Adding 0.25 x^2 broke the antisymmetry and level 2 moved to
    0.424739583. Fixed nothing - the body was replaced, not the code. commit d7b9283.
+
+---
+
+## F3. A construction that converges cleanly to a biased limit
+
+A converging sequence is evidence of nothing unless the limit it converges to is checked by an independent route. A method
+can shrink its own discretisation error at a clean ratio and still converge to the wrong number, because the bias is not in
+the discretisation - it is in the construction. The clean ratio then reads as proof, which makes this worse than a method
+that visibly fails to converge.
+
+Test: for every quantity that a method converges to, get the same quantity a second way that shares none of the method's
+machinery, and compare the LIMIT, not just the sequence. Two routes agreeing is evidence; one route being smooth is not.
+
+Instances:
+1. trim/boolean-surface lane, 2026-12-05: `cap_mesh_lens` converged second order at a 0.248 ratio over K = 10/20/40/80
+   (1883.1214 / 1885.2138 / 1885.7319 / 1885.8602) to an extrapolated limit of 1885.902, and that limit was 6.46 mm3
+   (0.34 %) BELOW a direct quadrature of the same surface over the same loop (1892.3590, footprint 426.9009 against the
+   loop's 426.8996). The lens sequence had been the reference for every volume in the lane, including the boolean lane's
+   "analytic" operand figure, for the whole night. Found by building the quadrature, not by any check inside the lens.
+   commit 75d7389.
+
+Companion, same lesson from the other side: an instrument that cannot say no (a check that passes on an empty body, a
+control that moves two variables, a test body whose error cancels - see F2) and an instrument that says yes convincingly
+about the wrong thing (this entry) are both caught only by an independent route to the same quantity.
