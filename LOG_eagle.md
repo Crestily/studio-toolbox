@@ -767,3 +767,44 @@ those normals diverge faster than the gap can absorb - which is what a low-curva
 `import scenes.eagle` runs module-level sweeps and takes over 110 s before a single line of the caller runs (the cap
 notices alone fill the log). Any probe that needs the scene's geometry should re-derive its frame, as
 `scenes/tail_probe.py` does, rather than import it.
+
+## WHAT ACTUALLY DECIDES WHETHER A PER-SHEET ROW CROSSES
+
+The lift-direction law says WHEN a row can cross (per-sheet normals that diverge). This says WHETHER it does, and it is a
+ratio of two lengths:
+
+**A per-sheet row crosses when (W/2) * sin(fan step) > the perpendicular offset between neighbouring vanes.**
+
+The crossing is at the SIDE EDGES. Each vane is fanned about its own root normal, so its corner stands (W/2)*sin(fan step)
+above its centre relative to its neighbour, and that rise is what the offset between the two planes has to absorb.
+Curvature helps because bending the carrier pushes each vane further below its neighbour's plane - the offset grows.
+Curvature does NOT change the corner rise, which is set by the fan step alone.
+
+Measured, sweeping the curvature amplitude on the generic 9-vane carrier (analytic flat slabs, 2754 points per side, exact):
+
+| amp | normal step | perp offset at root | crossing points |
+|---|---|---|---|
+| 0.25 | 0.58 deg | 1.59 mm | 6278 |
+| 0.50 | 1.16 | 1.78 | 2692 |
+| 1.00 | 2.25 | 2.16 | 844 |
+| 2.00 | 4.06 | 2.86 | 57 |
+| 3.00 | 5.36 | 3.46 | 1 |
+| 4.00 | 6.25 | 3.99 | 0 |
+| 6.00 | 7.27 | 4.82 | 0 |
+
+W = 55 mm and fan step = 9.2 deg give a corner rise of 4.37 mm, so the crossover is predicted at an offset of 4.37 mm; it is
+observed between 3.46 (one point) and 3.99 (zero), within 10-25 per cent, the residual being the vane's own direction tilt.
+
+## A PROBE THAT SAMPLES THE WRONG PART OF A RECTANGLE REPORTS THE OPPOSITE OF THE TRUTH
+
+Two earlier probes of this mechanism measured the CENTRE LINE of a pair and found a clean negative distance at every
+curvature - including the curvature where 6278 sample points are inside a neighbour. The centre line never crosses; the
+corners do. The probes were consistent, plausible, and exactly wrong. **Sampling has to cover the part of the geometry
+where the failure can be, and for a rectangle under a relative rotation that part is the corner.**
+
+## THE SCENE BUILD DOES NOT FIT IN ONE RUN
+
+`import scenes.eagle` costs over 110 s before the caller runs (module-level sweeps), and the full build plus a four-view
+render was killed at 112 s with no sheet written. The carrier fan is verified through `scenes/tail_probe.py`, which
+re-derives the frame instead of importing the scene. **The scene itself has not been rendered with ETAILCARRY=1 yet, and
+is not reported as built.**
