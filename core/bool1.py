@@ -1011,8 +1011,10 @@ DOUBLED_TOL_FACTOR = 1e-3   # coincidence tolerance as a fraction of the median 
                            # the real doubled pair's centroids are 3.7e-5 m apart while 1e-9 x scene scale would be 5e-8 - a tolerance
                            # 700x too tight, which reports the defect as clean)
 DOUBLED_AREA_REL = 1e-3    # equal area to this relative difference (tower's real pair: 0.015600 vs 0.015611, 7e-4 apart)
-SLIVER_AREA_REL = 1e-2     # a face below this fraction of the MEDIAN face area is a sliver; a coincident pair involving one says
-                           # nothing about sheets (fin union: 5 such pairs at 1e-8..1e-11 m2 against a median face of 4.4e-5)
+# A SLIVER IS A FACE WHOSE WIDTH IS BELOW ONE CELL, decided PER FACE against the mesh before any pairing (main, 4:33 PM: an area
+# ratio against the median face is a proxy that drifts with tessellation density, and a sliver is a property of a face, not a pair).
+# width = 2 x area / longest edge. Measured: fin union 1065 faces below one cell (p1 width 0.03 cells, median 284 cells); tower 1525.
+SLIVER_WIDTH_CELLS = 1.0
 
 
 def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AREA_REL):
@@ -1029,8 +1031,8 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
                 both removes two surfaces, so it is named, not dropped.
       duplicate coincident + SAME normal: a surface laid twice, same side out. Dropping both removes material.
       partial   coincident + OPPOSITE normals + UNEQUAL area: a partial overlap. Dropping both removes material.
-      sliver    coincident, but at least one face is below SLIVER_AREA_REL of the median face area: slivers near each other, which
-                is not evidence about sheets at all. Kept apart so 'partial overlap' means what it says.
+      sliver    coincident, but at least one of the two faces is a SLIVER by its own width (below one cell) - decided per face, so a
+                sliver can never reach the partial bucket.
 
     Two stages, kept apart: a grid on centroids at the tolerance GENERATES candidates, comparing each face with its own cell and the
     26 neighbours so no true pair is split across a bucket boundary; exact geometry DECIDES - vertex-set agreement within 10% of the
@@ -1044,7 +1046,7 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
     coincident faces (4 same-normal pairs + 1 cancelling pair at 0.0156 m2)."""
     V, F = _asmesh(M)
     if len(F) == 0: return dict(sheet=[], fold=[], stacked=[], duplicate=[], partial=[], sliver=[], rejected=0, tol=0.0,
-                               median_edge=0.0, median_area=0.0)
+                               median_edge=0.0, n_sliver_faces=0, sliver_width_range=(0.0, 0.0))
     tri = V[F]; el = np.linalg.norm(tri - tri[:, [1, 2, 0]], axis=2)
     med = float(np.median(el)); tol = tol_factor * med
     cen = tri.mean(1); cr = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
@@ -1052,7 +1054,10 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
     # CANDIDATES: a KD-tree on centroids at the tolerance. No grid, so there is no cell boundary for a true pair to fall across
     # (the fault main named in the rounded-hash plan, and the reason the int64 flat key before it collided silently).
     cand = cKDTree(cen).query_pairs(tol, output_type='ndarray') if len(F) > 1 else np.zeros((0, 2), np.int64)
-    amed = float(np.median(ar)) if len(ar) else 0.0
+    wid = 2 * ar / np.maximum(el.max(1), 1e-300)          # face width; one cell is tol
+    sliver_face = wid < SLIVER_WIDTH_CELLS * tol
+    n_sliv_faces = int(sliver_face.sum())
+    sliv_w = wid[sliver_face]
     sheet = []; fold = []; stacked = []; dup = []; part = []; sliv = []; rejected = 0
     if len(cand):
         pi, pj = cand[:, 0], cand[:, 1]
@@ -1067,7 +1072,7 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
         dot = np.einsum('ij,ij->i', nrm[pi], nrm[pj])
         amax = np.maximum(ar[pi], ar[pj]); amin = np.minimum(ar[pi], ar[pj])
         equal = (amax - amin) <= area_rel * amax
-        is_sliv = amin < SLIVER_AREA_REL * amed
+        is_sliv = sliver_face[pi] | sliver_face[pj]
         shared = np.array([len(set(F[a].tolist()) & set(F[b].tolist())) for a, b in zip(pi.tolist(), pj.tolist())], np.int64) \
             if len(pi) else np.zeros(0, np.int64)
         for a, b, d_, eq, sl, sh, aa in zip(pi.tolist(), pj.tolist(), dot.tolist(), equal.tolist(), is_sliv.tolist(),
@@ -1077,7 +1082,8 @@ def coincident_face_report(M, tol_factor=DOUBLED_TOL_FACTOR, area_rel=DOUBLED_AR
             if d_ < -1 + 1e-6: (sheet if sh == 3 else fold if sh == 2 else stacked).append((a, b, float(aa)))
             elif d_ > 1 - 1e-6: dup.append((a, b, float(aa)))
     return dict(sheet=sheet, fold=fold, stacked=stacked, duplicate=dup, partial=part, sliver=sliv, rejected=rejected, tol=tol,
-                median_edge=med, median_area=amed)
+                median_edge=med, n_sliver_faces=n_sliv_faces,
+                sliver_width_range=((float(sliv_w.min()), float(sliv_w.max())) if len(sliv_w) else (0.0, 0.0)))
 
 
 def drop_doubled_sheets(M, pairs=None):
@@ -1145,16 +1151,17 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
             _a_all = [a for k_ in ('sheet', 'fold', 'stacked', 'duplicate', 'partial') for _i, _j, a in ds[k_]]
             LAST['doubled_sheet_areas'] = (min(_a_all), max(_a_all))
             LAST['doubled_sheets'] = dict(sheet=len(ds['sheet']), fold=len(ds['fold']), stacked=len(ds['stacked']),
-                                          duplicate=len(ds['duplicate']), partial=len(ds['partial']), sliver=len(ds['sliver']))
+                                          duplicate=len(ds['duplicate']), partial=len(ds['partial']), sliver=len(ds['sliver']),
+                                          sliver_faces=ds['n_sliver_faces'])
             if not QUIET_RETRY:
                 print('bool1.%s: NAMED CONDITION coincident faces on a CLEAN result: %d doubled sheet(s) [droppable], %d fold(s) '
                       '[NOT droppable, move it], %d stacked pair(s), %d same-normal duplicate(s), '
-                      '%d partial overlap(s) [%d sliver pair(s) excluded] at tol %.2e m (%.1e x median edge), areas %.1e..%.1e m2. Manifold by this module\'s measure and NON-MANIFOLD '
+                      '%d partial overlap(s) [%d sliver pair(s) excluded: %d faces below one cell of width, %.1e..%.1e m] at tol %.2e m (%.1e x median edge), areas %.1e..%.1e m2. Manifold by this module\'s measure and NON-MANIFOLD '
                       'after any consumer welds it (measured on the tower mesh: weld at 1e-5 x scale merged 236 vertices and produced '
                       '6 non-manifold and 12 flipped edges, volume -2.3e-04). Not dropped: these faces are not the same triangle, so '
                       'removing both opens the surface (4 boundary edges, volume +1.09e-05). Move a sheet, do not weld.'
                       % (op, len(ds['sheet']), len(ds['fold']), len(ds['stacked']), len(ds['duplicate']), len(ds['partial']),
-                         len(ds['sliver']), ds['tol'], ds['tol'] / max(ds['median_edge'], 1e-300),
+                         len(ds['sliver']), ds['n_sliver_faces'], ds['sliver_width_range'][0], ds['sliver_width_range'][1], ds['tol'], ds['tol'] / max(ds['median_edge'], 1e-300),
                          min(_a_all), max(_a_all)),
                       file=__import__('sys').stderr)
         LAST['retries'] = 0; LAST.pop('defects', None); return _trust(best) if len(best[1]) else best

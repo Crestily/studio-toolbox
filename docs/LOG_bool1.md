@@ -834,3 +834,20 @@ tower fold 1 / sliver 1, fin union partial 1 / sliver 4, both tests ALL OK.
 
 DECISION ON THE GATE, made on the ratio as main asked: the check stays UNCONDITIONAL and prints every time. 2.2% of a small build
 and 0.067 s on 70k faces is affordable, and the tower is exactly the case a gate would have skipped - a clean result carrying a fold.
+
+## 4:34 PM - sliver is a per-face property (width below one cell), and the hollow-shell pair is pinned as a refusal
+
+Main's correction to my area proxy, taken: a sliver is a FACE whose width (2 x area / longest edge) is below ONE CELL, decided per
+face against the mesh before any pairing - not a pair property, and not an area ratio against the median face (that drifts with
+tessellation density). Measured, one session:
+  fin union 11344 faces: 1065 faces below one cell of width (p1 width 0.03 cells, median 284 cells); 4 coincident pairs involve a
+  sliver face and are counted separately; the remaining 'partial' pair is 23.7 cells wide, i.e. genuinely above the cut.
+  tower 70600 faces: 1525 faces below one cell (width 1.8e-18..4.75e-04 m = 0.00..1.00 cells); the fold's faces are not slivers, so
+  the fold is untouched by this rule, and the one sliver pair sits at 0.32 and 1.01 cells.
+Same classification as the area proxy on both meshes, now on a statement that means something and prints in cells. The print carries
+the per-face population: N faces below one cell of width, range in metres, then the pair counts.
+
+HOLLOW SHELL THEN CUT PINNED (core/test_bool1_subtract_monotone.py, tests/data/bool1_hollow_then_cut.npz: A 2556 verts / 5104 faces,
+B 18 window cutters / 108 quads): subtract REFUSES in 10.7 s with 18 non-manifold edges, 35 flipped, 134 boundary, over-used edges
+{3: 1, 4: 17}. The test requires the refusal AND that it names non-manifold, flipped and boundary - a refusal that does not say what
+is wrong is not a refusal a caller can act on. ALL OK.
