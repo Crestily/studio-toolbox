@@ -821,3 +821,22 @@ Two smaller findings: the eagle's r/L runs 0.12 to 0.80 against the horse's 0.14
 junctions either; and the claw junctions have 1-4 edges each, so a RATE there is 0.5 from a single edge - **a rate on
 three edges is not a rate, it is a coin flip with a denominator**, and the table should print the denominator before it
 prints the rate.
+
+## Every image, with the path that made it - and the rule that decides what an image can show
+
+The render path belongs beside the image, not in a message, because a picture whose path is not recorded gets read as
+evidence for things it cannot show.
+
+| image | pass | render path | resolution | camera | can show |
+|---|---|---|---|---|---|
+| horse_muscle0.0_p3_dc79ca15.png | 3 | shade1.render_parts, POINT SPLAT (scene PARTS has no `faces`), spacing = H x 1.05 = 14.7 mm | 1100x750, ss 1 | side, fov 26 | features 40 mm and up |
+| horse_muscle0.5_p3_bd46d32d.png | 3 | same | same | same | same |
+| horse_fold_p4_cc32d41f.png | 4 | shade1.render_parts with `faces` ATTACHED from the scene, pitch relaxed to 2.62 px | 900x700, ss 2 | 0.16 m off the site, fov 18 | features ~16 mm and up |
+
+**A SPLAT PATH RESOLVES A FEATURE AT ROUGHLY ITS OWN POINT SPACING: about three splats across is where a feature starts
+to be visible.** That is why the 100 mm shoulder ball read in 14.7 mm splats (seven across) and the 16 mm fold-back did
+not (one across), and it is the reason the fold-back close-up needed `faces` before it could answer anything. Both images
+also carry shade1's own warning when the spacing exceeds 4 px at their depth, which is the renderer stating its
+limitation rather than hiding it - the failure earlier was that the limitation only spoke on a close-up nobody had run.
+
+Render path, camera, resolution and the smallest visible feature go with every image from here.
