@@ -1076,3 +1076,18 @@ edge; this one does, and it separates the two instruments. So the signed-distanc
 direction: it is measurably correct where parity is measurably wrong.
 PINNED in core/test_bool1_inside.py (both halves: sdf exact, parity wrong, so a future change that makes parity right or sdf wrong
 will show).
+
+## 5:01 PM - which of the two cases it is: parity DOES fail an exact through-edge ray, and a naive half-open rule makes it worse
+
+Main asked which of the two I found. The answer is the FIRST: parity does not survive an exact hit.
+  truth from three inequalities (independent of both instruments), 480 rays each passing exactly through a box edge:
+  strict-interior parity  411 of 480 correct  (69 misclassified)
+  naive half-open parity  381 of 480 correct  (WORSE: a blanket (l0 >= 0) makes BOTH triangles adjacent to the shared edge count
+                                                 the crossing, so the error changes sign rather than disappearing)
+  inside_sdf              480 of 480 correct
+MECHANISM: bool1's hit test is `(l0 > 0) & (l1 > 0) & (l2 > 0)` - strict interior - so a ray crossing exactly on a shared edge counts
+ZERO crossings instead of one, and the parity flips. That is not a half-open rule at all; a half-open rule has to be consistent
+across the two triangles sharing the edge, which means a canonical tie-break (e.g. by vertex index), not a blanket >=.
+SO: parity's failure is not an epsilon case, it is an exact-hit case, and the fix is a canonical tie-break rather than a tolerance.
+inside_sdf avoids the class of problem entirely by having no ray. Whether to change parity, or to make inside_sdf the default, is
+main's call - I have not switched anything.
