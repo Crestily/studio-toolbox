@@ -18,10 +18,15 @@ arrays have the same length and the same order. If the answer is "it was built f
 polygon was reduced in between.
 
 ### Instances, boolean lane
-1. An id resolved outside the array the record was written from.
-2. Coordinates read as ids (a position passed where an index was expected).
-3. A face index surviving a rebuild of the face list.
-   (Commits for these three belong to the boolean lane's own record, docs/LOG_bool1.md; not filled in here.)
+1. An id resolved outside the array the record was written from. b1c5b39, correcting the 5:15 AM dupe table: face ids taken from a
+   pass record were looked up in the INPUT vertex array Vm instead of the array the pass wrote them from, and every area in that table
+   was wrong by up to a factor of 11300 (5:20 AM entry in docs/LOG_bool1.md).
+2. Coordinates read as ids (a position passed where an index was expected). 5ba4990, the coverage guard passing `V[face]` where the
+   function takes an id triple; it crashed the pipeline with `ValueError: The truth value of an array with more than one element is
+   ambiguous` (5:35 AM entry).
+3. A face index surviving a rebuild of the face list. OPEN, no commit: face (2836, 2453, 849) reads as fully covered by one instrument
+   and as uncovered by another, because the same id triple exists in more than one pass's vertex array and the two readings resolve it
+   in different ones. Stated as an open hole in docs/LOG_bool1.md (5:45 AM entry); not resolved tonight.
 
 ### Instances, trim/boolean-surface lane
 4. `trimbool1.patch_tri` keyed its collinear-boundary-sample table by ORIGINAL loop indices, while ear-clipping returns

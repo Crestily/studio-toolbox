@@ -5004,3 +5004,33 @@ sits beside the id-triple error: both are an instrument reporting on itself rath
 NOT FIXED, recorded: the cleanup's own area filter `_delivered` compares the same parallelogram area against `tol^2 * 0.01`, so it
 keeps faces with a true area above half that threshold. Changing it changes which faces the pipeline delivers, which is not this
 night's work; it is written down here so the number is not mistaken for a true-area filter later.
+
+## 5:45 AM - OPEN, NAMED AND NOT CHASED TONIGHT: the raw pair's seven faces, and face (2836, 2453, 849)
+
+The record on the captured raw pair (`_bool_once(A, B)`: 5391 faces, 21 boundary edges, a body that DOES NOT CLOSE) reads, corrected,
+uncovered 6.057525e-03 of 6.243887e-03 over seven faces:
+
+| face | its own measure | coverage by the committed body |
+|---|---|---|
+| (1989, 1497, 1990) | 2.204562e-03 | 7.553764e-05 |
+| (1989, 1496, 1497) | 3.552767e-05 | 0.0 |
+| (1986, 1494, 1498) | 1.681627e-04 | 1.018472e-10 |
+| (1997, 1566, 1998) | 3.294474e-03 | 1.108245e-04 |
+| (1997, 1556, 1566) | 5.217815e-05 | 3.201076e-12 |
+| (1994, 1553, 1562) | 2.203476e-04 | 1.975971e-10 |
+| (2836, 2453, 849) | 2.686358e-04 | 0.0 |
+
+This is a loss figure on a broken input, so it describes the input, not the boolean's behaviour on a real model. It is a NAMED HOLE,
+not a fix: the closed bodies measured tonight - L4 and the pinned target - lose nothing.
+
+FACE (2836, 2453, 849) HAS TWO INSTRUMENTS THAT DISAGREE AND NEITHER IS PICKED HERE. The guard, which resolves the id triple in the
+pass's own V at pass end, reads coverage 0.0. An independent check keyed on the same ids over the whole run reads full coverage,
+because that id triple also occurs in another pass's vertex array and the two readings resolve it in different arrays. That is F1
+instance 3 in docs/DEFECT_FAMILIES.md, left open with no commit rather than closed by choosing the reading that suits.
+
+CRASH RUN STATUS, checkpointed as main asked: /tmp/probe/crashrun.py appends one line per `_fix_tjunctions` pass to
+/tmp/crash_ckpt.jsonl, so a restart costs the current pass and not the count. Measured at 5:44 AM on 6edf1cc: 26 completed passes,
+0 errors, in a 100 s window, on top of the 52 pass ends recorded before the sandbox restart - 78 pass ends of the captured raw pair
+with `PASS_ACCOUNTING` on and no `ValueError`. The run has NOT reached its COMPLETE line: that needs about five uninterrupted minutes,
+which no single window here provides. The guard path itself is exercised green by the L4 pin, which runs with `PASS_ACCOUNTING` on and
+measures two lost faces through the same call.
