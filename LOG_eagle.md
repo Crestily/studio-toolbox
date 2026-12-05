@@ -1741,3 +1741,34 @@ accumulation adds a vertex dict over the full surface. So the memory remedy that
 global-h blend affordable, and it was never going to: **the arithmetic forbids a global-h blend, which is why the answer is a
 curve-driven local patch at local h, not a better decomposition.** That is item 3's close for this body and the state the next
 window starts from.
+
+## AN OOM KILL IS NOT A REFUSAL: THE MEMORY CONTRACT REACHES slab1 AND blend()
+
+Two corrections to the item 3 close above, both the parent's and both right.
+
+1. **THE CURVATURE LINE WAS UNREADABLE AND IT WAS A PASS.** `curve_check` returns `tight` as a FRACTION and refuses above
+   `TIGHT_FRACTION = 0.5`. So the measurement was 0.0487 = **4.87 per cent tight against a limit of 50 per cent: PASS, with 45
+   percentage points of margin.** My report printed "4.9 per cent tight against the 0.5 limit", which reads as a fail by a
+   factor of ten. A gate line whose number and limit are ambiguous is the thing this log has spent a night killing; the rule
+   from here: **print the measured value, the limit, their units and the comparison sign, every time.**
+
+2. **THE EXIT 137 WAS NOT A MEASUREMENT, IT WAS THE ABSENCE OF ONE.** An OOM kill names nothing - it cannot say whether the
+   requirement was 4 GB or 47 TB - so "the extraction is the wall" was a slogan until the requirement was printed. It is now:
+
+       slab1: grid 813 x 1113 x 413 = 3.74e+08 cells at h=5e-05 m; one slab of 8 = 5.24e+07 cells = 1.15 GB;
+              accumulation 9.16e+06 vertices = 2.29 GB; need 2.29 GB against a 1.00 GB ceiling
+       slab1 refuses before allocating: need 2.29 GB (fine array 1.15 GB per slab at slabs=8, accumulation 2.29 GB over
+              9.16e+06 vertices), ceiling 1.00 GB.
+       slabs=48: one slab of 48 = 1.35e+07 cells = 0.30 GB; accumulation still 2.29 GB -> REFUSED,
+              "NO SLAB COUNT FIXES THIS: the accumulation is 9.16e+06 vertices and no slab count divides it."
+
+`slab1.memory_requirement()` models the two things that bound an extraction separately, because they are bounded by different
+quantities: the FINE ARRAY of one slab (cells x 22 bytes: V float32, its repeat temporary, the contiguous copy, mask, ins and
+eight corner copies) and the ACCUMULATION over the whole surface (vertices x 250 bytes: the dict key, the list slot and the
+position array), which no slab count divides. The vertex count comes from the surface area the cull already measured, so the
+pre-flight costs no extra field evaluations. **An OOM kill is not a refusal: a refusal names the requirement, a kill names
+nothing - and this one names which of the two bounds is in charge, which is the fact that decides whether a bigger slab count
+is worth trying at all.**
+
+Gates re-run after the contract went in: core/test_slab1_seam.py ALL OK, every configuration printing its requirement
+(0.41 GB against 1.00 GB) and refusing nothing.

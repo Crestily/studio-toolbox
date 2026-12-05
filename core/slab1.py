@@ -30,6 +30,37 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 from core12 import mesh_extract, mesh_extract_ci, coarse_cull
 
 
+MEM_CEILING_BYTES = 1.0e9     # what this box actually carries; an allocation past it is killed with nothing on stdout
+MEM_BYTES_PER_CELL = 22.0     # V float32 + its repeat temporary + the contiguous copy + mask + ins + eight corner copies
+MEM_BYTES_PER_VERTEX = 250.0  # the accumulation: a dict key per vertex, a list slot, and the position array
+
+
+def memory_requirement(bmin, bmax, h, coarse=4, slabs=1, pad=None, cull=None):
+    """What this extraction will ask for, before it asks for it. AN OOM KILL IS NOT A REFUSAL: a refusal names the requirement,
+    a kill names nothing, and without this a caller cannot tell whether it needed 4 GB or 47 TB.
+
+    Two numbers, because two different things bound it: the FINE ARRAY of one slab (cells x MEM_BYTES_PER_CELL, the
+    per-slab working set) and the ACCUMULATION over the whole surface (vertices x MEM_BYTES_PER_VERTEX, the dict and the
+    vertex list, which no slab count divides). The vertex count comes from the surface area the cull already measured, so
+    this needs no extra field evaluations."""
+    bmin = np.asarray(bmin, float); bmax = np.asarray(bmax, float)
+    pad = 2 * coarse if pad is None else pad
+    n = np.ceil((bmax - bmin) / h).astype(int) + 1
+    n = ((n + coarse - 1) // coarse) * coarse + 1
+    axis = int(np.argmax(n))
+    other = [i for i in range(3) if i != axis]
+    per = (float(n[axis]) / max(slabs, 1) + 2 * pad + 1) * float(n[other[0]]) * float(n[other[1]])
+    fine = per * MEM_BYTES_PER_CELL
+    if cull is not None:
+        area = float(cull['cell'].sum()) * (coarse * h) ** 2
+        verts = area / h ** 2
+        acc = verts * MEM_BYTES_PER_VERTEX
+    else:
+        verts, acc = float('nan'), 0.0
+    return dict(n=n, cells=float(np.prod(n.astype(float))), per_slab_cells=per, fine_bytes=fine,
+                verts=verts, acc_bytes=acc, need=max(fine, acc))
+
+
 def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pad=None, audit=None):
     # pad defaults to 2 * coarse ghost cells. pad=3 with coarse=4 DROPPED 2 faces at one slab seam on a thin swept sheet (capital leaf, h 4.5 mm, slabs 13: 25,202 faces against 25,204 whole-grid; pad 6 and 9 give 25,204). Cause: the coarse-grid culling decides which fine cells are sampled, so a face next to the seam depends on the coarse block beyond it. scripts/slab_face_equal.py reproduces it with pad=3.
     if pad is None:
@@ -46,6 +77,26 @@ def mesh_extract_slabs(field, bmin, bmax, h=0.005, coarse=4, slabs=4, axis=0, pa
     # identical by construction on both sides of a seam, or two slabs triangulate the same cells differently and the union
     # is non-manifold while each side is closed. Computed once here, read by every slab through mesh_extract_ci(cull=...).
     cull = coarse_cull(field, bmin, bmax, h=h, coarse=coarse)
+    # THE MEMORY CONTRACT, before anything allocates. Same shape as the renderer's pre-flight refusal: print the requirement,
+    # refuse with the number, name what would fit. Measured on the pair this was written for: at h = 0.05 mm the fine array of
+    # one slab is 4.95e7 cells (1.1 GB) at slabs=8 and the accumulation is ~1.4e6 vertices, and the process was KILLED at both
+    # slabs=8 and slabs=48 with nothing on stdout - which is why the ceiling is not a guess but the box's own limit.
+    req = memory_requirement(bmin, bmax, h, coarse=coarse, slabs=slabs, pad=pad, cull=cull)
+    print('slab1: grid %d x %d x %d = %.3g cells at h=%.4g m; one slab of %d = %.3g cells = %.2f GB; accumulation %.3g '
+          'vertices = %.2f GB; need %.2f GB against a %.2f GB ceiling'
+          % (req['n'][0], req['n'][1], req['n'][2], req['cells'], h, slabs, req['per_slab_cells'],
+             req['fine_bytes'] / 1e9, req['verts'], req['acc_bytes'] / 1e9, req['need'] / 1e9, MEM_CEILING_BYTES / 1e9),
+          flush=True)
+    if req['need'] > MEM_CEILING_BYTES:
+        if req['acc_bytes'] > MEM_CEILING_BYTES:
+            fix = ('NO SLAB COUNT FIXES THIS: the accumulation is %.3g vertices and no slab count divides it. Only a smaller '
+                   'window or a coarser h reduces it.' % req['verts'])
+        else:
+            fix = 'Raise slabs to at least %d.' % int(np.ceil(req['fine_bytes'] / MEM_CEILING_BYTES * slabs))
+        raise MemoryError('slab1 refuses before allocating: need %.2f GB (fine array %.2f GB per slab at slabs=%d, '
+                          'accumulation %.2f GB over %.3g vertices), ceiling %.2f GB. %s'
+                          % (req['need'] / 1e9, req['fine_bytes'] / 1e9, slabs, req['acc_bytes'] / 1e9, req['verts'],
+                             MEM_CEILING_BYTES / 1e9, fix))
     for k in range(slabs):
         i0, i1 = int(edges[k]), int(edges[k + 1])
         lo = max(0, (i0 - pad) // coarse * coarse); hi = min(N - 1, i1 + pad)   # lo on a coarse multiple so the coarse grid is the whole-grid one
