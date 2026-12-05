@@ -2459,3 +2459,14 @@ So the honest headline is "196 s worst case, about 18 s on a normal commit", and
 
 ### The reusable response to a GROWN flag, now in docs/AUTHORING.md
 Run the pin from the commit that wrote its note, in a worktree, on today's box. It costs about 15 s and it separates real growth from the box, which the flag alone cannot do: check_face_csr looked like 2.0x growth and took the same 16.4 s at its note's own commit (the box), while sheet_min_chunked's 2.9x was real (3.03 s and 10 assertions then, 8.57 s and 19 now).
+
+## 2026-12-05 07:30 - the gate runs the mesh unit green and is then refused by the BOUND, not the ceiling
+
+`bash scripts/commit.sh --gates`: the mesh gate ran, rc=0, 36 s (estimated 35). Then unit pin1 was REFUSED BEFORE RUNNING (exit 8): "unit 1 of 3 is estimated at ~65 s and its worst case is 152 s (0 pin(s) at their own measured spread, 13 at the box swing)". At --of 6 the same refusal lands on unit 1 for the same reason: formcheck1 is 47 s, it is a SINGLE pin that --of cannot split, and 47 s x 2.34 = 110 s against a 100 s bound.
+So the ceiling question is settled and the bound is now the thing in the way: the set is 196 s of a 208 s admission limit, and no unit containing formcheck1 can run at its measured cost while the box swing is above 2.12x (100 / 47 = 2.13).
+The rule (a) I applied would admit it the moment formcheck1 has three recorded measurements - its own spread on a pin that has measured 43.2 / 45 / 47.0 s tonight is ~1.09, so its worst case would be ~51 s - but it has ONE recorded measurement (n=1, min=max=47.01), and the gate is the only thing that writes measurements, and the gate is what is refusing.
+Ways out, none of which I will take without a decision:
+1. Split formcheck1 into two phases by section (the same shape as slab1_seam's a/b/c: the same file run with a selector, sites unchanged, the pin green only when every phase ran). ~25 s each, and the bound then has room. The parent called a formcheck1 phase split "a separate decision" earlier tonight, so it stays one.
+2. Re-run the gate when the box swing lands at or below 2.12x, which admits unit 1 at 47 s x 2.12 = 100 s. That is luck, not engineering, and it would be recorded as such.
+3. Change the rule so a pin with ONE measurement does not inherit the box's cross-pin spread. Defensible in principle - the box swing is the spread ACROSS pins, not the spread OF this pin - but it is a new rule and it needs stating before it is applied, like rule (a) did.
+NOT DONE: I did not raise PIN_BOUND, did not raise the window, did not hand-write a measurement, and did not touch rasterise.
