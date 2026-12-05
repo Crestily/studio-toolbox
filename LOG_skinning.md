@@ -2832,3 +2832,31 @@ wants a particular answer and a threshold chosen after seeing them is a rational
   SCRIPT IN THIS TREE - no file references HCOLLAR except my own head2/3/4 and the scene. They were measured by the
   junction-blend agent and quoted, not owned. They are not the criterion above for exactly that reason: a number
   whose producing script is not in the repo cannot be re-run against a changed body.
+
+## 2026-12-04 21:13 - The criterion fires: the collar's UPPER HALF is load-bearing, and the 29 edges are all at the joint
+
+core/census1.py at h = 0.010, cache cleared between settings, and core/head5.py locating the same edges by region. The
+whole-mesh totals reproduce census1 exactly at both settings head5 built (251 and 280), so the located edges and the
+counted edges are the same mesh, and the third setting's total (304) is census1's alone.
+
+  setting              | over 25 deg | head x>0.85 z>1.40 | head-neck band | neck | trunk z<1.40
+  symmetric  UP=1.0    |     251     |         28         |       20       |   9  |      214
+  upper off  UP=0.0    |     280     |         50         |       43       |  16  |      214
+  no collar  HC=0.0    |     304     |          -         |        -       |   -  |        -
+
+CRITERION (ii) FIRES: +29 edges against a threshold of +10. And the location makes it unambiguous - the trunk is
+IDENTICAL at 214 in both settings, which is the control, and every one of the 29 is in the head-neck region: the head's
+own region 28 -> 50, the junction band 20 -> 43, the neck 9 -> 16 (the bands overlap; they are not additive). The
+sharpest edges at upper-off sit at x 0.916-0.944, z 1.660-1.775 - the TOP OF THE HEAD ROOT, exactly where the upper
+collar is.
+
+SO DELETION IS REFUSED BY THE COUNT. The collar's upper half buys 23 edges in the junction band (43 -> 20) and 22 on
+the head (50 -> 28), and the poll bulge is what it costs. The two cannot be separated by deleting one of them, and the
+section-frame split cannot separate them either (head4: the wrong frame, half a drop and half a lost depth by
+construction). What is left is a TRADE, measured as a curve: reduce HCOLLAR_D and read the poll's height above the
+neck line and the band's sharp-edge count on the same run, so the choice between "26 mm of poll" and "43 sharp edges"
+is made with both numbers on the table instead of one of them hidden.
+
+WHAT THE ENTRY NOW SAYS. (a) is the collar's upper half: 26 of the poll's 40 mm, load-bearing at the joint by 23
+edges. The fix is not a deletion and not a parameterisation of the asymmetry - it is a smaller upper collar, chosen
+off a curve, or a crease fixed at the joint by other means with the collar reduced. That is the next run.
