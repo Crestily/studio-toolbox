@@ -339,3 +339,24 @@ Rebuilt on core41 0b825e6, clean tree, limit cap, all three handover meshes re-m
 The ear moved from 0.10% to 0.49% with the cap change, because the ear band (z > 1.68) includes the ear tips and the cap
 is inside the measured region. The head-neck barely moved (16 -> 18 edges): its band excludes the bone ends. So an ear
 number is only comparable to another ear number built with the same cap, and that is now written beside the table.
+
+## 2026-12-04 16:47 - the sheets are 21 micrometres apart: tangency is real, and no cell could have shown it
+
+core/measure_branch_gap.py, field measure, no cell size anywhere in it. The blended field is positive in the thin slab of
+outside between the two isosurface branches; the width of that slab along y is the separation.
+
+  0.02 mm steps, y half-width 4 mm   : 0.000037 m at (0.9650, 0.0790, 1.5500)
+  0.002 mm steps, y half-width 0.5 mm: 0.000021 m at (0.9400, 0.0790, 1.5600)
+
+21 micrometres on a body about 180 mm across is 0.01%: the two sheets effectively touch. The vertex measure said 0.0007 m
+(0.53 cells) at h 0.00125 and would have gone on saying "about half a cell" forever, because that measure IS the cell.
+
+Caveats, stated because the number will be quoted: it is measured along y, not along the true surface normal, so it is an
+upper bound in direction as well as in sampling; and it fell when the sampling got finer, so it may still be falling. The
+direction to take next is the gradient normal at the narrowest line, not y.
+
+**The conclusion for the geometry: the collar-to-neck transition has two sheets that meet. That is a shape fault, not a
+resolution fault, and the fix is a physical separation by design.** Refining further cannot separate them.
+
+Also: the scene now builds lazily. With the limit cap a full build costs over 100 s, and every tool importing the scene
+paid it at import - the branch-gap tool timed out three times on the import, not on its own work.
