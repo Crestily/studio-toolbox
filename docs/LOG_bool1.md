@@ -2833,3 +2833,35 @@ on a plane, once because they are equal, now because the cutter passes through.
 
 Both arms of the "pass through or stop short" choice therefore have a defect of their own, and neither is a fix. That is the state for the
 morning, with the two mechanisms separated and measured rather than argued.
+
+## 9:09 PM - the minimum-overshoot hypothesis is REFUTED, and the cutters alone are clean
+
+Main's hypothesis: the boolean fails on a THIN overlap, so a fat overshoot into empty cavity air should be clean. Measured on the exact tuple,
+one variable, wall fixed at 0.240:
+
+    depth 0.240 (as declared)  -> RAISES union_many level 7            104.0 s
+    depth 0.242 (2 mm past)    -> RAISES intersect, 33 bnd, 8 loops     27.3 s
+    depth 0.300 (60 mm past)   -> RAISES union_many level 7             70.2 s
+    depth 0.350 (110 mm past)  -> RAISES union_many level 7             72.6 s
+    wall 0.242, depth 0.240    -> CLEAN 3160 faces, but a 2 mm membrane across every opening   12.7 s
+
+SO THERE IS NO MINIMUM OVERSHOOT: every overshoot tested fails, and the address wanders with the number (level 7 union at 0.240, an intersect at
+0.242, level 7 again at 0.30 and 0.35). A defect whose address changes with a parameter that is supposed to be far past the interaction is not
+being driven by that parameter. The hypothesis was worth testing and it is dead - and the honest reading is that the overshoot arms are not a
+family of fixes at all.
+
+AND THE CUTTERS ON THEIR OWN ARE CLEAN: the same 196 boxes, no block and no wall, union to 2352 faces with 0 boundary and 0 non-manifold in
+12.2 s. So the cutters are not defective geometry; the failure needs the cutters and the hollowing box in the same pass.
+
+THE NEXT ISOLATION IS STARTED AND NOT FINISHED: union_many(196 cutters + the hollowing box) did not complete inside a 112 s window. It is the
+expensive path and it needs either a longer window or a smaller population - one face's cutters plus the box, then two faces, then four. That is
+the bisection that will name the trigger, and it is the first thing for the next run.
+
+## 9:09 PM - tower pair: the five-edge loop is NOT the same mechanism (partial, measured on the fixture only)
+
+Ran the plane comparison on tests/data/bool1_tower_first_subtract.npz without any boolean: A has 2784 faces, B 1088, and the two operands share
+NO exactly coincident planes (0 shared). The loop's own plane is normal [0.2101, -0.9777, 0], offset 7.383571, and its five vertices sit on it to
+5e-6, so the loop is planar - but it is an intersection plane, not a face plane of either operand: B's nearest parallel planes are at offsets
+-12.311186 and -13.311186, and A's nearest parallel face is 1.15 deg off parallel. The loop has two very short edges (0.0135 m and 0.0541 m)
+against three long ones (0.45, 0.85, 0.99 m), so it is a sliver where two surfaces cross at a shallow angle, not a coincidence.
+So the tower's defect is a different mechanism from shade1_building's, and the "same family everywhere" reading does not hold.
