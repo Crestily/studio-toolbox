@@ -27,6 +27,7 @@ core/test_ring_at.py
 core/test_window1.py
 core/test_liveness1.py
 core/test_formcheck_selfx.py
+core/test_formcheck_report.py   # 0.2 s: the formcheck report's floor line names WHICH condition it passed - AT THE REPRESENTABILITY FLOOR (2 samples per feature) or cleanly resolved (6, measured clean elsewhere), with the margin to both - so a body passing by 0.7 per cent cannot read like a body passing by a mile. Eight assertion sites, one per branch, and seven of the eight were seen to fail under the old bare word; the eighth seen to fail under a restored dash default
 core/test_cellalign.py
 core/test_meshcount_int32.py
 core/test_scenecache_key.py
