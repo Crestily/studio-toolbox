@@ -604,3 +604,58 @@ def cap_mesh_lens(S, uv_loop, z0, K=10):
     dz = float(np.max(np.abs(V[rim][:, 2] - z0)))
     return dict(V=V, F=F, wall=np.array([[rimP[i], rimP[(i + 1) % n]] for i in range(n)]), n_top=n, rim=rim,
                 seed=P0, seed_visible=vis, K=K, rim_edge=rim_e, rim_on_plane=dz, m=int(round(120.0 / max(rim_e, 1e-9))))
+
+
+def refine_bisect(V, F, passes=1):
+    """Conforming interior edge bisection: every edge used by TWO faces is bisected, an edge used by one face is never
+    touched. That keeps a rim or a seam at exactly the samples it was given (which is what two patches that must share a
+    curve need) while the longest edge inside the patch really shortens, so a curved surface converges second order.
+
+    patch_tri's 1-to-3 centroid split adds a vertex and subdivides NO edge, so its longest edge never shortens and the
+    volume error only halves per step (measured 0.52). This one measured 0.19-0.22 per step on the same body.
+
+    The decision is made once per edge over the whole mesh, so every face sharing a marked edge splits it identically and
+    the mesh stays conforming. New vertices are plain edge midpoints; the CALLER puts them on the surface (see
+    scenes/trimbool1_bodies.py, which projects every vertex back onto the height field), because only the caller knows
+    which surface and which height each patch is on.
+    """
+    V = [np.array(v, float) for v in V]
+    F = [tuple(int(x) for x in f) for f in F]
+    for _ in range(int(passes)):
+        cnt = {}
+        for f in F:
+            for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+                e = (a, b) if a < b else (b, a)
+                cnt[e] = cnt.get(e, 0) + 1
+        mark = set(e for e, c in cnt.items() if c == 2)
+        if not mark:
+            break
+        mid = {}
+        for e in mark:
+            mid[e] = len(V)
+            V.append((V[e[0]] + V[e[1]]) / 2.0)
+        out = []
+        for f in F:
+            es = []
+            for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])):
+                es.append((a, b) if a < b else (b, a))
+            m = [e in mark for e in es]
+            k = sum(m)
+            if k == 0:
+                out.append(f)
+            elif k == 3:
+                a, b, c = f
+                m0, m1, m2 = mid[es[0]], mid[es[1]], mid[es[2]]
+                out += [(a, m0, m2), (m0, b, m1), (m2, m1, c), (m0, m1, m2)]
+            elif k == 1:
+                i = m.index(True)
+                a, b, c = f[i], f[(i + 1) % 3], f[(i + 2) % 3]
+                mp = mid[es[i]]
+                out += [(a, mp, c), (mp, b, c)]
+            else:
+                r = [i for i in range(3) if m[i] and m[(i + 1) % 3]][0]
+                a, b, c = f[r], f[(r + 1) % 3], f[(r + 2) % 3]
+                m0, m1 = mid[es[r]], mid[es[(r + 1) % 3]]
+                out += [(a, m0, m1), (m0, b, m1), (a, m1, c)]
+        F = out
+    return np.array(V, float), np.array(F, dtype=int)

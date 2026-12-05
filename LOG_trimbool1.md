@@ -1,3 +1,15 @@
+## 05:44 - CORRECTION AT THE TOP: THE REFERENCE FOR EVERY VOLUME IN THIS LANE IS 1885.902
+
+The number I have quoted all night as "the lens", 1883.1214 mm3, is a K=10 FACETED value, not an analytic volume. Measured
+convergence of the lens's own cap mesh: K = 10/20/40/80 gives 1883.1214 / 1885.2138 / 1885.7319 / 1885.8602, increments
+2.0924 / 0.5181 / 0.1283 (ratios 0.248, 0.248), so it converges second order to 1885.902. K=10 is 2.78 mm3 (0.147 %) low.
+
+Therefore: every volume claim in this lane is against 1885.902 unless it says otherwise, and the older figures below are NOT
+restated - they were measured against 1883.1214 and are left as they were written, each of them a comparison of one faceted
+body against another. Where a figure below says "vs lens 1883.1214" it means exactly that and nothing more. The boolean lane
+also used 1883.12 as its operand volume and as an "analytic" reference; that is a faceted K=10 number and it is being told so
+separately.
+
 # LOG_trimbool1: capability 3, the boolean half as an instrument
 Files: core/trimbool1.py, scenes/trimbool1_bodies.py. Run: python3 scenes/trimbool1_bodies.py, 3.6 s, 8 checks, 0 failed.
 State it reads: out/ssi1_state.pkl (the saved two-hill saddle sweep), so the wrong loops are the engine's own, not hand-made.
@@ -184,3 +196,44 @@ written and carry no tolerance claim.
 
 NOT YET FIXED, and it is a different function, not a patch: patch_tri needs a conforming edge-bisection refinement (1-to-4
 with neighbour propagation) for curvature to converge second order. Registered as a capability gap.
+
+## 05:51 - conforming edge bisection built; the refinement converges at 0.19-0.22 where the old one gave 0.52
+
+`trimbool1.refine_bisect(V, F, passes=1)`: every edge used by TWO faces is bisected, an edge used by ONE face is never
+touched, so the rim and the seam keep exactly the samples they were given while the interior's longest edge really
+shortens. The mark is decided once per edge over the whole mesh, so every face sharing a marked edge splits it identically
+and the mesh stays conforming (1-to-4 when all three edges are marked, 1-to-3 for two, 1-to-2 for one). New vertices are
+plain midpoints; the caller projects them back onto its surface, because only the caller knows which height each patch is on.
+
+SMALL BODY, z = sin(pi x) sin(pi y) over the unit square (zero on the rim, so the rim is exactly right), base at z = 0,
+truth = (2/pi)^2 = 0.405284735:
+
+| scheme | faces | volume | error |
+|---|---|---|---|
+| old, patch_tri refine=1 | 12 | 0.250000000 | 1.553e-01 |
+| old, refine=2 | 36 | 0.349277165 | 5.601e-02 |
+| old, refine=3 | 108 | 0.385993074 | 1.929e-02 |
+| new, level 1 | 8 | 0.333333333 | 7.195e-02 |
+| new, level 2 | 24 | 0.333333333 | 7.195e-02 |
+| new, level 3 | 88 | 0.363536406 | 4.175e-02 |
+
+Old ratios 0.361, 0.344. New 0.178, 1.000, 0.580. OPEN ANOMALY, not explained and not papered over: level 2 is FLAT, the
+volume identical to nine digits while the face count triples. A flat step is not convergence, so this small body is not yet a
+pinned test - the check is not in core/test_patch_tri.py, and the body builder that produces the flat step is the suspect
+(the level-1 mesh is the exact pyramid over the square, volume 1/3, and the midpoints of its edges lie on that pyramid's own
+planes, so a projection that fails to lift them would produce exactly this). Next run: prove the projection with the vertex
+coordinates printed per level before the body is trusted.
+
+THE FOUR-PATCH SHELL, same assembly, new refinement, reference 1885.902, tolerance 0.5 mm3:
+
+| level | faces | volume | error | % | boundary edges |
+|---|---|---|---|---|---|
+| 0 | 182 | 87.4666 | -1798.4354 | -95.36 | 146 |
+| 1 | 538 | 1535.6965 | -350.2055 | -18.57 | 146 |
+| 2 | 1962 | 1807.4234 | -78.4786 | -4.16 | 146 |
+| 3 | 7658 | 1871.2246 | -14.6774 | -0.78 | 146 |
+
+Ratios 0.195, 0.224, 0.187: the error now falls by about 4.5x per level instead of 1.9x, which is the refinement doing what
+it was built to do. STILL OUTSIDE THE DECLARED TOLERANCE at every level (1871.22 at level 3 against 1885.902 +- 0.5), and the
+boundary edge count is 146 at every level instead of the 8 this assembly showed at patch_tri refine=2, so the rim weld is
+failing in this route and that is a second, separate defect. The shell claim stays OPEN.

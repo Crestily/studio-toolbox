@@ -8,6 +8,7 @@ curved seam silently became a straight chord. Both halves dropped it the same wa
 import sys, numpy as np
 sys.path.insert(0, 'core')
 import trimbool1 as tb
+import bool1
 
 
 class S:
@@ -31,6 +32,8 @@ def test_collinear_uv_samples_survive_on_a_curved_surface():
     assert ck['boundary_edges'] == len(loop), ck['boundary_edges']
 
 
+    print('test_patch_tri: ok')
+
+
 if __name__ == '__main__':
     test_collinear_uv_samples_survive_on_a_curved_surface()
-    print('test_patch_tri: ok')
