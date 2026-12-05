@@ -1180,3 +1180,18 @@ QUEUED, IN THIS ORDER: the repair sweep script (four classes - REPAIR NOT IN PAT
 GEOMETRY - with the stage printed beside every boundary count and the N-reach-bool1 / M-do-not count); the env-knob sweep
 (os.environ in core/ scenes/ scripts/, classified body / instrument / neither, with which defaults have a stated reason); the
 confession-comment sweep (comments that explain why a value was NOT chosen).
+
+## 19:18 - THE GATE IS SCOPED, AND THE SEAM'S COST IS THE HARDWARE'S
+1. `pins.py --check --scope <base>` runs only the pins the diff can reach: changed files vs the base, transitive import closure, pin
+   selection by intersection. commit.sh passes --scope origin/main by default; STUDIO_PINS_SCOPE=all runs the full set. Measured
+   selection: core/precond1.py -> 3 pins, core/bool1.py -> 3, core/sheet1.py -> 5, a docs-only diff -> 0, and a diff touching the
+   gate's own files -> FULL RUN ALWAYS (a scope that could be scoped away would be worse than no scope). The pass line names the
+   scope: "ALL OK, 3 FILES IN SCOPE, 17 SKIPPED BY SCOPE, 0 EXPECTED RED". A scripts-only push went from 110 s to 25 s.
+2. `scripts/seam_cost.py`: the seam pin's build-vs-accounting split, for the clone that times out. On this clone (75.9 s): whole-grid
+   extract 5 calls 6.1 s, slabbed 16 calls 41.1 s, everything else (chi / boundary / non-manifold over ~850k faces) 28.7 s. BUILD
+   62 PER CENT, ACCOUNTING 38 PER CENT - so the exact-equality demand is not the cost class and nothing about it needs loosening.
+   A TEST WHOSE COST IS MEMORY-BANDWIDTH-BOUND IS NOT A SLOW TEST, IT IS A TEST WHOSE COST IS THE HARDWARE'S, AND IT WILL ALWAYS BE
+   GREEN ON THE MACHINE THAT WROTE IT. The lever that removes work rather than precision is a cached reference mesh: the whole-grid
+   reference does not depend on R, and it is four of the five extractions.
+3. commit.sh --push now refuses when the tree moved since --gates (a stamp of HEAD plus the working tree), with --allow-drift
+   recording the drift in the push line. A gate that ran on a different tree is a gate that ran on nothing.
