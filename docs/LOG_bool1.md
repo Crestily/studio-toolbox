@@ -2632,3 +2632,32 @@ wall + 0.02. Neither is visible in elevation.
 public arguments at all - testing the inner box meant running a modified copy of the live function, which means the function cannot be tested
 from outside. A DECLARED PARAMETER THAT IS SILENTLY OVERRIDDEN BY ANOTHER IS NOT A PARAMETER. Either refuse the disagreement with an error or
 delete one of the two.
+
+## 8:30 PM - THE SWEEP: every site where a cutter's extent equals the surface it cuts, and how many of them fail
+
+Population: every call of adv1.windows in the repo, because `if wall: depth = wall` makes depth equal wall at EVERY such call. rg over *.py
+excluding archive/: three call sites, plus the function itself.
+
+    site                                                     depth   wall    builds?
+    core/adv1.py:293  `depth = wall` (the rule)              -       -       -
+    scenes/bldg1.py:221 + 237  WIN depth=0.24, wall=0.24      0.24    0.24    RAISES (union_many level 7)
+    renders_adv1/_test_block.py  wall=depth=1.1               1.1     1.1     CLEAN 3016 faces, 0 bnd, 0 nm
+    renders_adv1/_test_block.py  wall=depth=2.4               2.4     2.4     CLEAN 2936 faces, 0 bnd, 0 nm
+    renders_adv1/_test_block.py  wall=None, depth=2.6         -       none    no inner box, no coincidence
+
+SITES FOUND 3 - three builds that carry a cutter back face exactly on the inner box's face. SITES CLEARED 0, and that is the finding: TWO OF
+THE THREE BUILD CLEAN. The coincidence is present in all three and only one of them fails. So a clean build does NOT clear a site, and the fix
+cannot be applied by hunting failing scenes: it has to be a property of the function, applied to every caller whether or not that caller happens
+to be one of the ones that dies.
+
+WHAT MAKES bldg1's MASS 2 THE ONE THAT DIES, not yet separated: 4 sides, 11 bays x 7 rows on the long faces, 3 x 7 on the short, h 32 with
+floor 4.2 giving nz 7. The test blocks are 5 x 6 bays x 8 rows with group 3 pier 1. Whether the failure needs the corner where two perpendicular
+faces' coincidences meet (mass 2 has it; the test blocks have it too) or the specific row count is NOT measured, and per the standing rule I am
+not going to tune my way to it.
+
+THE PATTERN TO COPY ALREADY EXISTS IN THIS REPO, twice, and both are refusals made BEFORE the geometry is built:
+    core/offset1.py wall_budget(t, wall, core=0.008) - refuses with both numbers when a wall leaves too thin a core
+    core/offset1.py cell_coincidence(value, h) - refuses when a declared value is an exact multiple of the cell
+The toolbox already knows this shape: say it at the point of declaration, with the two numbers that are equal, instead of discovering it as a
+raise at union_many level 7. windows() needs the same treatment for depth vs wall: refuse `depth == wall`, or add the margin in the tool and let
+the caller keep passing the wall thickness.
