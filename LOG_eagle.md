@@ -653,3 +653,25 @@ cross, is worse than no test. **Row A's crossing question stays OPEN** - the 0.6
 instrument cannot prove the absence of one yet. The gap this names is in `bool1`, not in the fan: a watertight parity test
 that does not depend on triangle size relative to thickness, or a signed-distance field of the vane, is what would close
 it.
+
+## ROW A DOES NOT MERELY SIT TOO FAR APART - IT INTERPENETRATES
+
+The shell test failed its control, so the crossing question was reopened and answered a different way: by the
+construction instead of a mesh of it. Each vane in the per-sheet row is an EXACT FLAT SLAB - a rectangle of length L and
+width W in its own frame, thickness TH about the carrier normal at its root - so membership is three inequalities with no
+triangulation, no parity and no cell in them (`containment_flat()`).
+
+**Result: 2207 of 27540 sample points lie inside a neighbour, on every one of the five pairs, in both directions**
+(167/174, 153/164, 235/243, 232/238, 296/305 per pair, 2754 points per side). The per-sheet vanes pass through each other.
+
+That is the same geometry on which the sampled clearance reported a POSITIVE 0.656 mm - a clean-looking pass for a
+crossing. It is the fault class of the whole night, caught this time by an instrument that had no mesh in it:
+
+- per-sheet row: **interpenetrating** (exact, from the construction), and its separation is AT LEAST 3.28x the declared gap.
+- inherited row: **not interpenetrating by construction** - every vane is a slice of one offset family at normal distance
+  th + gap, so containment is |signed distance to the mid-surface| < th/2 and no vane can reach its neighbour. Nothing to
+  test.
+
+The lesson stated plainly: the per-sheet law does not build a row that is too loose, it builds a row whose vanes cross,
+and the loose number was the symptom. A distance measurement cannot see this, and a shell parity test on a 1.2 mm shell
+with 12 mm triangles cannot be trusted to. The construction can.

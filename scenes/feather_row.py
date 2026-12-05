@@ -176,6 +176,48 @@ def containment(rows, label, nu=61, nv=17):
     return tot
 
 
+def containment_flat(C, label, n=N, spread=SPREAD, gap=GAP, ns=81):
+    """ROW A DECIDED BY ITS OWN GEOMETRY, NOT BY A SHELL. Each vane in the per-sheet row is an exact flat slab: a
+    rectangle of length L and width W in its own frame, thickness TH about the carrier normal at its root. Membership is
+    therefore three inequalities with no triangulation anywhere in them, and the test is exact at the sample points
+    (a point count, not a shell parity). This is the same move as the clearance: use the construction, not a mesh of it.
+    """
+    P = C['P']; Nn = I.normals(P); nu, nv = P.shape[:2]
+    vanes = []
+    for k in range(n):
+        s = k / (n - 1.0)
+        i0 = int(round(s * (nu - 1)))
+        c = P[i0, nv // 2]; nrm = Nn[i0, nv // 2]
+        t = P[min(i0 + 1, nu - 1), nv // 2] - P[max(i0 - 1, 0), nv // 2]; t /= np.linalg.norm(t)
+        lat = np.cross(nrm, t); lat /= np.linalg.norm(lat)
+        a = np.radians(-0.5 * spread + spread * s)
+        d = np.cos(a) * t + np.sin(a) * lat
+        side = np.cross(nrm, d); side /= np.linalg.norm(side)
+        vanes.append((c, nrm, d, side))
+    def inside(v, Q):
+        c, nrm, d, side = v
+        r = Q - c
+        return (np.abs(r @ nrm) <= 0.5 * TH) & (r @ d >= -1e-9) & (r @ d <= L) & (np.abs(r @ side) <= 0.5 * W)
+    ss = np.linspace(0.0, 1.0, ns); qq = np.linspace(-0.5, 0.5, 17)
+    tot = 0
+    print('\nCROSSING TEST, EXACT - %s: each vane an exact flat slab, %d sample points per side' % (label, 2 * ns * 17))
+    for k in range(n - 1):
+        out = []
+        for (i, j) in ((k, k + 1), (k + 1, k)):
+            c, nrm, d, side = vanes[i]
+            Q = (c[None, None, :] + (ss[:, None, None] * L) * d[None, None, :]
+                 + (qq[None, :, None] * W) * side[None, None, :]).reshape(-1, 3)
+            Q = np.concatenate([Q + 0.5 * TH * nrm, Q - 0.5 * TH * nrm])
+            out.append((int(inside(vanes[j], Q).sum()), len(Q)))
+        tot += out[0][0] + out[1][0]
+        print('  vane %d-%d: %d of %d of vane %d inside vane %d; %d of %d of vane %d inside vane %d%s'
+              % (k, k + 1, out[0][0], out[0][1], k, k + 1, out[1][0], out[1][1], k + 1, k,
+                 '   CROSSING' if (out[0][0] or out[1][0]) else ''))
+    print('  TOTAL %d sample points inside a neighbour  (%s)  [exact: no mesh, no parity, no cell]'
+          % (tot, 'crossing' if tot else 'no crossing, both directions'))
+    return tot
+
+
 def clearance(rows, label):
     """Neighbour-to-neighbour clearance: the nearest distance between two vanes' mid-surfaces, minus their thicknesses."""
     print('\n%s: %d vanes, thickness %.2f mm, declared gap %.2f mm' % (label, len(rows), 1000 * TH, 1000 * GAP))
@@ -202,7 +244,7 @@ def main():
              1000 * float(os.environ.get('FR_DROOP', '0.05')) * float(os.environ.get('FR_AMP', '1')),
              rep['n'], 1000 * L, 1000 * W, 1000 * TH, 1000 * GAP, SPREAD))
     clearance_exact()
-    ta = containment(A, 'ROW A - each vane its own frame')
+    ta = containment_flat(C, 'ROW A - each vane its own frame')
     tb = containment(B, 'ROW B - inherited')
     wa = clearance(A, 'ROW A - each vane its own frame, lifted rank*(th+gap)')
     wb = clearance(B, 'ROW B - each vane a slice of the carrier offset family (inherit1)')
