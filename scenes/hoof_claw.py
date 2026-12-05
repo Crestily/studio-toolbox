@@ -88,4 +88,11 @@ else:
     net, V, F = build()
     PARTS = [dict(verts=V, normals=mesh_normals(V, F), colors=(0.7, 0.7, 0.7), rough=0.6, metal=0.0, spacing=H * 1.05)]
 
-CAM = dict(pos=(0.075, -0.34, 0.115), target=(0.005, 0.0, 0.045), fov=30)
+# Two framings for the sheet: the hoof low enough to see its sole, the claw side on to show the point.
+_VIEW = os.environ.get('HCVIEW', 'both')
+_CAMS = dict(
+    both=dict(pos=(0.075, -0.34, 0.115), target=(0.005, 0.0, 0.045), fov=30),
+    hoof=dict(pos=(0.075, -0.225, 0.003), target=(0.0, 0.0, 0.032), fov=30),
+    claw=dict(pos=(0.095, -0.150, 0.080), target=(0.021, 0.0, 0.064), fov=30),
+)
+CAM = _CAMS.get(_VIEW, _CAMS['both'])

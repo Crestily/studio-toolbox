@@ -1547,3 +1547,50 @@ agree to 0.001 mm, caveated that both stages degrade together above s = 1 mm. Th
 THE PATTERN, and it is the one worth carrying forward: THREE OF MY OWN FAULTS IN A ROW WERE CAUGHT
 BY RUNNING THE CHECK AT A SECOND SETTING RATHER THAN BY REASONING ABOUT THE METHOD. Every method
 that prints a number here should be run twice at two settings before its first number is quoted.
+
+## The sheet: one operator, two values, and the spread the internal residual hid
+
+`renders_skin1/hoof_claw_p2_ae5276c6.png` (1520x1200 sheet; two 700x700 panels rendered at ss 2,
+clay / flat bg / no bloom, h = 2 mm, point-splat path, splat spacing 2.1 mm, so the smallest
+feature that can show is about 6 mm). Panel A camera pos (0.075, -0.225, 0.003) target (0, 0,
+0.032) fov 30 - three millimetres above the ground, looking slightly up, so the sole is seen as a
+face and its lower edge as a straight line. Panel B camera pos (0.095, -0.150, 0.080) target
+(0.021, 0, 0.064) fov 30. Scene `scenes/hoof_claw.py`, cameras selected by HCVIEW. Visually
+inspected: A shows the hoof whole, standing on a flat face that is cut, not capped; B shows the
+claw tapering to a point with a cap that follows its own curve.
+
+THE HEADER CARRIES THE NUMBERS AND THE DOMAIN LINE, verbatim:
+
+  A hoof, plane named:  sole at z = 1 mm, FIELD, bisected at TWO settings
+      s = 0.5 mm   91.001 x 83.001 mm   ratio 1.096   internal residual 0.000 mm
+      s = 1.0 mm   91.001 x 82.001 mm   ratio 1.110   internal residual 0.000 mm
+      => 91.0 x 82.5 +- 0.5 mm, ratio 1.10 +- 0.01, spread 1.0 mm across, 0.00 mm fore-aft
+      z = 10 mm: 86.5 x 79.0 (s = 0.5) vs 86.0 x 78.0 (s = 1.0) - spread 0.5 x 1.0 mm
+  B claw, no plane named: tip +0.432 mm past the last control point (1-D bisection, 1 um);
+      cap chosen by core41 as SECTION-FOLLOWING (superellipse n = 2.30, 0.43 mm = 5.6% off its
+      bounding ellipse, against a 1.0% tolerance).
+
+THE NEW NUMBER TONIGHT IS THE SPREAD, AND IT BITES THE NUMBER I QUOTED AN HOUR AGO. The claw-sheet
+header says 91.0 x 82.5 +- 0.5, not 91.0 x 83.0, because running exact_span2 at s = 1.0 mm as well
+as 0.5 mm moves the ACROSS axis by a whole millimetre (83.001 -> 82.001) while the fore-aft axis
+does not move at all (91.001 both). The ratio moves with it, 1.096 to 1.110. So the honest form of
+the hoof_claw sole is 91.0 x 82.5 +- 0.5 mm at ratio 1.10 +- 0.01, and the previously quoted
+"91.0 x 83.0, ratio 1.10" is one sample of that spread - the same shape of error as the three-
+decimal form withdrawn two entries ago, one significant figure coarser.
+
+AND THE RESIDUAL COLUMN PROVES THE STANDING RULE A SECOND TIME, IN THE INSTRUMENT I WROTE TO FIX
+THE FIRST INSTANCE. At both settings `residual_mm` reads 0.000 - the iterated bisection converged
+to within 1e-5 m and says so - while the two settings disagree by 1.0 mm. That is the parent's
+fault reproduced exactly: a convergence flag internal to its own window, reading clean, while the
+method moves a millimetre across its own inputs. The fix that produced exact_span2 was the
+external agreement, not the internal one; the flag was never the evidence.
+
+THE CLAW TIP HAS ONE READING ONLY, and the sheet says so rather than dressing it: +0.432 mm from a
+1-D solve along the claw's own axis, which is exact in the direction it solves and has no second
+setting to spread against. It is quoted as a single reading until it gets one.
+
+THE SHEET ALSO CARRIES THE FOUR FAULTS, as the parent asked, with the reason they matter: a mesh
+number in the exact pile, an s/2 bound, a claimed phase-freedom, and a convergence flag reading
+0.000 on a method 0.7 mm wrong - none found by reasoning, all four by running a second check. That
+is how the methods in this toolbox got their domains, and the domain line is printed beside the
+number it qualifies.
