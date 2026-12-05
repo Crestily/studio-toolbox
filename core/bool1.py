@@ -1357,9 +1357,32 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
         # (1e-12 relative), not a shape-dependent limit. Recorded and printed, never used to refuse - refusing here would change
         # behaviour the pinned test and the known-red bodies depend on.
         _unrec = (_Apass0 - _Apass1) - _lostm
-        if abs(_unrec) > 1e-12 * max(_Apass0, 1.0):
+        # COVERAGE IS THE MEASUREMENT; THE SUBTRACTION ABOVE IS NOT ONE (measured 5:15 AM, L4 limit surface). The subtraction compares
+        # the pass's whole-body net area change against the sum of the lost faces' own measures - two populations - and on L4 it reports
+        # -3.051e-05 with the wrong sign while the truth is that 3.048466e-05 of surface is absent from the committed body and an equal
+        # area was added elsewhere. So the number the guard acts on is a coverage test: for every lost face, how much of it does the
+        # COMMITTED body cover. The pieces the pass added are not evidence - on L4 the guard counted them as fifty per cent coverage of
+        # faces they are not in the body to cover.
+        _unc = 0.0; _unc_faces = []
+        if len(F) and _losses_committed:
+            _cf = V[F]; _clo = _cf.min(1); _chi = _cf.max(1)
+            for _L in _losses_committed:
+                _p = V[np.asarray(_L['face'], np.int64)]
+                _mm = ((_chi >= _p.min(0) - tol) & (_clo <= _p.max(0) + tol)).all(1)
+                _cov = 0.0
+                for _f in np.nonzero(_mm)[0]:
+                    _cov += _tri_overlap_area(V, _p, F[_f], tol)
+                _gap = _L['measure'] - _cov
+                if _gap > _L.get('threshold', 0.0):
+                    _unc += _gap; _unc_faces.append((tuple(int(x) for x in _L['face']), _L['measure'], _cov, _gap))
+        _unc_thr = 1e-12 * max(_Apass0, 1.0)
+        if not QUIET_RETRY:
+            print('bool1: _fix_tjunctions UNCOVERED SURFACE, measured against the COMMITTED body: %.6e of the %.6e named by the loss record is covered by nothing in the result (%d face(s)); the subtraction below compares the pass net against the loss record and is NOT a measurement'
+                  % (_unc, _lostm, len(_unc_faces)), file=__import__('sys').stderr)
+        if abs(_unrec) > 1e-12 * max(_Apass0, 1.0) or _unc > _unc_thr:
             FIX_LAST.setdefault('unrecorded_surface', []).append(dict(before=_Apass0, after=_Apass1, removed=_Apass0 - _Apass1,
-                recorded=_lostm, unrecorded=_unrec, lost_n=len(_losses_committed), faces=[_L['face'] for _L in _losses_committed[:20]]))
+                recorded=_lostm, unrecorded=_unrec, uncovered=_unc, uncovered_faces=_unc_faces[:20],
+                lost_n=len(_losses_committed), faces=[_L['face'] for _L in _losses_committed[:20]]))
             if not QUIET_RETRY:
                 print('bool1: _fix_tjunctions UNRECORDED SURFACE CHANGE: the pass removed %.6e and the loss record names only %.6e, so %.6e of surface left the body without passing through the record (%d lost face(s) named)'
                       % (_Apass0 - _Apass1, _lostm, _unrec, len(_losses_committed)), file=__import__('sys').stderr)
