@@ -5,7 +5,8 @@
 #   1. file named by $STUDIO_GH_TOKEN      2. /tmp/github_pat      3. `tools vault write-file` (only if `tools` runs in this box)
 # If none works the script prints the exact one-line fix and exits 2. The token is never written into .git/config or printed.
 # Exit codes: 0 pushed, 2 no token, 3 rebase conflict, 4 push refused (real git error printed), 5 mesh gate blocked,
-#             6 pin gate blocked (a pin that was green at the baseline is red now), 7 a staged blob does not open.
+#             6 pin gate blocked (a pin that was green at the baseline is red now), 7 a staged blob does not open,
+#             8 a gate unit was refused before it ran (cannot report a verdict inside one window) or the set is incomplete.
 # Push failure handling: the script reads the actual git error. A non-fast-forward means the branch moved
 # under you (it usually has - many agents push to main); the script rebases with the token insteadOf prefix
 # and retries in a FETCH-REBASE-PUSH loop (up to MAX_PUSH_TRIES, default 5). It never guesses "token missing" for a git-shaped failure. No -X theirs, ever.
@@ -30,7 +31,10 @@ done
 set -- "${_args[@]+"${_args[@]}"}"
 STAMP="$ROOT/.git/studio_gate_stamp"
 MSG="${1:-studio backup $(date +%H%M)}"; BRANCH="${2:-${BRANCH:-main}}"; [ -n "${3:-}" ] && STUDIO_GH_TOKEN="$3"
-GATE_BOUND="${STUDIO_GATE_BOUND:-60}"     # seconds. A gate with no bound is a gate that can be skipped by running out of clock.
+GATE_BOUND="${STUDIO_GATE_BOUND:-100}"    # seconds. A gate with no bound is a gate that can be skipped by running out of clock. It was 60 s
+                                         # against a mesh gate MEASURED at 46 s tonight: fourteen seconds of margin on a box that
+                                         # swings 2.1x on the same binary, so the bound would fire on healthy work. 100 s keeps it
+                                         # inside the call window that enforces it.
 PIN_BOUND="${STUDIO_PIN_BOUND:-100}"      # seconds, and it MUST stay under the 120 s call window. A bound longer than the window
                                          # it is measured in can never fire: the harness kills the call first (exit 124), which is
                                          # indistinguishable from a hang. 240 s was set here for a while and never printed once - it
@@ -60,12 +64,21 @@ mask() { sed "s#$(cat "$TOKEN_FILE")#***#g"; }
 G=(git -C "$ROOT" -c user.name="$NAME" -c user.email="$MAIL")
 export GIT_TERMINAL_PROMPT=0
 
-tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | git hash-object --stdin; } | git hash-object --stdin ); }
+# tree_stamp: HEAD plus the working tree's status, EXCLUDING the two files the gates write about themselves
+# (scripts/pin_costs.json, scripts/pin_state.json). They are the instrument's bookkeeping: a stamp that moves because the gate
+# recorded what it MEASURED makes every resumed run look like a new tree, and resume is the entire point of splitting the set into
+# units. Excluded from the stamp, they are also excluded from this script's auto-commit, for the same reason one level down: a
+# commit of pin_costs.json moves HEAD between two --gates calls and silently invalidates the units that already ran.
+tree_stamp() { ( cd "$ROOT" && { git rev-parse HEAD; git status --porcelain | grep -vE '(^| )(scripts/pin_costs|scripts/pin_state)\.json$' ; } | git hash-object --stdin ); }
 BEFORE="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
 "${G[@]}" add -A
 if ! "${G[@]}" diff --cached --quiet -- docs/LOG.md; then
   "${G[@]}" reset -q -- docs/LOG.md
   echo "NOTE: docs/LOG.md changes NOT committed. Rule: nobody edits docs/LOG.md - append to your own LOG_<subject>.md at the repo root." >&2
+fi
+if ! "${G[@]}" diff --cached --quiet -- scripts/pin_costs.json scripts/pin_state.json; then
+  "${G[@]}" reset -q -- scripts/pin_costs.json scripts/pin_state.json
+  echo "NOTE: the gate's own bookkeeping (scripts/pin_costs.json, scripts/pin_state.json) is NOT committed by this run. It stays on disk for pins.py to read and update. Committing it mid-sequence moves HEAD and makes the pin units that already ran look like they ran on a different tree." >&2
 fi
 # STAGED BLOB CHECK (milliseconds, before the commit exists): a binary validated only on the way out is validated too late. The
 # truncated export was written, staged, committed and pushed without anything opening it, and the first thing to read it was a gate
@@ -96,90 +109,149 @@ if [ -n "$BEFORE" ] && [ "$BEFORE" != "$AFTER" ]; then
   fi
 fi
 
-# PRE-PUSH GATE (mesh): a scene whose exports fail the gate cannot be pushed without the author seeing it.
-# --check blocks only NEW open arrays (a known-open array being fixed is progress, not a failure).
+# THE GATES RUN AS A SEQUENCE OF UNITS, EACH IN ITS OWN INVOCATION AND ITS OWN BOUND.
+# Measured on this box tonight (nproc 1, shared by nineteen agents): mesh gate 46 s, seam pin 73 s, formcheck1 pin 69 s, the
+# remaining scoped pins 34 s. One --gates call was 114 s of wall against a 118 s call window - a four-second margin on a box
+# that swings 2.1x on the same binary is a coin flip with a green face on it. Splitting the pins alone was NOT enough: the mesh
+# gate is 46 s, so 46 + 73 = 119 s > 118 s and the first invocation could not finish a single thing. The mesh gate is one unit
+# among the others now. Nothing about it wants to be first; it is 46 s and it is one unit.
+#
+# RESUMABLE, KEYED ON THE TREE AND NOT ON THE COST. .git/pin_units_state remembers which units have run ON THIS TREE
+# (tree_stamp() = HEAD plus the hash of the working tree's status). A unit that already ran is never re-run, so a budget that
+# expires mid-set costs nothing already done. A measured cost that moves between runs - and it does, the box swings - must not
+# invalidate a completed unit: re-running finished work spends the budget it exists to save.
+_units="${STUDIO_PIN_UNITS:-3}"
+_budget="${STUDIO_GATE_BUDGET:-85}"
+_window="${STUDIO_WINDOW:-118}"
+_pin_scope_arg="--scope origin/main"
+[ "${STUDIO_PINS_SCOPE:-}" = "all" ] && _pin_scope_arg=""
+_state="$ROOT/.git/pin_units_state"
+_mesh_cost_file="$ROOT/.git/mesh_cost"
+_seq=""
+[ -f "$ROOT/scripts/gate.py" ] && _seq="mesh"
+if [ "${STUDIO_PINS:-on}" != "off" ] && [ -f "$ROOT/scripts/pins.py" ]; then
+  for _i in $(seq 1 "$_units"); do _seq="$_seq pin$_i"; done
+fi
+# ESTIMATES, because a budget that only counts what has already been spent buys the next unit blind: mesh 46 s + the seam unit
+# 73 s = 119 s is exactly how the first attempt died. Each unit's estimate comes from a measurement, not from a constant:
+# the pins from 'pins.py --plan' (which reads pin_costs.json, written by every run) and the mesh gate from .git/mesh_cost,
+# written by the last run that measured it. An unmeasured mesh gate falls back to 50 s and SAYS SO, so a stale default can
+# never pass itself off as a measurement.
+declare -A _est=()
+_plan="$(cd "$ROOT" && timeout 20 python3 scripts/pins.py --plan --of "$_units" 2>&1)"
+while read -r _gl; do
+  case "$_gl" in
+    GROUP\ *)
+      _gk="$(printf '%s' "$_gl" | sed -n 's/^GROUP \([0-9]*\) of.*/\1/p')"
+      _ge="$(printf '%s' "$_gl" | sed -n 's/.*~\([0-9]*\) s of.*/\1/p')"
+      [ -n "$_gk" ] && [ -n "$_ge" ] && _est["pin$_gk"]="$_ge"
+      ;;
+  esac
+done <<< "$_plan"
+if [ -s "$_mesh_cost_file" ]; then
+  _est["mesh"]="$(cat "$_mesh_cost_file")"
+else
+  _est["mesh"]="50"
+  echo "NOTE: the mesh gate has no measured cost yet (.git/mesh_cost absent), so the budget counts it as 50 s. That is a default, not a measurement." >&2
+fi
+_est_of() { printf '%s' "${_est[$1]:-30}"; }
+
 if [ "$MODE" = "push" ]; then
   echo "PUSH MODE (--push): THE GATES ARE NOT RUN BY THIS CALL. Run 'bash scripts/commit.sh --gates' first and print its output." >&2
-fi
-_t_gate=$(date +%s)
-if [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/gate.py" ]; then
-  # THREE WINDOWS, NOT ONE, and it says so in the output rather than in a doc: with origin moving every few minutes, --scope origin/main
-  # pulls OTHER agents' changed files into the pin set, so --gates alone can take most of a 120 s call. Measured tonight: gates ~20 s
-  # (mesh) + the scoped pin set (65-130 s), push seconds, the post-push blob check ~2 min for 1640 blobs. Run them as separate calls;
-  # an agent that discovers this by being killed learns the wrong lesson about its own work.
-  echo "NOTE: gates, push and the post-push blob check are THREE separate windows (~20 s mesh + 65-130 s scoped pins; push seconds; ~2 min blob check). Run --gates, then --push, in separate calls." >&2
-  if ! gate_out="$(cd "$ROOT" && timeout "$GATE_BOUND" python3 scripts/gate.py --check --no-blobs 2>&1)"; then
-    echo "$gate_out" >&2
-    echo "PUSH BLOCKED BY scripts/gate.py (exit 5, or its ${GATE_BOUND}s bound expired). Fix the NEW open array(s) above, or if the defect is expected and owned, record it with: python3 scripts/gate.py --record" >&2
-    exit 5
+  # A PARTIAL SET REFUSES THE PUSH BY NAME. The stamp is only written on a complete set, so an incomplete run already could not
+  # push - but it refused with a DRIFT message, which says the tree moved and not that units never ran. Those are different
+  # facts and the reader acts differently on each.
+  if [ -s "$_state" ] && [ "$(head -1 "$_state")" = "$(tree_stamp)" ]; then
+    _miss=""
+    for _u in $_seq; do grep -qx "$_u" <(tail -n +2 "$_state") || _miss="$_miss $_u"; done
+    if [ -n "$_miss" ]; then
+      echo "PUSH REFUSED: --gates has not finished on this tree. Unit(s)$_miss have not run at all - this is not a red, it is a gate that never looked. Run: bash scripts/commit.sh --gates (it resumes at the first unit that has not run)." >&2
+      exit 8
+    fi
   fi
-  echo "gate.py --check (--no-blobs) $(( $(date +%s) - _t_gate ))s, bound ${GATE_BOUND}s"
-  printf '%s\n' "$gate_out" | tail -2
 fi
 
-# PIN GATE: a pin that was GREEN at the recorded baseline and is RED now refuses the push. Two pins sat red on main tonight from
-# an unannounced core edit (component_roles left V unbound), and a pin that is not run is documentation. The rule is the
-# regression rule, not "all green", so work in progress can be red without letting finished work break.
-# STUDIO_PINS=off is the deliberate escape hatch: it prints loudly, it does not hide.
-if [ "${STUDIO_PINS:-on}" = "off" ]; then
-  echo "NOTE: PIN GATE SKIPPED (STUDIO_PINS=off). The pins were NOT run for this push." >&2
-elif [ "$MODE" != "push" ] && [ -f "$ROOT/scripts/pins.py" ]; then
-  _t_pin=$(date +%s)
-  # SCOPED BY DEFAULT: the pins the diff can reach, against origin/main, expanded through imports. The full set is 90 s and 80 s of
-  # it is one file that has nothing to do with most commits; a gate whose cost is unrelated to the change teaches agents to route
-  # around it. The pass line says how many were skipped, so a scoped pass never reads as a full one. STUDIO_PINS_SCOPE=all runs everything.
-  _scope_arg="--scope origin/main"
-  [ "${STUDIO_PINS_SCOPE:-}" = "all" ] && _scope_arg=""
-  # THE PIN SET RUNS AS UNITS, NOT AS ONE INVOCATION. --gates was 114 s of wall (26 s mesh + 88 s scoped pins) against a 118 s call
-  # window: a four-second margin on a box that swings 2.1x on the same binary is a coin flip with a green face on it. Each unit gets
-  # its own invocation and its own bound, and a unit whose annotated cost is within 30 per cent of the window is REFUSED by pins.py
-  # before it runs (exit 8) rather than killed mid-way.
-  _units="${STUDIO_PIN_UNITS:-3}"
-  _budget="${STUDIO_GATE_BUDGET:-85}"
-  # RESUMABLE, A UNIT PER INVOCATION'S WORTH OF WALL. One --gates call was 114 s against a 118 s window. Each unit is well inside it, so
-  # a unit that hangs is the only thing lost, and a unit whose annotated cost is within 30 per cent of the window is refused by pins.py
-  # before it starts. The state file remembers which units ran ON THIS TREE: another tree resets it, and --push cannot happen until every
-  # unit has run, because the stamp is only written when the set is complete.
-  _state="$ROOT/.git/pin_units_state"
+if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
+  _t_gates_start=$(date +%s)
   _ts="$(tree_stamp)"
   if [ ! -s "$_state" ] || [ "$(head -1 "$_state")" != "$_ts" ]; then printf '%s\n' "$_ts" > "$_state"; fi
-  _t_pin_start=$(date +%s)
-  _pin_rc=0
-  pin_out=""
-  for _u in $(seq 1 "$_units"); do
-    grep -qx "$_u" <(tail -n +2 "$_state") && continue
-    if [ $(( $(date +%s) - _t_pin_start )) -ge "$_budget" ]; then
-      echo "PIN UNITS: ${_budget}s budget reached, unit(s) still to run. Run --gates again - it resumes where it stopped." >&2
+  if [ "${STUDIO_PINS:-on}" = "off" ]; then
+    echo "NOTE: PIN GATE SKIPPED (STUDIO_PINS=off). The pins were NOT run for this push." >&2
+  fi
+  echo "GATE UNITS: ${_seq} (of ${_units} pin units, budget ${_budget}s, window ${_window}s). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
+  _gate_out=""; _pin_out=""; _failed=""; _report=""
+  for _u in $_seq; do
+    if grep -qx "$_u" <(tail -n +2 "$_state"); then
+      _report="${_report}unit ${_u}: already ran on this tree (not re-run)"$'\n'
+      continue
+    fi
+    _e="$(_est_of "$_u")"
+    # THE SAME 30 PER CENT RULE THE PIN UNITS GET, APPLIED TO THE MESH GATE. A unit whose estimated cost is within 30 per cent of
+    # the window cannot report its own verdict inside the window that runs it, so it is refused before it starts rather than
+    # killed mid-way and reported as a red. Mesh has never been refused this way: 46 s against 82 s. It is a guard that has not
+    # fired, which is a hypothesis - but the alternative is a rule that only exists for the units that happen to live in pins.py.
+    if [ "$_e" -gt "$(( _window * 7 / 10 ))" ]; then
+      echo "REFUSED: unit ${_u} is annotated at ~${_e} s against a ${_window} s window - within 30 per cent, so it cannot report its own verdict inside the window that runs it. Split it rather than raising the bound." >&2
+      exit 8
+    fi
+    if [ $(( $(date +%s) - _t_gates_start + _e )) -gt "$_budget" ]; then
+      echo "GATE UNITS: ${_budget}s budget cannot hold unit ${_u} (~${_e} s) after $(( $(date +%s) - _t_gates_start ))s spent. Stopping here and keeping the units that ran; run --gates again - it resumes at ${_u}." >&2
       break
     fi
-    _one="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check $_scope_arg --group "$_u" --of "$_units" 2>&1)" || _pin_rc=$?
-    pin_out="${pin_out}${_one}
-"
-    [ "$_pin_rc" = "0" ] && printf '%s\n' "$_u" >> "$_state"
-    [ "$_pin_rc" = "0" ] || break
+    _rc=0; _t_u=$(date +%s); _o=""
+    case "$_u" in
+      mesh)
+        _o="$(cd "$ROOT" && timeout "$GATE_BOUND" python3 scripts/gate.py --check --no-blobs 2>&1)" || _rc=$?
+        _gate_out="$_o"
+        ;;
+      pin*)
+        _o="$(cd "$ROOT" && timeout "$PIN_BOUND" python3 scripts/pins.py --check $_pin_scope_arg --group "${_u#pin}" --of "$_units" 2>&1)" || _rc=$?
+        _pin_out="${_pin_out}${_o}"$'\n'
+        ;;
+    esac
+    _took=$(( $(date +%s) - _t_u ))
+    _report="${_report}unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s)"$'\n'
+    if [ "$_rc" = "0" ]; then
+      printf '%s\n' "$_u" >> "$_state"
+      [ "$_u" = "mesh" ] && printf '%s\n' "$_took" > "$_mesh_cost_file"
+    else
+      _failed="$_u"; break
+    fi
   done
-  _pin_rc=${_pin_rc:-0}
-  _missing="$(comm -13 <(tail -n +2 "$_state" | sort -n) <(seq 1 "$_units" | sort -n) | tr '\n' ' ')"
-  if [ "$_pin_rc" = "0" ] && [ -n "$_missing" ]; then
-    printf '%s\n' "$pin_out" | grep -E '^ALL OK|^GROUP' | tail -2
-    echo "GATES INCOMPLETE: pin unit(s) ${_missing}have not run on this tree. Run --gates again to finish them; --push refuses until every unit has run, because the stamp is only written on a complete set." >&2
-    exit 0
-  fi
-  if [ "$_pin_rc" = "7" ]; then
-    printf '%s\n' "$pin_out" | tail -4 >&2
-    echo "PUSH BLOCKED BY A TIMEOUT (exit 7), NOT BY A WRONG NUMBER. Nothing about the timed-out file(s) above was measured; the box is shared (nproc $(nproc 2>/dev/null || echo '?'), load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')). Re-run that file alone - 'python3 scripts/pins.py --check --group K --of N' runs one unit - and push when it is green." >&2
-    exit 7
-  fi
-  if [ "$_pin_rc" != "0" ]; then
-    echo "$pin_out" >&2
+  printf '%s' "$_report" >&2
+  _missing=""
+  for _u in $_seq; do grep -qx "$_u" <(tail -n +2 "$_state") || _missing="$_missing $_u"; done
+  if [ -n "$_failed" ]; then
+    if [ "$_failed" = "mesh" ]; then
+      printf '%s\n' "$_gate_out" | tail -8 >&2
+      echo "PUSH BLOCKED BY scripts/gate.py (exit 5, or its ${GATE_BOUND}s bound expired). Fix the NEW open array(s) above, or if the defect is expected and owned, record it with: python3 scripts/gate.py --record" >&2
+      exit 5
+    fi
+    if [ "$_rc" = "8" ]; then
+      printf '%s\n' "$_pin_out" | tail -4 >&2
+      echo "PUSH BLOCKED: unit ${_failed} was REFUSED before it ran (exit 8) because it cannot report a verdict inside one window. Nothing about its pins was measured. Re-plan with more units: STUDIO_PIN_UNITS=$(( _units * 2 )) bash scripts/commit.sh --gates" >&2
+      exit 8
+    fi
+    if [ "$_rc" = "7" ]; then
+      printf '%s\n' "$_pin_out" | tail -4 >&2
+      echo "PUSH BLOCKED BY A TIMEOUT (exit 7), NOT BY A WRONG NUMBER. Nothing about the timed-out file(s) above was measured; the box is shared (nproc $(nproc 2>/dev/null || echo '?'), load $(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')). Re-run that unit alone - 'python3 scripts/pins.py --check --group ${_failed#pin} --of ${_units}' - and push when it is green." >&2
+      exit 7
+    fi
+    echo "$_pin_out" >&2
     # WHICH FILE: a bound that expires must say where it got to. pins.py flushes per file, so the tail of its output names the file
     # it was in when the clock ran out - "it printed nothing" and "it hung" must never be the same observation.
-    printf '%s\n' "$pin_out" | tail -4 >&2
+    printf '%s\n' "$_pin_out" | tail -4 >&2
     echo "PUSH BLOCKED BY scripts/pins.py (exit 6). Either a red test refuses the push - fix it, register it in expected_red.txt if it is red on purpose, or if the pin is out of date update it in the same commit and run: python3 scripts/pins.py --record - OR its ${PIN_BOUND}s bound expired, in which case the last file line above is where it was." >&2
     exit 6
   fi
-  echo "pins.py --check $(( $(date +%s) - _t_pin ))s, bound ${PIN_BOUND}s"
-  printf '%s\n' "$pin_out" | tail -1
+  if [ -n "$_missing" ]; then
+    [ -n "$_pin_out" ] && printf '%s\n' "$_pin_out" | grep -E '^ALL OK|^GROUP' | tail -2
+    [ -n "$_gate_out" ] && printf '%s\n' "$_gate_out" | tail -2
+    echo "GATES INCOMPLETE: unit(s)${_missing} have not run on this tree - they did not run at all, which is not the same as red. Run --gates again and it resumes at the first of them; --push refuses until every unit has run, because the stamp is only written on a complete set." >&2
+    exit 0
+  fi
+  echo "GATES COMPLETE on tree $(printf '%s' "$_ts" | cut -c1-8): units ${_seq} all green."
+  [ -n "$_pin_out" ] && printf '%s\n' "$_pin_out" | tail -1
 fi
 
 # THE STAMP: what the gates were run on. --push refuses when the tree has moved since, because a gate that ran on a different tree
