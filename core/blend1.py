@@ -24,6 +24,7 @@ Honest limits: fields must be close to signed distance near the junction; thickn
 solid that is thin only in an oblique direction is over-estimated; the cap is global (the minimum over the junction),
 not a per-point radius field.
 """
+import os
 import numpy as np
 from scipy import ndimage
 import core41 as C
@@ -87,7 +88,11 @@ JUNCTION_CACHE = True          # a junction curve is a function of (geometry, h,
 _JUNCTION_CACHE = {}
 _CACHE_MAX_ENTRIES = 4
 _CACHE_MAX_POINTS = 4000000
-CACHE_STATS = dict(hit=0, miss=0, stored=0)
+CACHE_STATS = dict(hit=0, miss=0, stored=0, disk_hit=0, disk_write=0)
+CACHE_VERSION = 1              # bump when the LATTICE RULE changes (step, band default, ceiling): a stale on-disk curve from an
+# older rule is a wrong body that looks certified, and it would survive a process restart, which is exactly the case the disk cache
+# exists for. The key carries the version, so bumping it orphans every old file rather than serving it.
+CACHE_DIR = os.environ.get('BLEND1_CACHE_DIR', '/tmp/blend1_junction_cache')
 
 
 def _field_key(f):
@@ -112,14 +117,32 @@ def _field_key(f):
     return k
 
 
-def cache_clear():
+def _disk_path(key):
+    """One file per key: the junction curve is a function of the key and nothing else, so the file name IS the key's hash and the
+    content is the lattice hits. This is what turns the gate's two dozen invocations into one recompute - an in-process cache
+    saves the five scans inside a run and nothing across runs, because each invocation is a new process."""
+    if not JUNCTION_CACHE:
+        return None
+    import hashlib
+    hh = hashlib.md5(repr(key).encode()).hexdigest()[:32]
+    return os.path.join(CACHE_DIR, 'jc_%s.npz' % hh)
+
+
+def cache_clear(disk=False):
     _JUNCTION_CACHE.clear()
-    CACHE_STATS.update(hit=0, miss=0, stored=0)
+    CACHE_STATS.update(hit=0, miss=0, stored=0, disk_hit=0, disk_write=0)
+    if disk:
+        import glob
+        for f in glob.glob(os.path.join(CACHE_DIR, 'jc_*.npz')):
+            try:
+                os.remove(f)
+            except OSError:
+                pass
 
 
 def junction_points(A, B, h, band=None, max_pts=4000):
     band = 1.5 * h if band is None else band
-    key = (_field_key(A), _field_key(B), float(h), float(band))
+    key = (_field_key(A), _field_key(B), float(h), float(band), CACHE_VERSION)
     if JUNCTION_CACHE and key in _JUNCTION_CACHE:
         P = _JUNCTION_CACHE[key]
         CACHE_STATS['hit'] += 1
@@ -127,6 +150,17 @@ def junction_points(A, B, h, band=None, max_pts=4000):
             P = P[np.random.RandomState(0).choice(len(P), max_pts, replace=False)]
         return P.copy()
     if JUNCTION_CACHE:
+        _fp = _disk_path(key)
+        if _fp is not None and os.path.exists(_fp):
+            try:
+                P = np.load(_fp)['P']
+                _JUNCTION_CACHE[key] = P
+                CACHE_STATS['disk_hit'] += 1
+                if len(P) > max_pts:
+                    P = P[np.random.RandomState(0).choice(len(P), max_pts, replace=False)]
+                return P.copy()
+            except Exception:
+                pass
         CACHE_STATS['miss'] += 1
     lo = np.maximum(A.bmin, B.bmin) - band; hi = np.minimum(A.bmax, B.bmax) + band
     if np.any(hi <= lo):
@@ -149,6 +183,14 @@ def junction_points(A, B, h, band=None, max_pts=4000):
             _JUNCTION_CACHE.pop(next(iter(_JUNCTION_CACHE)))
         _JUNCTION_CACHE[key] = P.copy()
         CACHE_STATS['stored'] += 1
+        _fp = _disk_path(key)
+        if _fp is not None:
+            try:
+                os.makedirs(CACHE_DIR, exist_ok=True)
+                np.savez(_fp, P=P)
+                CACHE_STATS['disk_write'] += 1
+            except Exception:
+                pass
     if len(P) > max_pts:
         P = P[np.random.RandomState(0).choice(len(P), max_pts, replace=False)]
     return P
