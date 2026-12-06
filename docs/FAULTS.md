@@ -11,8 +11,47 @@ mechanism cannot give you: the fault stated so you recognise it before you hit i
 code that catches it, named by file and function, and the falsification test, the specific input that makes that instrument go
 red. A check nobody has seen fail is a sentence, not a check.
 
-At the time of writing: 52 entries, 42 of them carrying a real falsification test, 14 guarded by nothing. The arithmetic and
-the list of unguarded rows are in "The count" at the end.
+At the time of writing: 52 entries, 42 of them carrying a real falsification test, 14 guarded by nothing.
+
+## The holes, in one place
+
+The 14 unguarded entries are the point of this file, not a footnote. A catalogue that listed only the 42 would be a catalogue
+of our confidence; the 14 are the list of what we are trusting without a check. Count them here without reading the other 52
+entries.
+
+No instrument at all (10). Each was found, each produced a rule, and nothing stands between the next body and the same fault.
+
+    F13  a value landing exactly on the arithmetic boundary (exactly 50.0 per cent coverage); the measure was rebuilt by hand
+    F15  a bin that catches one vertex reports a narrower body (44.60 mm, larger than any defect it could find)
+    F17  a count of a continuous fault quoted as a census; a convention, enforced by review
+    F18  an artefact of the assembly read as a property of the body; the test is deleting the workaround, by hand
+    F33  a field offset that is not a distance (a wall declared 12 mm, measured 2.6 to 4.6 mm at the coves)
+    F37  a vertex count compared across kernel revisions; the rate convention has no checker
+    F49  the one dense grid kills a fine cell silently (chair at h 1.5 and 1.0 mm, no message, no mesh)
+    F50  a value located at one height, slab or call and reported at another, and a flag whose consuming line is never read
+    F51  the accepted eagle fault, whose register entry was deleted; no gate enforces anything about it
+    F52  a total that sums two different quantities
+
+Instrument exists and no gate runs it (4). The same state as having none, recorded so it is not mistaken for coverage.
+
+    F06  core/keys1.py second-derivative jumps; driven only by scripts/probe_key_modes.py
+    F10  core/spatial1.py TriIndex.nearest exactness; driven only by scripts/probe_triindex.py
+    F42  the mutation debt: pins that have never been observed red
+    F46  the commit path itself; core/test_commit_notoken.py is in scripts/pins_invisible_baseline.txt
+
+## Why this is the second attempt
+
+The first attempt already exists: `docs/DEFECT_FAMILIES.md`, families F1 to F9, each with a mechanism, a general test and the
+lane instances. It is good and it is not enough, and it has already decayed in the way catalogues decay: inside family F1 two
+DIFFERENT instances are numbered "4" (one under the boolean lane, one under the trim/boolean-surface lane), so "F1 instance 4"
+identifies nothing, and the document is not old. A mechanism with a general test and no named instrument is a reading aid: it
+cannot refuse anything, and it does not say which check in the code would go red if the fault came back.
+
+So this file was built the other way round, from the code. Each entry names a file and a function, and each carries the input
+that makes that instrument fail. Where the mechanism catalogue and the code disagree, the entry says so. Where a fault produced
+a rule and no instrument, the entry says that too and is listed above. Anyone building a third catalogue should start from the
+instruments, count the holes first, and treat every prose pointer (a line number, an instance number, a state name) as a claim
+with an expiry date.
 
 ## How to read an entry
 
@@ -1130,7 +1169,8 @@ At the time this file was written:
   go red (or is driven both ways in a pin that is in the gate).
 - **10 carry none**, because there is no instrument to go red: F13, F15, F17, F18, F33, F37, F49, F50, F51, F52.
 - **14 are guarded by nothing**: the 10 above, plus four whose instrument exists but no gate runs it (F06 `keys1`, F10
-  `spatial1`, F42 the mutation debt, F46 the commit path).
+  `spatial1`, F42 the mutation debt, F46 the commit path). All 14 are listed together at the top of the file, under "The
+  holes, in one place", so the holes can be counted without reading the entries.
 
 The 42 are not all equal. A falsification test is worth what its pin is worth, and a pin is worth what the gate does with it:
 `core/test_selfint.py` (F01) and `core/test_fanbowtie1_body.py` (F24) both exist and neither is run at commit time, which is
