@@ -246,6 +246,14 @@ _pin_scope_arg="--scope ${STUDIO_PINS_SCOPE_REF:-origin/main}"
 _gitdir="$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null || printf '%s' "$ROOT/.git")"
 _state="$_gitdir/pin_units_state"
 _mesh_cost_file="$_gitdir/mesh_cost"
+# FROZEN PLAN, BEFORE ANY PLANNING. While a state is valid for this tree, the plan must be the one the state was started with:
+# the cost snapshot AND the unit count (a re-cut raised 11 to 12 on the first invocation and the second invocation planned 11 from
+# the rewritten live costs, so the same unit names held different files and every record was rightly invalid).
+_cost_snap="$_gitdir/pin_costs_plan_snapshot"
+_units_frozen="$_gitdir/pin_units_frozen"
+if [ -s "$_state" ] && [ "$(head -1 "$_state")" = "$(tree_stamp)" ] && [ -s "$_cost_snap" ] && [ -s "$_units_frozen" ]; then
+  export STUDIO_PIN_COSTS_PLAN="$_cost_snap"; _units="$(cat "$_units_frozen")"
+fi
 _seq=""
 [ -f "$ROOT/scripts/gate.py" ] && _seq="mesh"
 if [ "${STUDIO_PINS:-on}" != "off" ] && [ -f "$ROOT/scripts/pins.py" ]; then
@@ -362,8 +370,6 @@ _done_p() { gs_done "$1" "$2" "$(gs_fp "$1" "$_fp_plan")"; }
 # THE PLAN THE FINGERPRINTS READ IS FROZEN FOR THE LIFE OF THE STATE. The snapshot of the cost file is taken when the state is
 # (re)started for a tree; every plan in this gate reads it (STUDIO_PIN_COSTS_PLAN), so units keep the file sets they were named
 # with while the live file keeps being rewritten by measurement.
-_cost_snap="$_gitdir/pin_costs_plan_snapshot"
-if [ -s "$_state" ] && [ "$(head -1 "$_state")" = "$(tree_stamp)" ] && [ -s "$_cost_snap" ]; then export STUDIO_PIN_COSTS_PLAN="$_cost_snap"; fi
 _fp_plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
 _did_p()  { awk -v u="$1" 'NR>1 && $1==u {printf "%s files, %s assertions", $2, $3}' "$2"; }
 _sum_pin(){ awk -v c="$1" 'NR>1 && $1 ~ /^pin/ {s+=$c} END{print s+0}' "$2"; }
@@ -389,6 +395,7 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   if [ ! -s "$_state" ] || [ "$(head -1 "$_state")" != "$_ts" ]; then
     printf '%s\n' "$_ts" > "$_state"
     cp "$_gitdir/pin_costs.json" "$_cost_snap" 2>/dev/null && export STUDIO_PIN_COSTS_PLAN="$_cost_snap"
+    printf '%s\n' "$_units" > "$_units_frozen"
     _fp_plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
   fi
   _estline=""
