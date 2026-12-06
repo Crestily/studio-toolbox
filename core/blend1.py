@@ -89,12 +89,15 @@ _JUNCTION_CACHE = {}
 _CACHE_MAX_ENTRIES = 4
 _CACHE_MAX_POINTS = 4000000
 CACHE_STATS = dict(hit=0, miss=0, stored=0, disk_hit=0, disk_write=0)
-CACHE_VERSION = 1              # bump when the LATTICE RULE changes (step, band default, ceiling): a stale on-disk curve from an
+CACHE_VERSION = 2              # bump when the LATTICE RULE changes (step, band default, ceiling): a stale on-disk curve from an
 # older rule is a wrong body that looks certified, and it would survive a process restart, which is exactly the case the disk cache
 # exists for. The key carries the version, so bumping it orphans every old file rather than serving it.
-# IT STAYS AT 1 ACROSS sdf1 v5 -> v7 (measured 08:00): v7 changes only the SIGN path - the masked face-interior candidate in
-# _feature_sign - and junction_points selects on |A| and |B|, magnitudes the sign cannot touch, so the lattice hits are identical
-# under both. Bump it for anything that changes a FIELD MAGNITUDE, the 0.5h lattice step, the band default or the grid ceiling.
+# BUMPED TO 2 FOR sdf1 v7 (main, 08:03): "carried far field plus the tie/sliver sign fix". Measured by the sdf lane on the post-bore
+# mesh over 2000 uniform points, 12 values differ between the handed file and v7: 7 sign corrections and 5 MAGNITUDE changes OUTSIDE
+# the band, where the band short-circuit now returns the carried upper bound instead of the exact distance. In-band magnitudes are
+# unchanged to the last bit; it is the out-of-band regime and the sign that moved. A wrong bump costs one full scan - measured,
+# 852.1 s and 742 MB. A wrong non-bump serves a stale curve silently, which is the same defect class this whole night has been
+# about. Bump it for anything that changes a field magnitude in EITHER regime, the 0.5h lattice step, the band default or the ceiling.
 CACHE_DIR = os.environ.get('BLEND1_CACHE_DIR', '/tmp/blend1_junction_cache')
 
 

@@ -686,3 +686,23 @@ plane with nothing clipping it, so it was the only candidate that could vote whi
 NOT DONE, and deliberately: no G5 run on the settled body and no gate stamp, because the rim change is his to accept and a gate
 stamp on a body he has not accepted is a stamp on the wrong body. The cache holds nothing for this body at h = 0.34 yet, so the
 first G5 invocation after his answer pays one full scan and the rest are hits.
+
+## 08:05 CACHE_VERSION bumped to 2 for v7: "carried far field plus the tie/sliver sign fix"
+
+My first reading was that the version could stay at 1 because `junction_points` selects on |A| and |B| and the sign cannot move a
+magnitude. That is true of the sign path and it is not all of what v7 changed. The sdf lane measured the handed file against v7 on
+the post-bore mesh over 2000 uniform points: 12 values differ, 7 sign corrections and **5 magnitude changes outside the band**,
+where the band short-circuit now returns the carried upper bound instead of the exact distance. Outside the band the number a point
+returns is a different kind of number, and whether a selection threshold can ever see one is an argument I should not be winning
+against a measured scan.
+
+The asymmetry decides it: a wrong bump costs one full scan, measured at 852.1 s and 742 MB and already in this LOG. A wrong
+non-bump serves a stale curve silently, which is the defect class this whole night has been about - a pin softened to green, a
+reference sharing code with the thing it tests, a sign wrong where nothing looked. A stale cache is that defect with a version
+number on it.
+
+Measured after the bump, on the control suite and on a planted old entry:
+  an entry written under version 1 is UNREACHABLE, not served and not wrong - the same question under version 2 misses (disk_hit 0,
+  miss +1), writes a new file, and leaves the old file untouched on disk; the curve it returns is identical to the version-1 answer,
+  which is what the bump is: insurance at the price of one scan, not a correction.
+  the suite itself is green on version 2 (all seven cases, including a new process reading from disk with identical points).
