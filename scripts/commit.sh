@@ -356,7 +356,15 @@ echo "BUDGET ${_budget} s; heaviest single unit ${_max_name} ~${_max_u} s; mesh 
 # WHAT A UNIT EXECUTED IS PART OF ITS VERDICT. The state file holds one line per unit that ran: name, files, assertions. "rc=0 in
 # 0 s" was printed for a unit whose pins were all out of scope - a green line over work that never happened. The counts travel
 # with the unit, so the completion line can state what the set actually looked at, across every invocation and not just this one.
-_done_p() { awk -v u="$1" 'NR>1 && $1==u {f=1} END{exit(f?0:1)}' "$2"; }
+. "$ROOT/scripts/gate_state.sh"
+# _done_p UNIT STATE: a record counts only if its file-set fingerprint equals the unit's CURRENT one (see scripts/gate_state.sh).
+_done_p() { gs_done "$1" "$2" "$(gs_fp "$1" "$_fp_plan")"; }
+# THE PLAN THE FINGERPRINTS READ IS FROZEN FOR THE LIFE OF THE STATE. The snapshot of the cost file is taken when the state is
+# (re)started for a tree; every plan in this gate reads it (STUDIO_PIN_COSTS_PLAN), so units keep the file sets they were named
+# with while the live file keeps being rewritten by measurement.
+_cost_snap="$_gitdir/pin_costs_plan_snapshot"
+if [ -s "$_state" ] && [ "$(head -1 "$_state")" = "$(tree_stamp)" ] && [ -s "$_cost_snap" ]; then export STUDIO_PIN_COSTS_PLAN="$_cost_snap"; fi
+_fp_plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
 _did_p()  { awk -v u="$1" 'NR>1 && $1==u {printf "%s files, %s assertions", $2, $3}' "$2"; }
 _sum_pin(){ awk -v c="$1" 'NR>1 && $1 ~ /^pin/ {s+=$c} END{print s+0}' "$2"; }
 
@@ -378,7 +386,11 @@ fi
 if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
   _t_gates_start=$(date +%s)
   _ts="$(tree_stamp)"
-  if [ ! -s "$_state" ] || [ "$(head -1 "$_state")" != "$_ts" ]; then printf '%s\n' "$_ts" > "$_state"; fi
+  if [ ! -s "$_state" ] || [ "$(head -1 "$_state")" != "$_ts" ]; then
+    printf '%s\n' "$_ts" > "$_state"
+    cp "$_gitdir/pin_costs.json" "$_cost_snap" 2>/dev/null && export STUDIO_PIN_COSTS_PLAN="$_cost_snap"
+    _fp_plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
+  fi
   _estline=""
   for _u in $_seq; do _estline="${_estline} ${_u}~$(_est_of "$_u")s"; done
   if [ "${#PATHS[@]}" -gt 0 ]; then echo "PATHS NAMED (the commit carries only these): ${PATHS[*]}" >&2; fi
@@ -448,7 +460,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
     # own silence. A killed unit says so and says nothing about what it looked at.
     case "$_u" in pin*) [ "$_rc" = "0" ] && _rep "unit ${_u}: ${_f} files, ${_a} assertions executed" ;; esac
     if [ "$_rc" = "0" ]; then
-      printf '%s %s %s\n' "$_u" "$_f" "$_a" >> "$_state"
+      printf '%s %s %s %s\n' "$_u" "$_f" "$_a" "$(gs_fp "$_u" "$_fp_plan")" >> "$_state"
       [ "$_u" = "mesh" ] && printf '%s\n' "$_took" > "$_mesh_cost_file"
     else
       _failed="$_u"; break

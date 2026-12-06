@@ -185,3 +185,4 @@ core/test_bool1_reweld_gate.py  # 0.3 s: THE RE-WELD LADDER'S ACCEPT PATH, OBSER
                                 # OUTPUT_TOL_VOL) is REFUSED, a clean candidate at 5e-7 is ACCEPTED and LAST names its multiplier, and
                                 # the ladder stops there instead of trying 30 and 100. Clean topology with the wrong volume is the case
                                 # that has never occurred naturally; it is now observed. Neither condition is re-implemented here.
+core/test_gate_state.py  # 2.1 s, 11 checks: the done-record is keyed by the unit file-set fingerprint (scripts/gate_state.sh), a 0-assertion unit with files is not done, the old name-only rule is executed as the control

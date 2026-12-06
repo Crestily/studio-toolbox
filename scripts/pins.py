@@ -405,7 +405,10 @@ def _cost_entries():
     run alone). A number that describes a bound and is read as a measurement is the instrument talking about itself.
     """
     try:
-        raw = json.load(open(_costs_path()))
+        # PLANNING READS A FROZEN SNAPSHOT WHEN THE GATE GIVES ONE (STUDIO_PIN_COSTS_PLAN). Every unit rewrites the live cost file, and
+        # a planner that rebalances groups on the rewritten costs hands unit N a different file set than the one the plan named, so
+        # a name-keyed done-record skipped files that never ran. Writes still go to the live file (_costs_path).
+        raw = json.load(open(os.environ.get('STUDIO_PIN_COSTS_PLAN') or _costs_path()))
     except Exception:
         return {}
     out = {}
