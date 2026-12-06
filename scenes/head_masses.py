@@ -41,7 +41,8 @@ def _head(h, ears=True):
     # one head mass: the cranium narrows toward the face by its own falloff (taper), so there is no shelf where a wide sphere meets a narrow face
     add(E((0, 0.010, 0.045), (0.0715, 0.092, 0.078), power=2.15, taper=(1, 0, 0.34)), 0)
     add(E((0, -0.038, -0.028), (0.044, 0.046, 0.044), (0, -10, 0)), 0.030)                 # maxilla / midface
-    add(E((0, -0.036, -0.066), (0.043, 0.050, 0.041), (0, -16, 0), power=2.6), 0.026)      # mandible body, chin is its front
+    add(E((0, -0.036, -0.066), (0.043, 0.050, 0.032), (0, -16, 0), power=2.6), 0.026)      # mandible body: z half 41 -> 32 mm, so its underside is at z -98 and not -107 (the menton lane)
+    add(E((0, -0.0790, -0.0700), (0.0245, 0.0140, 0.0115)), 0.012)                          # chin mass: its own bottom at z -81.5, so the jaw TURNS UNDER there instead of sliding into the neck
     for f in sym(lambda s: E((s * 0.040, -0.004, -0.056), (0.014, 0.034, 0.022), (s * 10, -8, s * 10))): add(f, 0.020)   # jaw angles
     add(E((0, -0.0705, 0.0325), (0.044, 0.0215, 0.0092)), 0.020)                               # brow ridge: protrudes, so the nasion can be a dip
     for f in sym(lambda s: E((s * 0.0455, -0.048, -0.008), (0.022, 0.028, 0.018), (-s * 30, 0, 0))): add(f, 0.032)       # zygomatics (broad, blended)
