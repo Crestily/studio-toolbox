@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for d in ('core', 'scenes'):
     sys.path.insert(0, os.path.join(HERE, '..', d))
 import kinem1 as K, lamp_complex1_links as L
+import fastdist1 as FD          # same distance, candidate pairs prefiltered: 0.027 s near contact against 1.5 s
 
 R = np.radians
 LO = dict(j_base=R(0.0), j_elbow=R(0.0), j_head=R(-30.0))
@@ -77,7 +78,7 @@ def run(links, pair, budget=80, ckpt=None, minw=None):
         half = {j: 0.5 * (node[i][1] - node[i][0]) for i, j in enumerate(AX)}
         bound = sum(rm[j] * half[j] for j in js)
         P, _c = asm.pose(q)
-        d = K.mesh_distance((K.apply(P[a], V[a]), links[a][1]), (K.apply(P[b], V[b]), links[b][1]))
+        d = FD.mesh_distance_culled((K.apply(P[a], V[a]), links[a][1]), (K.apply(P[b], V[b]), links[b][1]))
         if d - bound > 0:
             st['bound_pruned'] += 1
             if d - bound < st['worst'][0]:

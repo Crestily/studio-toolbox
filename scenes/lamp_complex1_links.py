@@ -10,7 +10,12 @@ import bool1 as B
 
 N = 48                                 # polygon sides of every cylinder
 TUBE_R, BORE_R = 7.5, 8.0              # SPEC 15 mm outside diameter; DESIGN bore R8 (0.5 mm radial clearance)
-DISC_R, DISC_H, BOSS_R, BOSS_H = 72.0, 12.0, 22.0, 40.0   # DISC_R 80 -> 72 at 13:50: G4 found the shade rim 3.43 mm inside the R80 disc at (base 110, elbow 135, head 57); R72.5 was the first clean radius, R72 keeps a 0.5 mm margin
+DISC_R, DISC_H, BOSS_R, BOSS_H = 71.0, 12.0, 22.0, 40.0   # DISC_R 80 -> 72 at 13:50 (shade rim 3.43 mm inside the R80 disc at base 110/head 57);
+                                                          # 72 -> 71 at 04:56 for the base-60/head-59.74 interference. Measured on 91 poses around
+                                                          # that contact: R72 leaves 0.001314 mm, R71.5 gives 0.323880 mm, R71 gives 0.673387 mm.
+                                                          # The disc was chosen over raising the shade rim: per millimetre of change the disc buys
+                                                          # 0.65 mm of radial clearance, while raising the rim moves the rim radius by only 0.5 mm/mm
+                                                          # (fixed cone half angle) and shortens the shade, so it would have to move 1.35 mm for the same gap.   # DISC_R 80 -> 72 at 13:50: G4 found the shade rim 3.43 mm inside the R80 disc at (base 110, elbow 135, head 57); R72.5 was the first clean radius, R72 keeps a 0.5 mm margin
 Z_BOSS_TOP = DISC_H + BOSS_H           # 52
 BORE_DEPTH = 30.0
 ZE = 274.0                             # elbow height: arm1 tube from z=24 to ZE (250 long, DESIGN)
