@@ -77,7 +77,7 @@
   }
  },
  "build": {
-  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
+  "commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2",
   "tree_clean": false,
   "mesh": "cube.glb",
   "mesh_sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
@@ -91,8 +91,8 @@
  "corrections": [],
  "cell_checks": [
   {
-   "region": "cube.form",
    "cell": "cube.form",
+   "region": "cube.form",
    "what": "edge length",
    "declared": 1.0,
    "measured": 1.0,
@@ -113,5 +113,5 @@
  ],
  "transform_nodes": [],
  "wall": null,
- "tool_commit": "2793262a4bb860155c11bf6267697b1c0601c90d-dirty"
+ "tool_commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2-dirty"
 }

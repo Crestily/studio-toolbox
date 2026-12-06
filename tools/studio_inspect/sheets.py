@@ -429,15 +429,18 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
     cc = P.get('_cellcheck') or []
     ccb = None
     if cc:
-        bad = [r for r in cc if r['verdict'] != 'agree']
-        ccb = table([(r['region'], r['what'], '%.4f m' % r['declared'], '%.4f m' % r['measured'],
-                              ('%.3f per cent' % r['delta_pct']) if r['delta_pct'] is not None else '-',
-                              r['instrument'], r['verdict']) for r in cc],
+        bad = [r for r in cc if r['verdict'] == 'DISAGREES']
+        ncmp = [r for r in cc if r['verdict'] == 'not compared']
+        ccb = table([((r['region'] or '-'), r['what'],
+                       ('%.4f m' % r['declared']) if r['declared'] is not None else '-',
+                       ('%.4f m' % r['measured']) if r['measured'] is not None else '-',
+                       ('%.3f per cent' % r['delta_pct']) if r['delta_pct'] is not None else '-',
+                       r['instrument'], r['verdict']) for r in cc],
                             ('region', 'what the cell states', 'declared', 'measured', 'difference', 'instrument', 'verdict'),
                             (250, 190, 130, 130, 130, 420, 140),
                             '8b  DECLARED AGAINST MEASURED (every length cell, measured on the mesh it was declared for)%s'
-                      % ('' if not bad else ' - %d DISAGREE' % len(bad)),
-                      hl=lambda i, r: r[6] != 'agree', fs=14)
+                      % (((' - %d DISAGREE' % len(bad)) if bad else '') + ((' - %d not compared, reason in the row' % len(ncmp)) if ncmp else '')),
+                      hl=lambda i, r: r[6] == 'DISAGREES', fs=14)
 
     blocks = [grid, prop, ct] + ([ccb] if ccb else []) + [rt, ptab] + ([ctab] if ctab else [])
     if Wm and Wm['stations']:

@@ -1,6 +1,6 @@
 {
  "build": {
-  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
+  "commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2",
   "tree_clean": false,
   "mesh": "cube.glb",
   "mesh_sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
@@ -9,30 +9,30 @@
   "gate_refusal": []
  },
  "notes": [],
- "tool_commit": "2793262a4bb860155c11bf6267697b1c0601c90d-dirty",
+ "tool_commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2-dirty",
  "artifacts": {
   "cube.glb": {
    "sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
    "bytes": 924
   },
   "cube_clay_sheet.png": {
-   "sha256": "a7782bbdafdb7146555b808155521a2cd87ad1ebd90e3bcb17de4e7190c41797",
-   "bytes": 75484
+   "sha256": "bf54cd9e9e7bedd14a142570e83681c999186bd6044d57c68959b72964ac6923",
+   "bytes": 74911
   },
   "cube_inspection.json": {
-   "sha256": "3ff49c43aacd2227c17758457a7efa6dff9f2b6e1d5d4d2d4853e9e365001157",
+   "sha256": "a4039f7f7ccf6039d49b2d153d628db233dff7c4335dd31e46f464d2897463a7",
    "bytes": 1847
   },
   "cube_inspection_sheet.png": {
-   "sha256": "735858e137f6f878e466bb51eccca96f70da31b20e3ae3c2428457a1d66ea322",
-   "bytes": 269234
+   "sha256": "f49ed73dca1a8b9dc64e9232e64e7977be6442e1b8fe7cdb060174ac3b85ac6c",
+   "bytes": 268295
   },
   "cube_viewer.html": {
-   "sha256": "9eb4f55a10ba903ef6773ce951bdbc8f1349da2addbcc49c6ce3ff981020ae0b",
+   "sha256": "c5477fdfa5cb19221faa92f8d48a7013d5bdfcb70cc5cf50caae7bf840fd3daf",
    "bytes": 42964
   },
   "provenance.json": {
-   "sha256": "5102915c9f7523adf7b09e55c595b2e98c96bf67a68f27711b0fe2948e0343e4",
+   "sha256": "111096254bf91c84f0a2a15e4fdec946f7bafcdb7ec02128bcf990299da3b273",
    "bytes": 606
   }
  }

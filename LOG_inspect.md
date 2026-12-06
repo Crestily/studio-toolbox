@@ -454,3 +454,26 @@ run prints a WARN naming the cell, the declared value, the measured value and th
 wide enough for a 64-gon bore (0.04 per cent) and far too narrow for a ten per cent lie.
 The lesson worth keeping: the spec table was validated for EXISTENCE (null refused, unreadable refused, missing noted loudly)
 and never for AGREEMENT. A table that must exist and is never compared with the body is a table that can be wrong on purpose.
+
+### The comparison gets a pin (group 9, five assertions), and what it says on the chair
+test_contract.py group 9: a true cell agrees on both instruments with no warning; a diameter ten per cent off is a DISAGREES row
+on BOTH instruments with the delta in range; the disagreement reaches the run as a WARN naming 0.5500 and the measured value; a
+cell stated in millimetres is NOT COMPARED rather than a disagreement (a false alarm on a proxy is worse than an honest skip);
+and a cell no region owns is named, never skipped in silence. The WARN lines were extracted into cell_check_warnings() so a pin
+can read them instead of reading stdout. Seen failing with the comparison removed: four of the five assertions fail. The fifth
+(the orphan-cell row) did not fail under that plant and I have not explained why, so I am not counting it as a guard.
+97 assertions, 0.5 s.
+
+THE CHAIR, read only, nothing written to renders/desk_chair:
+1. The chair's manifest names spec_table 'spec_table.json' and that file is NOT beside the manifest (it lives in data/desk_chair).
+   Every chair artifact to date was therefore rendered with an EMPTY spec table - the sheet says so in a NOTE - and its joints
+   come from the manifest's joint_declarations, not from the table.
+2. Put the real table beside the manifest and run.py REFUSES: five joint cells (column_travel, roll0, seat_swivel, swivel0,
+   swivel1) declare joints whose nodes are not in desk_chair_911878e5.glb. That is not a proxy question; the table and that GLB
+   do not describe the same body. Worth the chair lane's attention before anyone reads the table as the chair's truth.
+3. With the joint cells stripped so the probe can render, the eleven remaining cells are examined and all eleven are NOT
+   COMPARED, each with its reason: seat.wall_mm and back.wall_mm and wheel0.bore_mm are lengths in millimetres and no instrument
+   here turns a bbox extent into a wall thickness or into the bore of a solid region; sleeve.bore states 'none - the sleeve is a
+   solid'; rim_start is in rho, grid_nu in samples, pieces in solids, corner_collapse is text. Nothing is flagged and nothing is
+   silently skipped - which is the answer: on the chair this check currently has no instrument, and it says so eleven times
+   rather than passing quietly.

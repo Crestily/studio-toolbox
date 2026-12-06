@@ -1,7 +1,7 @@
 {
  "schema": "studio.provenance/0",
  "build": {
-  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
+  "commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2",
   "tree_clean": false,
   "mesh": "cube.glb",
   "mesh_sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",

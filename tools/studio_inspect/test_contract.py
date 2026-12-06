@@ -316,5 +316,29 @@ try:
 except ValueError as ex: r8 = str(ex)
 chk('8 a range in metres marked "rotation" is refused as a contradiction', r8 is not None and 'contradict' in r8, r8)
 
+# ---- 9: DECLARED AGAINST MEASURED (the eighteenth case: a geometry cell nothing ever compared) -------------------------
+# A bore 0.50 m across, its wall area exactly 2 pi r h for r 0.25 and h 1.0, so both instruments land on 0.50.
+A9 = {'regions': {'hole': {'bbox': [[-0.25, -0.25, -0.5], [0.25, 0.25, 0.5]], 'area': 2 * 3.141592653589793 * 0.25 * 1.0}}}
+T9 = {'hole': {'state': 'rule', 'value': {'diameter_m': 0.5, 'height_m': 1.0}, 'unit': 'm', 'what': 'through-hole'}}
+T9bad = {'hole': {'state': 'rule', 'value': {'diameter_m': 0.55, 'height_m': 1.0}, 'unit': 'm', 'what': 'through-hole'}}
+r9, r9bad = run.cell_checks({}, A9, T9), run.cell_checks({}, A9, T9bad)
+w9, w9bad = run.cell_check_warnings(r9), run.cell_check_warnings(r9bad)
+chk('9 a true cell agrees on every instrument and prints no warning',
+    r9 and all(x['verdict'] == 'agree' for x in r9) and w9 == [], [x['verdict'] for x in r9] + w9)
+chk('9 a diameter 10 per cent off is a DISAGREES row on BOTH instruments',
+    len([x for x in r9bad if x['verdict'] == 'DISAGREES']) == 2 and
+    all(8.0 < x['delta_pct'] < 10.5 for x in r9bad if x['verdict'] == 'DISAGREES'),
+    [(x['declared'], x['measured'], x['delta_pct']) for x in r9bad])
+chk('9 the disagreement reaches the run as a WARN naming both numbers',
+    len(w9bad) == 2 and all('declares diameter 0.5500 m' in l and 'measures 0.50' in l for l in w9bad), w9bad[:1])
+chk('9 a cell stated in millimetres is NOT COMPARED, not a disagreement (a false alarm on a proxy is worse than a skip)',
+    [x['verdict'] for x in run.cell_checks({}, A9, {'hole': {'state': 'rule', 'value': 24.0, 'unit': 'mm'}})] == ['not compared'] and
+    run.cell_check_warnings(run.cell_checks({}, A9, {'hole': {'state': 'rule', 'value': 24.0, 'unit': 'mm'}})) == [],
+    [x['instrument'][:60] for x in run.cell_checks({}, A9, {'hole': {'state': 'rule', 'value': 24.0, 'unit': 'mm'}})])
+chk('9 a cell no region owns is named as not compared, never skipped in silence',
+    [x['verdict'] for x in run.cell_checks({}, A9, {'nobody.bore': T9['hole']})] == ['not compared'] and
+    'no region' in run.cell_checks({}, A9, {'nobody.bore': T9['hole']})[0]['instrument'],
+    run.cell_checks({}, A9, {'nobody.bore': T9['hole']})[0]['instrument'])
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

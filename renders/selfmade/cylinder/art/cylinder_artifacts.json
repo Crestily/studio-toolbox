@@ -1,6 +1,6 @@
 {
  "build": {
-  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
+  "commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2",
   "tree_clean": false,
   "mesh": "cylinder.glb",
   "mesh_sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
@@ -9,30 +9,30 @@
   "gate_refusal": []
  },
  "notes": [],
- "tool_commit": "2793262a4bb860155c11bf6267697b1c0601c90d-dirty",
+ "tool_commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2-dirty",
  "artifacts": {
   "cylinder.glb": {
    "sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
    "bytes": 10532
   },
   "cylinder_clay_sheet.png": {
-   "sha256": "71f2fb2d2468ea2ef203f88c2b0f5d1cb54d06a2268b839a6f9c20b03e125326",
-   "bytes": 80260
+   "sha256": "aaa11f37ff13b74471bddd83a3517c06d9e22248bf4d3775559bfa1a797938ae",
+   "bytes": 79704
   },
   "cylinder_inspection.json": {
-   "sha256": "c912624e402cb155e3245fc0c3515202fae73ffd911a75d708f07d175c2aad3a",
-   "bytes": 5567
+   "sha256": "0f23afe2bf4aa3eadde7df7883cf00f0f3732a18c710b7bc95d9aa94f4d17d0f",
+   "bytes": 5830
   },
   "cylinder_inspection_sheet.png": {
-   "sha256": "6e9cdda32ad4c81c3aaa7c93cfb0a6fb505402acc969e10eca7ec8c0a976e1ef",
-   "bytes": 370741
+   "sha256": "e450f6d6eb99f70baaf01715a696a8834da5eddff695e38fc4ae79c008d111d4",
+   "bytes": 375134
   },
   "cylinder_viewer.html": {
-   "sha256": "eb581bb13ee06f316336ce9869a96a1c12ce5389ee366c5f0b670ade33199229",
+   "sha256": "8e0b7138c898b9d543e0ecc4010a39f54172a7b2945072d47debc6140ca8d942",
    "bytes": 47165
   },
   "provenance.json": {
-   "sha256": "7629437a93afdfbb91c845b2f1d290a775d78e971704b4a550a4139627125d29",
+   "sha256": "bfaae8e517f3e456e242a3d5e9d14ae657b15d6bc30b606c49cfa71d0857c788",
    "bytes": 906
   }
  }

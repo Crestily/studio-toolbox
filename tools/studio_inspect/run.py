@@ -439,40 +439,78 @@ def apply_corrections(P, corr):
 
 
 def cell_checks(P, A, T):
-    """DECLARED AGAINST MEASURED, per cell. A spec table that is read only for joint ranges is a table whose geometry
-    cells are decoration: a hole declared 0.55 m in a body with a 0.50 m bore printed nothing anywhere, because nothing
-    ever compared the two. Every cell that states a length is measured here from the region's own mesh, with the
-    instrument named, and a disagreement over one per cent is a row that says DISAGREES rather than two numbers sitting
-    quietly in different panels."""
-    rows = []
-    for r in (P.get('regions') or []):
-        rid = r['id']; c = T.get(rid)
-        if not isinstance(c, dict): continue
-        reg = (A.get('regions') or {}).get(rid) or {}
-        bb = reg.get('bbox')
-        if not bb: continue
-        lo, hi = bb; ext = [hi[i] - lo[i] for i in range(3)]
+    """DECLARED AGAINST MEASURED, per cell, and the cells it cannot answer are named rather than skipped.
 
-        def add(what, declared, measured, instrument):
-            d = float(declared); m = float(measured)
+    A spec table read only for joint ranges leaves its geometry cells as decoration: a hole declared 0.55 m in a body with a
+    0.50 m bore printed nothing anywhere, because nothing ever compared the two. Every cell that states a length is looked at
+    here, and each one gets a row - compared where an instrument in this file can measure that quantity on that region, and
+    NOT COMPARED with the reason where none can. A silent skip is the same fault as a silent pass: the reader cannot tell the
+    difference between a cell that agreed and a cell nobody looked at.
+
+    Instruments, both of them proxies and both named: the region's largest bbox extent (an outside measurement) and, for a
+    bore, the region's wall area divided by its height (a cylinder's side area is exactly 2 pi r h, so r falls out without a
+    circle fit). A cell in millimetres is NOT compared against a bbox extent - the unit mismatch would manufacture a
+    disagreement, and a false alarm on a proxy instrument is worse than an honest 'not compared'."""
+    rows = []
+    regions = list((A.get('regions') or {}).keys())
+    for cid, c in sorted(T.items()):
+        if not isinstance(c, dict): continue
+        owner = None
+        for rid in regions:
+            if cid == rid or cid.startswith(rid + '.'):
+                if owner is None or len(rid) > len(owner): owner = rid
+        v = c.get('value'); unit = str(c.get('unit') or '').strip().lower()
+        what = c.get('what') or cid
+        def row(measured, instrument, kind):
+            d = float(measured[0]); m = float(measured[1])
             pct = abs(m - d) / abs(d) * 100.0 if d else None
-            ok = pct is not None and pct <= 1.0
-            rows.append({'region': rid, 'cell': rid, 'what': what, 'declared': d, 'measured': round(m, 6),
+            rows.append({'cell': cid, 'region': owner, 'what': kind, 'declared': d, 'measured': round(m, 6),
                          'instrument': instrument, 'delta_pct': None if pct is None else round(pct, 4),
-                         'verdict': 'agree' if ok else 'DISAGREES'})
-        v = c.get('value')
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
-            add(c.get('what') or 'size', v, max(ext), 'largest extent of the region bounding box')
-        elif isinstance(v, dict):
+                         'verdict': 'agree' if (pct is not None and pct <= 1.0) else 'DISAGREES'})
+        def skip(reason):
+            rows.append({'cell': cid, 'region': owner, 'what': what, 'declared': v if isinstance(v, (int, float)) else None,
+                         'measured': None, 'instrument': reason, 'delta_pct': None, 'verdict': 'not compared'})
+        if owner is None:
+            skip('no region in this body owns this cell'); continue
+        reg = (A.get('regions') or {}).get(owner) or {}
+        bb = reg.get('bbox')
+        if not bb:
+            skip('the region carries no bounding box'); continue
+        lo, hi = bb; ext = [hi[i] - lo[i] for i in range(3)]
+        if isinstance(v, dict) and ('diameter_m' in v or 'height_m' in v):
             h = ext[2]
             if isinstance(v.get('height_m'), (int, float)):
-                add('height', v['height_m'], h, 'z extent of the region bounding box')
+                row((v['height_m'], h), 'z extent of the region bounding box', 'height')
             if isinstance(v.get('diameter_m'), (int, float)):
                 area = reg.get('area')
                 if area and h:
-                    add('diameter', v['diameter_m'], area / (math.pi * h), 'wall area / (pi x height): the bore surface unwrapped')
-                add('diameter', v['diameter_m'], 0.5 * (ext[0] + ext[1]), 'mean of the x and y extents of the region bounding box')
+                    row((v['diameter_m'], area / (math.pi * h)), 'wall area / (pi x height): the bore surface unwrapped', 'diameter')
+                row((v['diameter_m'], 0.5 * (ext[0] + ext[1])), 'mean of the x and y extents of the region bounding box', 'diameter')
+            continue
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            if unit in ('m', ''):
+                row((v, max(ext)), 'largest extent of the region bounding box', c.get('what') or 'size')
+            elif unit == 'mm':
+                skip('states a length in millimetres; no instrument here converts a bbox extent into this quantity, and a '
+                     'unit mismatch would manufacture a disagreement')
+            else:
+                skip('states a number in %r; no instrument here measures that quantity on a region' % (unit or 'no unit'))
+            continue
+        skip('states %r; no instrument here measures that quantity on a region' % (v,))
     return rows
+
+
+def cell_check_warnings(rows):
+    """The WARN lines a run prints for cells that disagree, as data so a pin can read them. A warning that only exists as a
+    print is untestable, and an untestable warning is the same as no warning the first time it stops printing."""
+    out = []
+    for r in rows:
+        if r['verdict'] != 'DISAGREES':
+            continue
+        out.append('WARN  cell %s declares %s %.4f m and the mesh measures %.4f m (%.2f per cent off, by %s)'
+                   % (r['cell'], r['what'], r['declared'], r['measured'], r['delta_pct'] or 0.0, r['instrument']))
+    return out
+
 
 def joint_reconciliation(P, scene, J):
     """What the declaration says each joint does, what the file's animation actually sweeps, and
@@ -595,10 +633,8 @@ def main(provp, outdir, name=None):
     P['_jointclass'] = joint_classification(scene, J)
     A = analyze(regs, {r['id']: r['part'] for r in P['regions']})
     P['_cellcheck'] = cell_checks(P, A, T)
-    for _r in P['_cellcheck']:
-        if _r['verdict'] != 'agree':
-            print('WARN  cell %s declares %s %.4f m and the mesh measures %.4f m (%.2f per cent off, by %s)'
-                  % (_r['cell'], _r['what'], _r['declared'], _r['measured'], _r['delta_pct'] or 0.0, _r['instrument']))
+    for _l in cell_check_warnings(P['_cellcheck']):
+        print(_l)
     W = wallmod.measure(A)
     P['_notes'] = notes
     P['_tool_commit'] = tool_commit()

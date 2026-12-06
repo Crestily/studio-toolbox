@@ -100,7 +100,7 @@
   }
  },
  "build": {
-  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
+  "commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2",
   "tree_clean": false,
   "mesh": "cylinder.glb",
   "mesh_sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
@@ -114,8 +114,18 @@
  "corrections": [],
  "cell_checks": [
   {
-   "region": "cyl.side",
+   "cell": "cyl.caps",
+   "region": "cyl.caps",
+   "what": "end faces",
+   "declared": null,
+   "measured": null,
+   "instrument": "states 'flat'; no instrument here measures that quantity on a region",
+   "delta_pct": null,
+   "verdict": "not compared"
+  },
+  {
    "cell": "cyl.side",
+   "region": "cyl.side",
    "what": "height",
    "declared": 1.2,
    "measured": 1.2,
@@ -124,8 +134,8 @@
    "verdict": "agree"
   },
   {
-   "region": "cyl.side",
    "cell": "cyl.side",
+   "region": "cyl.side",
    "what": "diameter",
    "declared": 0.8,
    "measured": 0.799857,
@@ -134,8 +144,8 @@
    "verdict": "agree"
   },
   {
-   "region": "cyl.side",
    "cell": "cyl.side",
+   "region": "cyl.side",
    "what": "diameter",
    "declared": 0.8,
    "measured": 0.8,
@@ -327,5 +337,5 @@
   "normal_mean": 799.5719921201679,
   "normal_max": 799.5719921201679
  },
- "tool_commit": "2793262a4bb860155c11bf6267697b1c0601c90d-dirty"
+ "tool_commit": "b0a5e3dd927cced419cc11f67e518f6503a3a1f2-dirty"
 }
