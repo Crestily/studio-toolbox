@@ -3828,3 +3828,13 @@ reach it" is the kind of claim that is usually right and occasionally not: the i
 assertions, same values. The HEAD run also includes the rows_table addition to joincheck_mesh1.py, so that addition is confirmed to leave
 the measuring path alone. The pin's 20.0 mm / nu 90.6-91.6 / nu 43.2-42.8 anchors are not stale and do not need re-reading when the chair
 parts change; the chair numbers that DO depend on the export are the ones in the table above, and they carry the export's identity.
+
+## 2026-12-05 16:54 - A CHERRY-PICK ON THIS STACK THAT IS NOT MY CHANGE (studio_inspect's env-aware pin)
+The gate refuses my push with a RED pin that is not mine and is not red on purpose: tools/studio_inspect/test_contract.py asserted that
+run.py refuses naming the joint-contact check, but on a box without playwright run.py refuses at the RENDERER preflight first, so the pin
+reported red on every box that cannot render - which is every lane's window tonight, since an unresolved import puts it in scope always.
+FIX IS studio_inspect's, branch pinfix-envaware 10cb54a (base 6a728001), one file: where the box cannot render, the assertion now says
+NOT RUN with the reason instead of reporting green, and the pack-level refusal still runs everywhere. Cherry-picked onto this stack at the
+parent's direction because that lane's window is ahead of mine. IT IS THEIR CHANGE, NOT MINE, and it travels with my six commits only until
+the toolbox lane lands it on main; when main takes it, the rebase drops this commit as a duplicate. Verified here: the pin now reports
+SKIP with the playwright reason and the file's verdict is ALL OK.
