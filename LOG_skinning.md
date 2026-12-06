@@ -4013,3 +4013,23 @@ THE JUNCTION RE-MEASURE WITH MY OWN INSTRUMENT, after the fix: the arc readings 
 the fitted radius over the whole arc reads 3.18 mm with a 10.26 mm centre error - that number is A MEASUREMENT OF THE REFUSALS, not of the
 operator, and must not be quoted as a radius. Away from the tangency the centre form is unchanged.
 STATE: the expected_red line came out with the fix, as that register's own rule requires, and the pin stays in pins.txt.
+
+## 2026-12-05 17:43 - WHAT THE REFUSAL COSTS: THE FALLBACK IS WRONG BY AT MOST 0.08 mm, NOT BY 28
+The fix refuses near the tangency and falls back to min(a, b). A fallback is still a value, so it was measured against the exact
+distance rather than left as a blank. 600 points outside both operands, 120 stations from s = 0.60 to 0.9995 and five radii from
+10.000 to 10.040, section z = 112, load 0.77, 26 s:
+ REFUSED: 105 of 600 points (17.5 per cent), at stations 0.8887 to 0.9995 - from about half a millimetre along the arc from the
+ tangency, to the tangency itself. What you get there instead, op - reference: min +0.0000, mean +0.0288, max +0.0791 mm. ALWAYS
+ POSITIVE, so the refusal errs on the side of leaving material, never on the side of cutting into it.
+ BLENDED: min -4.9791, mean -0.1494, max -0.0000 mm. That is not a false centre and not this defect: it is the documented
+ depth-is-not-a-signed-distance behaviour of the centre form inside the crease, and it matches the chair lane's 4.12 mm figure for the
+ same object. It is a NAMED REFUSAL for inward offset and shell in skin1's own contract, and tonight's fix does not change it.
+SO THE TRADE IS STATED: replacing a 28 mm depth error with a refusal costs at most 0.079 mm of material at the worst station and
+0.029 mm on average, over the last half millimetre of the arc. That is the number to quote for "we refuse there", and it is 350 times
+smaller than the error it replaces.
+THE INSTRUMENT PRINTS AND PINS IT: the third check in scripts/hub_arm_ref_check.py fails if the fallback error exceeds 0.1 mm, with the
+same shape as the rest of that file - a check that always executes and says which tree it is on.
+AND THE PLACEHOLDER PRICE WAS REPLACED BY A MEASUREMENT, NOT BY AN ARGUMENT: the gate refused to run pin2 because two of its six files,
+test_thresholds.py and test_declared_wall.py, had no cost entry at all and were priced at the 28 s measure bound - 60 s of a 90 s unit
+that did not exist. Both were run and timed here: 0.28 s and 0.30 s, both green (26 and 15 assertions). Their entries are now in
+pin_costs.json with n = 1, so the planner no longer prices them at a bound, and pin2's real price is about 30 s rather than 90.

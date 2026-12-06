@@ -65,6 +65,38 @@ def arc_dev(F, C, u1, u2, fa, fb, n=41, span=(0.02, 0.98)):
                 mean=float(d.mean()) if len(d) else float('nan'), fit=fit, cerr=cerr)
 
 
+def refusal_cost(fa, fb, C, u1, u2, n_s=120, radii=(10.000, 10.005, 10.010, 10.020, 10.040)):
+    """WHAT THE REFUSAL COSTS. The fix refuses near the tangency and falls back to min(a, b); that fallback is itself a
+    value, so the reference says how wrong it is there. Measured against the exact distance (r - |P-C|), over the band
+    outside both operands, split into the points the operator refuses and the points it blends."""
+    rep = skin1._new_record()
+    F = skin1.fillet_union(fa, fb, R, report=rep)
+    rows = []
+    for s in np.linspace(0.60, 0.9995, n_s):
+        u = u1 * (1 - s) + u2 * s
+        u /= np.linalg.norm(u)
+        for rr in radii:
+            P = C + u * rr
+            op = float(F(P[None])[0]); a = float(fa(P[None])[0]); b = float(fb(P[None])[0])
+            if a <= 0 or b <= 0:
+                continue                      # inside an operand: not the band the operator solves in
+            rows.append(dict(s=float(s), rr=float(rr), op=op, ref=R - rr, fallback=abs(op - min(a, b)) < 1e-12))
+    refused = [r for r in rows if r['fallback']]
+    blended = [r for r in rows if not r['fallback']]
+    e = np.array([r['op'] - r['ref'] for r in refused]) if refused else np.zeros(1)
+    bl = np.array([r['op'] - r['ref'] for r in blended]) if blended else np.zeros(1)
+    print('  refusal cost: %d of %d points outside both operands are refused (%.1f per cent), stations %.4f to %.4f'
+          % (len(refused), len(rows), 100.0 * len(refused) / max(len(rows), 1),
+             min([r['s'] for r in refused], default=float('nan')), max([r['s'] for r in refused], default=float('nan'))))
+    print('    what you get instead, op - reference, over the REFUSED points: min %+.4f mean %+.4f max %+.4f mm'
+          % (e.min(), e.mean(), e.max()))
+    print('    and over the BLENDED points: min %+.4f mean %+.4f max %+.4f mm (the documented depth-not-a-distance error)'
+          % (bl.min(), bl.mean(), bl.max()))
+    print('    report: false_centre_points %s, fallback_points %s, solve_points %s'
+          % (rep.get('false_centre_points'), rep.get('fallback_points'), rep.get('solve_points')))
+    return float(np.abs(e).max()) if refused else 0.0
+
+
 def flat_control(phi_deg):
     """two half-planes at phi: the exact answer is an arc of radius R about C, and C is exact in closed form."""
     phi = np.radians(phi_deg)
@@ -111,6 +143,7 @@ if __name__ == '__main__':
             d = arc_dev(F, C, u1, u2, fa, fb)
             print('  hub+arm %-24s pts %2d  |P-C|-R min %+.4f mean %+.4f max %+.4f mm  fit %.4f  centre err %.4f mm'
                   % (tag, d['n'], d['lo'], d['mean'], d['hi'], d['fit'], d['cerr']))
+        fb_err = refusal_cost(fa, fb, C, u1, u2)
     chk('the flat controls are exact in both forms at both angles',
         all(abs(v['hi']) < 1e-6 and abs(v['lo']) < 1e-6 for d in (fc, fc52) for v in d.values()),
         'worst %+.1e mm' % max(abs(v[k]) for d in (fc, fc52) for v in d.values() for k in ('lo', 'hi')))
@@ -120,4 +153,6 @@ if __name__ == '__main__':
     chk('wherever the junction is measured here, the true ball centre is verified against the exact primitives',
         (not have) or (hub_res < 1e-9 and arm_res < 1e-6),
         ('junction NOT measured here - reference absent, said above' if not have else 'residuals %.2e / %.2e mm' % (hub_res, arm_res)))
+    chk('the fallback the refusal returns is stated and is small', (not have) or (fb_err < 0.1),
+        ('junction NOT measured here' if not have else 'worst %.4f mm against the exact distance over the refused points' % fb_err))
     print('elapsed %.1f s, load %s' % (time.time() - t0, open('/proc/loadavg').read().split()[0]))
