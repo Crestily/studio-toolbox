@@ -1,41 +1,39 @@
 {
  "build": {
-  "commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d",
+  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
   "tree_clean": false,
   "mesh": "cube.glb",
   "mesh_sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
-  "spec_table": "sample-spec/cube-v1#C1",
+  "spec_table": "spec_table.json",
   "gate": "open",
   "gate_refusal": []
  },
- "notes": [
-  "SPEC TABLE: build.spec_table 'sample-spec/cube-v1#C1' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
- ],
- "tool_commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d-dirty",
+ "notes": [],
+ "tool_commit": "2793262a4bb860155c11bf6267697b1c0601c90d-dirty",
  "artifacts": {
   "cube.glb": {
    "sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
    "bytes": 924
   },
   "cube_clay_sheet.png": {
-   "sha256": "5134b3ca204de50079705e463f82cb5528849cfd9f4c44151caf3e5d2d06be0f",
-   "bytes": 84671
+   "sha256": "a7782bbdafdb7146555b808155521a2cd87ad1ebd90e3bcb17de4e7190c41797",
+   "bytes": 75484
   },
   "cube_inspection.json": {
-   "sha256": "8378ff15ddaf2958bfa4aaf6755fc0e604b04e174f86c5f319ea376914507d2d",
-   "bytes": 1812
+   "sha256": "3ff49c43aacd2227c17758457a7efa6dff9f2b6e1d5d4d2d4853e9e365001157",
+   "bytes": 1847
   },
   "cube_inspection_sheet.png": {
-   "sha256": "bd91e3c5829cd0f7e1d2b295c86a63f3cd608da84770318f3508ff0a01bd4e3d",
-   "bytes": 262106
+   "sha256": "735858e137f6f878e466bb51eccca96f70da31b20e3ae3c2428457a1d66ea322",
+   "bytes": 269234
   },
   "cube_viewer.html": {
-   "sha256": "ae7b6091b79b61a992d83aae6dbe15a465f0b605972ee79f3ad7fdff0e9d2937",
-   "bytes": 43025
+   "sha256": "9eb4f55a10ba903ef6773ce951bdbc8f1349da2addbcc49c6ce3ff981020ae0b",
+   "bytes": 42964
   },
   "provenance.json": {
-   "sha256": "ef19bd02266956b249e8fa0904ec81460d4e058026a9b3f7f2a4054c65c2df4d",
-   "bytes": 613
+   "sha256": "5102915c9f7523adf7b09e55c595b2e98c96bf67a68f27711b0fe2948e0343e4",
+   "bytes": 606
   }
  }
 }

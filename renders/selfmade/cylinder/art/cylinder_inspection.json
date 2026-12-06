@@ -100,20 +100,50 @@
   }
  },
  "build": {
-  "commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d",
+  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
   "tree_clean": false,
   "mesh": "cylinder.glb",
   "mesh_sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
-  "spec_table": "sample-spec/cylinder-v1#C2-C4",
+  "spec_table": "spec_table.json",
   "gate": "open",
   "gate_refusal": []
  },
- "notes": [
-  "SPEC TABLE: build.spec_table 'sample-spec/cylinder-v1#C2-C4' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
- ],
+ "notes": [],
  "refusals": [],
  "joints": [],
  "corrections": [],
+ "cell_checks": [
+  {
+   "region": "cyl.side",
+   "cell": "cyl.side",
+   "what": "height",
+   "declared": 1.2,
+   "measured": 1.2,
+   "instrument": "z extent of the region bounding box",
+   "delta_pct": 0.0,
+   "verdict": "agree"
+  },
+  {
+   "region": "cyl.side",
+   "cell": "cyl.side",
+   "what": "diameter",
+   "declared": 0.8,
+   "measured": 0.799857,
+   "instrument": "wall area / (pi x height): the bore surface unwrapped",
+   "delta_pct": 0.0179,
+   "verdict": "agree"
+  },
+  {
+   "region": "cyl.side",
+   "cell": "cyl.side",
+   "what": "diameter",
+   "declared": 0.8,
+   "measured": 0.8,
+   "instrument": "mean of the x and y extents of the region bounding box",
+   "delta_pct": 0.0,
+   "verdict": "agree"
+  }
+ ],
  "joint_reconciliation": [],
  "joint_classification": [
   {
@@ -297,5 +327,5 @@
   "normal_mean": 799.5719921201679,
   "normal_max": 799.5719921201679
  },
- "tool_commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d-dirty"
+ "tool_commit": "2793262a4bb860155c11bf6267697b1c0601c90d-dirty"
 }

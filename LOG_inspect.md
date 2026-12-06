@@ -436,3 +436,21 @@ cells are gone, the cylinder's caps are declared (flat discs, built as declared)
 bodies now read GATE OPEN. The unresolved-cell path has its own pins and does not need a control body to carry one.
 The holed block is cube_hole everywhere now - directory, region ids (cube_hole.form, cube_hole.wall), GLB name and spec id -
 because a name that differs between directory, sheets and provenance is a drift waiting to happen.
+
+### The eighteenth case: a spec table read only for joints made its geometry cells decoration
+The control bodies got a real spec_table.json each (cube edge 1.000 m; cylinder diameter 0.800 m and height 1.200 m; the holed
+block's 1.000 m edge and its 0.500 m through-hole along z), every cell state 'rule', keyed by region id so each region's
+provenance resolves to its own cell. Then the plant: the hole diameter declared 0.550 m, ten per cent off the bore that was
+built. The old code printed NOTHING - run.py consulted the table only for joint_range and joint_axis, so a wrong geometry cell
+was invisible on every artifact, and the string "diameter" did not appear in the inspection JSON at all. Two numbers in
+different panels, neither of them wrong-looking, and no line anywhere saying they were about the same hole.
+Now every length cell is measured on the mesh it was declared for and printed in panel 8b with its instrument named:
+  cube_hole.form  block edge  1.0000 declared / 1.0000 measured  (largest extent of the region bbox)      agree
+  cube_hole.wall  height      1.0000 / 1.0000                    (z extent of the region bbox)            agree
+  cube_hole.wall  diameter    0.5000 / 0.4998                    (wall area / (pi x height), unwrapped)   agree, 0.040 per cent
+  cube_hole.wall  diameter    0.5000 / 0.5000                    (mean of the x and y bbox extents)       agree
+With the 0.550 m plant the same four rows read 9.127 and 9.091 per cent, both DISAGREES, the panel title counts them, and the
+run prints a WARN naming the cell, the declared value, the measured value and the instrument. Tolerance is 1 per cent, which is
+wide enough for a 64-gon bore (0.04 per cent) and far too narrow for a ten per cent lie.
+The lesson worth keeping: the spec table was validated for EXISTENCE (null refused, unreadable refused, missing noted loudly)
+and never for AGREEMENT. A table that must exist and is never compared with the body is a table that can be wrong on purpose.

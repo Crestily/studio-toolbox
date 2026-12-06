@@ -1,0 +1,9 @@
+{
+ "cube.form": {
+  "state": "rule",
+  "value": 1.0,
+  "unit": "m",
+  "what": "edge length",
+  "source": "control spec: a 1.000 m cube, built from 8 corners"
+ }
+}

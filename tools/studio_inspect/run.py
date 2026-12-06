@@ -437,6 +437,43 @@ def apply_corrections(P, corr):
     return out
 
 
+
+def cell_checks(P, A, T):
+    """DECLARED AGAINST MEASURED, per cell. A spec table that is read only for joint ranges is a table whose geometry
+    cells are decoration: a hole declared 0.55 m in a body with a 0.50 m bore printed nothing anywhere, because nothing
+    ever compared the two. Every cell that states a length is measured here from the region's own mesh, with the
+    instrument named, and a disagreement over one per cent is a row that says DISAGREES rather than two numbers sitting
+    quietly in different panels."""
+    rows = []
+    for r in (P.get('regions') or []):
+        rid = r['id']; c = T.get(rid)
+        if not isinstance(c, dict): continue
+        reg = (A.get('regions') or {}).get(rid) or {}
+        bb = reg.get('bbox')
+        if not bb: continue
+        lo, hi = bb; ext = [hi[i] - lo[i] for i in range(3)]
+
+        def add(what, declared, measured, instrument):
+            d = float(declared); m = float(measured)
+            pct = abs(m - d) / abs(d) * 100.0 if d else None
+            ok = pct is not None and pct <= 1.0
+            rows.append({'region': rid, 'cell': rid, 'what': what, 'declared': d, 'measured': round(m, 6),
+                         'instrument': instrument, 'delta_pct': None if pct is None else round(pct, 4),
+                         'verdict': 'agree' if ok else 'DISAGREES'})
+        v = c.get('value')
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            add(c.get('what') or 'size', v, max(ext), 'largest extent of the region bounding box')
+        elif isinstance(v, dict):
+            h = ext[2]
+            if isinstance(v.get('height_m'), (int, float)):
+                add('height', v['height_m'], h, 'z extent of the region bounding box')
+            if isinstance(v.get('diameter_m'), (int, float)):
+                area = reg.get('area')
+                if area and h:
+                    add('diameter', v['diameter_m'], area / (math.pi * h), 'wall area / (pi x height): the bore surface unwrapped')
+                add('diameter', v['diameter_m'], 0.5 * (ext[0] + ext[1]), 'mean of the x and y extents of the region bounding box')
+    return rows
+
 def joint_reconciliation(P, scene, J):
     """What the declaration says each joint does, what the file's animation actually sweeps, and
     whether the two are the same motion. Three facts, measured separately: the declared range in
@@ -557,6 +594,11 @@ def main(provp, outdir, name=None):
     P['_jointrows'] = joint_reconciliation(P, scene, J)
     P['_jointclass'] = joint_classification(scene, J)
     A = analyze(regs, {r['id']: r['part'] for r in P['regions']})
+    P['_cellcheck'] = cell_checks(P, A, T)
+    for _r in P['_cellcheck']:
+        if _r['verdict'] != 'agree':
+            print('WARN  cell %s declares %s %.4f m and the mesh measures %.4f m (%.2f per cent off, by %s)'
+                  % (_r['cell'], _r['what'], _r['declared'], _r['measured'], _r['delta_pct'] or 0.0, _r['instrument']))
     W = wallmod.measure(A)
     P['_notes'] = notes
     P['_tool_commit'] = tool_commit()
@@ -574,7 +616,7 @@ def main(provp, outdir, name=None):
     rep = {k: A[k] for k in ('bbox', 'tris', 'verts', 'edges', 'boundary_edges', 'nonmanifold_edges', 'inconsistent_edges', 'boundary_loops', 'n_sharp', 'volume', 'area', 'comps', 'regions')}
     rep['build'] = P['build']; rep['notes'] = notes; rep['refusals'] = P['_refusals']
     rep['joints'] = J; rep['corrections'] = P.get('_corrections') or []
-    rep['joint_reconciliation'] = P['_jointrows']; rep['joint_classification'] = P['_jointclass']; rep['transform_nodes'] = P['_transform_nodes']; rep['wall'] = W; rep['tool_commit'] = P['_tool_commit']
+    rep['cell_checks'] = P['_cellcheck']; rep['joint_reconciliation'] = P['_jointrows']; rep['joint_classification'] = P['_jointclass']; rep['transform_nodes'] = P['_transform_nodes']; rep['wall'] = W; rep['tool_commit'] = P['_tool_commit']
     json.dump(rep, open(os.path.join(outdir, name + '_inspection.json'), 'w'), indent=1)
     art = {'build': P['build'], 'notes': notes, 'tool_commit': P['_tool_commit'], 'artifacts': {}}
     for f in sorted(os.listdir(outdir)):

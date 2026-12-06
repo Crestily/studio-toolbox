@@ -59,12 +59,18 @@ def make(outdir, repo='/tmp/studio-toolbox'):
     bodies = {}
     bodies['cube'] = {'regions': {'cube.form': cube(1.0)},
         'prov': [dict(id='cube.form', part='cube', state='user', rule=None, confidence=1.0, note='edge length 1.000 m given in the spec table row C1', location=None)],
-        'gate': 'open', 'refusal': [], 'spec': 'sample-spec/cube-v1#C1'}
+        'gate': 'open', 'refusal': [], 'spec': 'spec_table.json',
+        'cells': {'cube.form': {'state': 'rule', 'value': 1.0, 'unit': 'm', 'what': 'edge length',
+                                'source': 'control spec: a 1.000 m cube, built from 8 corners'}}}
     side, caps = cylinder()
     bodies['cylinder'] = {'regions': {'cyl.side': side, 'cyl.caps': caps},
         'prov': [dict(id='cyl.side', part='cylinder', state='rule', rule='R-cyl-side', confidence=0.95, note='radius 0.40 m and height 1.20 m from the spec; 96 facets from the tessellation rule', location=None),
                  dict(id='cyl.caps', part='cylinder', state='user', rule=None, confidence=1.0, note='flat end discs, built as declared: the control has no rim treatment and declares none', location=None)],
-        'gate': 'open', 'refusal': [], 'spec': 'sample-spec/cylinder-v1#C2-C4'}
+        'gate': 'open', 'refusal': [], 'spec': 'spec_table.json',
+        'cells': {'cyl.side': {'state': 'rule', 'value': {'diameter_m': 0.8, 'height_m': 1.2}, 'unit': 'm',
+                               'what': 'outer diameter and height', 'source': 'control spec: r 0.40 m, h 1.20 m, 96 facets'},
+                  'cyl.caps': {'state': 'rule', 'value': 'flat', 'what': 'end faces',
+                               'source': 'control spec: flat discs, built as declared'}}}
     form, wall = block_with_hole()
     # A CONTROL DECLARES ONLY WHAT IT BUILT. An unresolved fillet or chamfer cell on a body that carries neither is not a
     # finding, it is noise: it made a trivial control ship GATE CLOSED - PROVISIONAL and invited the reader to look for a
@@ -72,7 +78,11 @@ def make(outdir, repo='/tmp/studio-toolbox'):
     bodies['cube_hole'] = {'regions': {'cube_hole.form': form, 'cube_hole.wall': wall},
         'prov': [dict(id='cube_hole.form', part='cube_hole', state='user', rule=None, confidence=1.0, note='1.00 m block with flat top and bottom, per the spec', location=None),
                  dict(id='cube_hole.wall', part='cube_hole', state='rule', rule='R-through-hole', confidence=0.9, note='through-hole 0.50 m diameter along z, centred; wall derived from the hole rule', location=None)],
-        'gate': 'open', 'refusal': [], 'spec': 'sample-spec/cube-hole-v1#C5-C7'}
+        'gate': 'open', 'refusal': [], 'spec': 'spec_table.json',
+        'cells': {'cube_hole.form': {'state': 'rule', 'value': 1.0, 'unit': 'm', 'what': 'block edge',
+                                     'source': 'control spec: a 1.000 m block'},
+                  'cube_hole.wall': {'state': 'rule', 'value': {'diameter_m': 0.5, 'height_m': 1.0, 'axis': 'z'}, 'unit': 'm',
+                                     'what': 'through-hole', 'source': 'control spec: a 0.50 m through-hole along z'}}}
     for name, b in bodies.items():
         d = os.path.join(outdir, name); os.makedirs(d, exist_ok=True)
         regs = {k: trim(*v) for k, v in b['regions'].items()}
@@ -84,6 +94,11 @@ def make(outdir, repo='/tmp/studio-toolbox'):
         P = {'schema': 'studio.provenance/0',
              'build': {'commit': sha, 'tree_clean': clean, 'mesh': name + '.glb', 'mesh_sha256': sha256(glb), 'spec_table': b['spec'], 'gate': b['gate'], 'gate_refusal': b['refusal']},
              'parts': [{'name': k, 'region_ids': v} for k, v in parts.items()], 'regions': b['prov']}
+        if b.get('cells'):
+            # A REAL SPEC TABLE, NOT A SPEC ID. build.spec_table used to hold 'sample-spec/cube-v1#C1', a name that is not
+            # a file, so run.py read the table as EMPTY and printed that on every sheet. The cells here are what the body
+            # actually is, keyed by region id so each region's provenance resolves to its own cell.
+            json.dump(b['cells'], open(os.path.join(d, 'spec_table.json'), 'w'), indent=1)
         json.dump(P, open(os.path.join(d, 'provenance.json'), 'w'), indent=1)
         res[name] = d
     return res

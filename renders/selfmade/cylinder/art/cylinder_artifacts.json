@@ -1,41 +1,39 @@
 {
  "build": {
-  "commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d",
+  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
   "tree_clean": false,
   "mesh": "cylinder.glb",
   "mesh_sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
-  "spec_table": "sample-spec/cylinder-v1#C2-C4",
+  "spec_table": "spec_table.json",
   "gate": "open",
   "gate_refusal": []
  },
- "notes": [
-  "SPEC TABLE: build.spec_table 'sample-spec/cylinder-v1#C2-C4' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
- ],
- "tool_commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d-dirty",
+ "notes": [],
+ "tool_commit": "2793262a4bb860155c11bf6267697b1c0601c90d-dirty",
  "artifacts": {
   "cylinder.glb": {
    "sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
    "bytes": 10532
   },
   "cylinder_clay_sheet.png": {
-   "sha256": "8ad3a2ab762e78cd3e1d715219848d253d9286e2c054e95afc3e5ee8d5da95fc",
-   "bytes": 90156
+   "sha256": "71f2fb2d2468ea2ef203f88c2b0f5d1cb54d06a2268b839a6f9c20b03e125326",
+   "bytes": 80260
   },
   "cylinder_inspection.json": {
-   "sha256": "7d0b3007095c4c7d1a15e00303334fed39d9f1a7af9d0f44550f522db1d7856f",
-   "bytes": 5076
+   "sha256": "c912624e402cb155e3245fc0c3515202fae73ffd911a75d708f07d175c2aad3a",
+   "bytes": 5567
   },
   "cylinder_inspection_sheet.png": {
-   "sha256": "1df667d4d868792df7a99f44ac113872821179232fbc1a7faa1909560edcab84",
-   "bytes": 353962
+   "sha256": "6e9cdda32ad4c81c3aaa7c93cfb0a6fb505402acc969e10eca7ec8c0a976e1ef",
+   "bytes": 370741
   },
   "cylinder_viewer.html": {
-   "sha256": "33cf4b907de6027933e9c68d879a62000a0e629323e69a4ddd52b299ff5f0b97",
-   "bytes": 47094
+   "sha256": "eb581bb13ee06f316336ce9869a96a1c12ce5389ee366c5f0b670ade33199229",
+   "bytes": 47165
   },
   "provenance.json": {
-   "sha256": "b3407c79b2fadf082e21b2d5698e1c309db4e773706b37d290a50f1864f08534",
-   "bytes": 920
+   "sha256": "7629437a93afdfbb91c845b2f1d290a775d78e971704b4a550a4139627125d29",
+   "bytes": 906
   }
  }
 }

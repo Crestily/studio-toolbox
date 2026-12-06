@@ -423,7 +423,23 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
                      (250, 140, 150, 130, 800),
                      '10b  HOW EACH NODE WAS CLASSIFIED (a declared range makes a joint, geometry makes a part, a name decides nothing)',
                      fs=14)
-    blocks = [grid, prop, ct, rt, ptab] + ([ctab] if ctab else [])
+    # DECLARED AGAINST MEASURED. A spec table read only for joint ranges leaves its geometry cells as decoration: a hole
+    # declared 0.55 m in a body with a 0.50 m bore used to print nothing anywhere. Every length cell is now measured on the
+    # mesh it was declared for, with the instrument named, and a row that disagrees says so in red.
+    cc = P.get('_cellcheck') or []
+    ccb = None
+    if cc:
+        bad = [r for r in cc if r['verdict'] != 'agree']
+        ccb = table([(r['region'], r['what'], '%.4f m' % r['declared'], '%.4f m' % r['measured'],
+                              ('%.3f per cent' % r['delta_pct']) if r['delta_pct'] is not None else '-',
+                              r['instrument'], r['verdict']) for r in cc],
+                            ('region', 'what the cell states', 'declared', 'measured', 'difference', 'instrument', 'verdict'),
+                            (250, 190, 130, 130, 130, 420, 140),
+                            '8b  DECLARED AGAINST MEASURED (every length cell, measured on the mesh it was declared for)%s'
+                      % ('' if not bad else ' - %d DISAGREE' % len(bad)),
+                      hl=lambda i, r: r[6] != 'agree', fs=14)
+
+    blocks = [grid, prop, ct] + ([ccb] if ccb else []) + [rt, ptab] + ([ctab] if ctab else [])
     if Wm and Wm['stations']:
         blocks.append(wall_panel(A, Wm))
         wrows = []

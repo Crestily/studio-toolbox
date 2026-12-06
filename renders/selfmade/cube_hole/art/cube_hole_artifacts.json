@@ -1,41 +1,39 @@
 {
  "build": {
-  "commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d",
+  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
   "tree_clean": false,
   "mesh": "cube_hole.glb",
   "mesh_sha256": "2fd44d24b512ec9a39212f255ca4a0c4bc307ca9e9a0865f4b5630158d4955f0",
-  "spec_table": "sample-spec/cube-hole-v1#C5-C7",
+  "spec_table": "spec_table.json",
   "gate": "open",
   "gate_refusal": []
  },
- "notes": [
-  "SPEC TABLE: build.spec_table 'sample-spec/cube-hole-v1#C5-C7' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
- ],
- "tool_commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d-dirty",
+ "notes": [],
+ "tool_commit": "2793262a4bb860155c11bf6267697b1c0601c90d-dirty",
  "artifacts": {
   "cube_hole.glb": {
    "sha256": "2fd44d24b512ec9a39212f255ca4a0c4bc307ca9e9a0865f4b5630158d4955f0",
    "bytes": 11908
   },
   "cube_hole_clay_sheet.png": {
-   "sha256": "12fd853ef65f65829754d9938c3c9b495256ab99b561c78ee567ea5a2752834f",
-   "bytes": 89680
+   "sha256": "446e3f3a2fd3a88d65e7d65905c2092c9b1c658221837d2e5a13a7359030a9b1",
+   "bytes": 79678
   },
   "cube_hole_inspection.json": {
-   "sha256": "714563f98b3375006977b1020747345a95e2d1bbe641e423c1a5942320dfc084",
-   "bytes": 6062
+   "sha256": "dc0bfa614a1d72cb2dd90c5651e13a2942a7e5460833fb4d79e4b17b8d62b78e",
+   "bytes": 6826
   },
   "cube_hole_inspection_sheet.png": {
-   "sha256": "20e85bcb16550d2a60e411c1add5c7a40706a3344c3e3e69a95e0e1c07afc4fd",
-   "bytes": 372998
+   "sha256": "aff8df98285843a079dae0a45063ff8bd7a2999bf0a3ee695f6c5a08b3680205",
+   "bytes": 392197
   },
   "cube_hole_viewer.html": {
-   "sha256": "e80659f8d0d8d35b588c466517c9a27fe8403c9e3297c6b660c931433f32e4b4",
-   "bytes": 47389
+   "sha256": "f53532e9468d44686b022be229bd472c9f848ffcd9b2371ee8e2a4c4f1f4ec41",
+   "bytes": 47482
   },
   "provenance.json": {
-   "sha256": "5c1bf8e859e8a5fc7fccff26ea268a5079507d89dc677b832dcc5c5f3b69aee0",
-   "bytes": 913
+   "sha256": "dfe7f3e4a664fa34e544c927c25f8c74a0b9d92353768ccdf43dec0b249fd03d",
+   "bytes": 898
   }
  }
 }

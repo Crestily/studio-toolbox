@@ -1,0 +1,20 @@
+{
+ "cube_hole.form": {
+  "state": "rule",
+  "value": 1.0,
+  "unit": "m",
+  "what": "block edge",
+  "source": "control spec: a 1.000 m block"
+ },
+ "cube_hole.wall": {
+  "state": "rule",
+  "value": {
+   "diameter_m": 0.5,
+   "height_m": 1.0,
+   "axis": "z"
+  },
+  "unit": "m",
+  "what": "through-hole",
+  "source": "control spec: a 0.50 m through-hole along z"
+ }
+}

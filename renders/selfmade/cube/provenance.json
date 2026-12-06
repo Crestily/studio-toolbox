@@ -1,11 +1,11 @@
 {
  "schema": "studio.provenance/0",
  "build": {
-  "commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d",
+  "commit": "2793262a4bb860155c11bf6267697b1c0601c90d",
   "tree_clean": false,
   "mesh": "cube.glb",
   "mesh_sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
-  "spec_table": "sample-spec/cube-v1#C1",
+  "spec_table": "spec_table.json",
   "gate": "open",
   "gate_refusal": []
  },
