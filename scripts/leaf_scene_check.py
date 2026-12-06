@@ -1,4 +1,4 @@
-import sys,os; sys.path[:0]=['/tmp/studio-toolbox/scenes','/tmp/studio-toolbox/core','/tmp/studio-toolbox/scripts']; os.chdir('/tmp/studio-toolbox')
+import sys,os; ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0]=[ROOT+'/scenes',ROOT+'/core',ROOT+'/scripts']; os.chdir(ROOT)
 import numpy as np, capital as S, mass1, core12, declared_wall_check as D
 rec={}; orig=core12.mesh_extract
 def spy(f,b,*a,**k): rec['o']=np.array(b,float); return orig(f,b,*a,**k)
