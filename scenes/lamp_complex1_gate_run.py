@@ -115,6 +115,7 @@ def main():
         % cur + _st(ba) + '; arm1-shade ' + _st(a1) + '; base-shade ' + _st(bs)
         + ('' if _same else '; THE STAMPED BODIES DO NOT ALL MATCH THE BODY LOADED HERE, so at least one number above belongs to a different body'))
     import blend1 as BL
+    BL.cache_clear()
     ns = {}
     exec(open('/tmp/g5.py').read().split('A = shade_field()')[0], ns)
     A = ns['shade_field'](); Bf = ns['collar_field']()
@@ -124,7 +125,7 @@ def main():
         ref = 'yes (%s)' % str(ex)[:110]
     Vb, Fb, info = BL.blend(A, Bf, 1.2, 0.3, policy='refuse')
     row('G5', 'OPEN', 'refusal at r=3.0 fires: %s; r=1.2 blend at PATCH level: 1 component, %d boundary, %d non-manifold; body-level '
-        'body-level blend UNCERTIFIED, not clear: it did not complete in the window it was given (mesh 11,573 verts / 23,146 faces, bbox 110.0 x 110.0 x 70.0 mm, 21,864,375 cells at h=0.34)' % (ref, info['mesh']['boundary_edges'], info['mesh']['nonmanifold_edges']))
+        'body-level blend UNCERTIFIED, not clear: it did not complete in the window it was given (mesh 11,573 verts / 23,146 faces, bbox 110.0 x 110.0 x 70.0 mm, 21,864,375 cells at h=0.34); junction cache over this row: %s' % (ref, info['mesh']['boundary_edges'], info['mesh']['nonmanifold_edges'], BL.CACHE_STATS))
     row('G3', 'CARRIED', 'ray-cast 1238.50 mm3 (N=1000) and 1238.70 (N=4000) against bool1 1235.4, agreement 0.27 pct; both measure the '
         'same mesh, so this certifies the subtraction arithmetic, not the shade. COULD NOT CERTIFY: the shade body, and the bore '
         'walls it left, are outside what two integrals over one mesh can establish')

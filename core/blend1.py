@@ -80,8 +80,54 @@ def _thickness(f, P, h, tmax=5.0):
     return t
 
 
+JUNCTION_CACHE = True          # a junction curve is a function of (geometry, h, band) and nothing else, so it is cached on
+# exactly that key. Measured 07:39: one blend invocation asks for it three times (tangency, feature_size, curve_check) on one key,
+# 13.0 s of a 22.8 s blend at h = 0.3, and the gate's G5 row pays five scans for one curve. The cache stores the LATTICE HITS, not
+# the subsample, because the callers ask for different max_pts and the subsample is a view of the same work.
+_JUNCTION_CACHE = {}
+_CACHE_MAX_ENTRIES = 4
+_CACHE_MAX_POINTS = 4000000
+CACHE_STATS = dict(hit=0, miss=0, stored=0)
+
+
+def _field_key(f):
+    """A content key for one field: the geometry it reads, not its identity. MeshField hashes its own V and F bytes once; a plain
+    callable with no geometry behind it falls back to its own identity, which is honest - it simply never hits across instances."""
+    k = getattr(f, '_cache_key', None)
+    if k is not None:
+        return k
+    V = getattr(f, 'V', None); F = getattr(f, 'F', None)
+    if V is not None and F is not None:
+        import hashlib
+        hh = hashlib.md5()
+        hh.update(np.ascontiguousarray(np.asarray(V, np.float64)).tobytes())
+        hh.update(np.ascontiguousarray(np.asarray(F, np.int64)).tobytes())
+        k = hh.hexdigest()
+    else:
+        k = 'id:%d' % id(f)
+    try:
+        f._cache_key = k
+    except Exception:
+        pass
+    return k
+
+
+def cache_clear():
+    _JUNCTION_CACHE.clear()
+    CACHE_STATS.update(hit=0, miss=0, stored=0)
+
+
 def junction_points(A, B, h, band=None, max_pts=4000):
     band = 1.5 * h if band is None else band
+    key = (_field_key(A), _field_key(B), float(h), float(band))
+    if JUNCTION_CACHE and key in _JUNCTION_CACHE:
+        P = _JUNCTION_CACHE[key]
+        CACHE_STATS['hit'] += 1
+        if len(P) > max_pts:
+            P = P[np.random.RandomState(0).choice(len(P), max_pts, replace=False)]
+        return P.copy()
+    if JUNCTION_CACHE:
+        CACHE_STATS['miss'] += 1
     lo = np.maximum(A.bmin, B.bmin) - band; hi = np.minimum(A.bmax, B.bmax) + band
     if np.any(hi <= lo):
         return np.zeros((0, 3))
@@ -98,6 +144,11 @@ def junction_points(A, B, h, band=None, max_pts=4000):
     if not pts:
         return np.zeros((0, 3))
     P = np.concatenate(pts)
+    if JUNCTION_CACHE and len(P) <= _CACHE_MAX_POINTS:
+        while len(_JUNCTION_CACHE) >= _CACHE_MAX_ENTRIES:
+            _JUNCTION_CACHE.pop(next(iter(_JUNCTION_CACHE)))
+        _JUNCTION_CACHE[key] = P.copy()
+        CACHE_STATS['stored'] += 1
     if len(P) > max_pts:
         P = P[np.random.RandomState(0).choice(len(P), max_pts, replace=False)]
     return P

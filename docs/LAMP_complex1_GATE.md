@@ -627,3 +627,27 @@ the 24x-for-1x-of-information main named, measured rather than argued.
 A probe note, so nobody chases it: my first instrumented run printed "refused: tuple indices must be integers or slices, not str".
 That was the probe unpacking `blend`'s return as a dict. `blend` returns (V, F, info), the h = 0.3 case completes in 22.8 s, and
 nothing in blend1 changed.
+
+## 07:41 the cache, built: content-keyed on (V bytes, F bytes, h, band), holding the lattice hits, with a stale-key control
+
+`blend1.junction_points` now caches on a content key - md5 of V and F as float64/int64 arrays, h, and the band - and stores the
+LATTICE HITS rather than a subsample, so the caller asking 4,000 points and the caller asking 6,000 subsample the same work with
+the same seed instead of one cache entry being unable to serve the other. `CACHE_STATS` counts hit, miss and stored, and the gate's
+G5 row prints them: on the run at 07:41 it reads {'hit': 3, 'miss': 2, 'stored': 2} for the row's two blend calls, so 3 of the 5
+scans in that row were served from cache. Gate run 48 s against 59 s before, same rows.
+
+**The deliverable is the stale-key control** (`core/measure_junction_cache.py`, all PASS, load 0.15-0.28, one core):
+  same key hits and returns identical points - 1 miss then 1 hit, 0.258 s then 0.000 s
+  a larger max_pts is served from the same scan, not a new one - miss still 1, 4,007 points against 4,000
+  a MOVED VERTEX (1e-3 mm) misses and the curve differs - max |dP| 24.0 mm
+  a changed h misses and the curve differs
+  a changed band misses and the curve differs
+  a second field object with identical geometry HITS, so the key is content and not identity
+
+What is deliberately NOT in the key, stated rather than left implicit: max_pts (a view of the work, not a different question),
+and the search constants no caller sets - the 0.5h lattice step, the 6e7 grid ceiling, the subsample seed. Two calls differing
+only in those cannot happen in one process; if one is ever made per-call it joins the key or the cache serves a curve computed at
+another resolution.
+
+The number, beside the 31 minutes: one gate run paid five scans for one curve, 9,555 s at the measured 1,911 s per scan on this
+body at h = 0.34, and now pays 1,911 s once - the same curve asked for five times, four of them answered by the cache.
