@@ -15,6 +15,19 @@ from samples import cube
 from glbio import write_glb
 import run as R
 
+_ok = True
+
+
+def chk(name, cond, extra=''):
+    """THE HOUSE COUNTER, and it is not decoration: a comparison that exists only as `ok = ok and good` is invisible to the
+    gate's site accounting, so the file reports zero check sites and is refused as uncountable rather than passed as clean
+    (scripts/pins.py ZERO_SITE_OK is empty on purpose, and core/test_cellalign.py was the last file converted off that list)."""
+    global _ok
+    _ok = _ok and bool(cond)
+    print('%s %s%s' % ('PASS' if cond else 'FAIL', name, ('  [%s]' % (extra,)) if extra else ''))
+    return bool(cond)
+
+
 def box(lo, hi):
     V, F = cube(1.0); return (V + 0.5) * (np.array(hi) - np.array(lo)) + np.array(lo), F
 
@@ -118,7 +131,6 @@ def main():
     rc = build(out)
     if rc != 0:
         print('FAIL the joint pin body did not render (rc %s)' % rc); return 1
-    ok = True
     poses = [('slide j2 by 0.100 m along z', (0.0, 0.100, 0.0)),
              ('turn j3 90 deg about the 72-degree caster axis', (0.0, 0.0, 90.0)),
              ('turn j1 40 deg about y (the old letter path)', (40.0, 0.0, 0.0))]
@@ -128,34 +140,33 @@ def main():
             print('FAIL %s: page error %s / self-check %r' % (name, errs, res['msg'])); ok = False; continue
         c = np.array(res['centre']); w = want(a1, sl, a3)
         e = max(np.linalg.norm(apply(res['parts'][k], v, c) - w[k][i]) for k in w for i, v in enumerate(BODY[k][0]))
-        good = e < 1e-3
-        ok = ok and good
-        print('%s %s: max vertex error %.5f mm' % ('PASS' if good else 'FAIL', name, e * 1000))
+        chk('%s: every vertex the page puts on screen matches forward kinematics within 0.001 mm' % name, e < 1e-3,
+            'max vertex error %.5f mm' % (e * 1000))
     js = {j['node']: j for j in res['joints']}
     bar = res['bar']
     u1 = js.get('j2', {}).get('unit') == 'm' and js.get('j2', {}).get('kind') == 'prismatic'
     u2 = js.get('j1', {}).get('unit') == 'deg' and js.get('j3', {}).get('unit') == 'deg'
     units = u1 and u2 and ' mm' in bar and ('\u00b0' in bar or 'deg' in bar)
-    ok = ok and units
-    print('%s the slide slider reads in millimetres and the turn sliders in degrees (j2 %s/%s, j1 %s, j3 %s)'
-          % ('PASS' if units else 'FAIL', js.get('j2', {}).get('kind'), js.get('j2', {}).get('unit'),
-             js.get('j1', {}).get('unit'), js.get('j3', {}).get('unit')))
+    chk('the slide slider reads in millimetres and the turn sliders in degrees', units,
+        'j2 %s/%s, j1 %s, j3 %s' % (js.get('j2', {}).get('kind'), js.get('j2', {}).get('unit'),
+                                    js.get('j1', {}).get('unit'), js.get('j3', {}).get('unit')))
     res2, errs2 = cam_probe(out)
+    # ONE SITE, TWO BRANCHES INSIDE THE CONDITION: a chk written in the else branch would not run when the probe itself fails,
+    # and the site accounting would report it never ran - the same shape fault as a check written in one branch only.
     if errs2 or res2.get('error'):
-        print('FAIL the camera probe did not run: %s %s' % (errs2, res2.get('error'))); ok = False
+        cam_ok, cam_why = False, 'the camera probe did not run: %s %s' % (errs2, res2.get('error'))
     else:
         b0, a0 = res2['before'], res2['after']
         d = max(abs(b0['az'] - a0['az']), abs(b0['el'] - a0['el']), abs(b0['dist'] - a0['dist']),
                 max(abs(x - y) for x, y in zip(b0['tgt'], a0['tgt'])))
         moved = abs(res2['moved'] - 0.100) < 1e-6
         cam_ok = d < 1e-9 and moved
-        ok = ok and cam_ok
-        print('%s a joint move does not move the camera: az %.6f el %.6f dist %.4f m tgt [%.4f, %.4f, %.4f], largest change '
-              '%.2e (the joint itself moved to %.4f m, slider max %s mm)'
-              % ('PASS' if cam_ok else 'FAIL', a0['az'], a0['el'], a0['dist'], a0['tgt'][0], a0['tgt'][1], a0['tgt'][2],
-                 d, res2['moved'], res2['sliderMax']))
-    print('ALL OK' if ok else 'FAIL')
-    return 0 if ok else 1
+        cam_why = ('az %.6f el %.6f dist %.4f m tgt [%.4f, %.4f, %.4f], largest change %.2e (the joint itself moved to '
+                   '%.4f m, slider max %s mm)' % (a0['az'], a0['el'], a0['dist'], a0['tgt'][0], a0['tgt'][1], a0['tgt'][2],
+                                                  d, res2['moved'], res2['sliderMax']))
+    chk('a joint move does not move the camera (az, el, dist and tgt unchanged)', cam_ok, cam_why)
+    print('ALL OK' if _ok else 'FAIL')
+    return 0 if _ok else 1
 
 
 if __name__ == '__main__':
