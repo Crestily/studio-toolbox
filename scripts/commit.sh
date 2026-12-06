@@ -272,6 +272,7 @@ fi
 # written by the last run that measured it. An unmeasured mesh gate falls back to 50 s and SAYS SO, so a stale default can
 # never pass itself off as a measurement.
 declare -A _est=()
+declare -A _measure=()     # units the plan has NO estimate for: associative, so ${_measure[pin3]:-} is a key and not arithmetic
 # THE TOOL DOES THE ARITHMETIC, SO AN AGENT DOES NOT HAVE TO KNOW A VARIABLE EXISTS. If any unit comes back priced over the
 # admission limit, the plan is re-cut with more units and re-priced - up to three doublings, 12 units - and the raise is printed.
 # Before this, the only answer to "unit 1 is 447 s" was a message telling whoever was blocked to discover STUDIO_PIN_UNITS; two
@@ -282,6 +283,7 @@ _raise=0
 while : ; do
   _plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units_wanted" 2>&1)"
   unset _est 2>/dev/null; declare -A _est=()
+  _measure=()
   while read -r _gl; do
     case "$_gl" in
       group\ [0-9]*)
@@ -293,6 +295,12 @@ while : ; do
         case "$_ge" in ''|*[!0-9]*) _ge="" ;; esac
         [ -n "$_gk" ] && [ -n "$_ge" ] && _est["pin$_gk"]="$_ge"
         ;;
+      MEASURE\ unit\ [0-9]*)
+        # 'MEASURE unit 3  no price: a.py, b.py' - the plan has NO estimate for this unit because nothing in it has ever been
+        # measured in this clone. It must not fall through to the 30 s default: 30 is a price, and this unit has none.
+        _mk="$(printf '%s' "$_gl" | awk '{print $3}')"
+        case "$_mk" in ''|*[!0-9]*) ;; *) _measure["pin$_mk"]=1 ;; esac
+        ;;
     esac
   done <<< "$_plan"
   # THE PLAN'S OWN ARITHMETIC, SHOWN: the ceiling line and the per-pin costs are the numbers the refusals below quote, so an agent
@@ -300,7 +308,7 @@ while : ; do
   # THE SCOPE'S MEMBERS ARE FORWARDED, NOT JUST ITS COUNT. pins.py names every pin in scope with the reason it is in; this filter
   # used to keep only CEILING/COSTS, so the names were computed and then swallowed by the caller - the same fault as printing a count
   # nobody can check, one layer up.
-  printf '%s\n' "$_plan" | grep -E '^(CEILING|COSTS|  [0-9]|SCOPE |  IN SCOPE|  OUT OF SCOPE)' >&2 || true
+  printf '%s\n' "$_plan" | grep -E '^(CEILING|COSTS|UNPRICED|MEASURE|  [0-9]|SCOPE |  IN SCOPE|  OUT OF SCOPE)' >&2 || true
   case "$_plan" in
     *"REFUSED: THE SET IS OVER ITS CEILING"*)
       printf '%s\n' "$_plan" | grep -E '^REFUSED: THE SET' >&2
@@ -343,7 +351,8 @@ done <<< "$_plan"
 case "$_plan" in *REFUSED*) printf '%s\n' "$_plan" | grep REFUSED >&2 ;; esac
 _plan_units=0
 for _u in $_seq; do case "$_u" in pin*) [ -n "${_est[$_u]:-}" ] && _plan_units=$(( _plan_units + 1 ));; esac; done
-[ "$_plan_units" = "0" ] && [ "${STUDIO_PINS:-on}" != "off" ] && echo "NOTE: 'pins.py --plan --of ${_units}' produced no per-unit estimates, so every pin unit is counted as 30 s. The budget is then a guess and the guard below cannot refuse anything." >&2
+[ "$_plan_units" = "0" ] && [ "${#_measure[@]}" = "0" ] && [ "${STUDIO_PINS:-on}" != "off" ] && echo "NOTE: 'pins.py --plan --of ${_units}' produced no per-unit estimates, so every pin unit is counted as 30 s. The budget is then a guess and the guard below cannot refuse anything." >&2
+[ "${#_measure[@]}" -gt 0 ] && echo "MEASURE UNIT(S): ${!_measure[*]} have NO price - nothing in them has been measured in this clone, so no estimate is counted for them and none is invented (30 s is not used). Each runs to be measured and is not budgeted; the next plan prices its pins from the rows that run writes." >&2
 if [ -s "$_mesh_cost_file" ]; then
   _est["mesh"]="$(cat "$_mesh_cost_file")"
 else
@@ -358,16 +367,23 @@ _est_of() { printf '%s' "${_est[$1]:-30}"; }
 # visible before a run rather than after one.
 _max_u=0; _max_name=""
 for _u in $_seq; do
+  [ -n "${_measure[$_u]:-}" ] && continue       # a MEASURE unit has no estimate to be the heaviest, and is not budgeted
   _e="$(_est_of "$_u")"
   [ "$_e" -gt "$_max_u" ] && { _max_u="$_e"; _max_name="$_u"; }
 done
 _need=$(( _max_u + ${_est[mesh]:-0} ))
-if [ "$_budget" -lt "$_need" ]; then
+# A BUDGET THE CALLER SET IS NOT THIS SCRIPT'S TO RAISE. It was: STUDIO_GATE_BUDGET=35 came back as ~110 s, so an agent that had
+# sized the budget to the call window it actually had got a number it never asked for, ran past the window and lost the units it had
+# already paid for. The raise is for the DEFAULT only; an explicit budget is honoured and the script stops before a unit it cannot
+# reach, saying which one.
+if [ "$_budget" -lt "$_need" ] && [ -z "${STUDIO_GATE_BUDGET:-}" ]; then
   _old_budget="$_budget"
   _budget=$(( _need + _need / 10 ))
   echo "BUDGET RAISED from ${_old_budget} s to ${_budget} s: the heaviest unit is ${_max_name} at ~${_max_u} s and mesh is ~${_est[mesh]:-0} s, so a budget of ${_old_budget} s could not reach ${_max_name} in one invocation. A gate whose completion depends on how many times it was invoked is a gate that reports green on the second run over a unit the first one skipped." >&2
+elif [ "$_budget" -lt "$_need" ]; then
+  echo "BUDGET KEPT AT ${_budget} s (you set STUDIO_GATE_BUDGET, so it is not raised): the heaviest unit is ${_max_name} at ~${_max_u} s and mesh is ~${_est[mesh]:-0} s, so this invocation cannot reach ${_max_name}. It runs what fits, stops before the unit it cannot finish, and prints UNOBSERVED for the rest; run --gates again and it resumes there." >&2
 fi
-echo "BUDGET ${_budget} s; heaviest single unit ${_max_name} ~${_max_u} s; mesh ~${_est[mesh]:-0} s; the budget is sized to reach the heaviest unit in one invocation." >&2
+echo "BUDGET ${_budget} s; heaviest single unit ${_max_name} ~${_max_u} s; mesh ~${_est[mesh]:-0} s; $([ "$_budget" -ge "$_need" ] && echo 'the budget is sized to reach the heaviest unit in one invocation.' || echo "the budget CANNOT reach ${_max_name} in one invocation: this run stops before it and --gates resumes there.")" >&2
 # WHAT A UNIT EXECUTED IS PART OF ITS VERDICT. The state file holds one line per unit that ran: name, files, assertions. "rc=0 in
 # 0 s" was printed for a unit whose pins were all out of scope - a green line over work that never happened. The counts travel
 # with the unit, so the completion line can state what the set actually looked at, across every invocation and not just this one.
@@ -406,7 +422,9 @@ if [ "$MODE" != "push" ] && [ -n "$_seq" ]; then
     _fp_plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
   fi
   _estline=""
-  for _u in $_seq; do _estline="${_estline} ${_u}~$(_est_of "$_u")s"; done
+  for _u in $_seq; do
+    if [ -n "${_measure[$_u]:-}" ]; then _estline="${_estline} ${_u}~?s(MEASURE)"; else _estline="${_estline} ${_u}~$(_est_of "$_u")s"; fi
+  done
   if [ "${#PATHS[@]}" -gt 0 ]; then echo "PATHS NAMED (the commit carries only these): ${PATHS[*]}" >&2; fi
 echo "RE-CUT PATH: ${_raise} re-cut(s) this run; the path has only been seen to fire when that number is above zero." >&2
 echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates from measurement). Each runs in its own invocation; a unit that has already run on tree $(printf '%s' "$_ts" | cut -c1-8) is skipped." >&2
@@ -424,7 +442,9 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
     # the window cannot report its own verdict inside the window that runs it, so it is refused before it starts rather than
     # killed mid-way and reported as a red. Mesh has never been refused this way: 46 s against 82 s. It is a guard that has not
     # fired, which is a hypothesis - but the alternative is a rule that only exists for the units that happen to live in pins.py.
-    if [ -n "${_floor_kills[$_u]:-}" ]; then
+    if [ -n "${_measure[$_u]:-}" ]; then
+      echo "MEASURE unit ${_u}: NO PRICE. Nothing in it has been measured in this clone, so the 30 per cent rule has nothing to compare and it is not budgeted: it runs to BE measured, inside the ${PIN_BOUND}s pin bound. Each pin that returns writes its cost row, and the next plan prices it from that measurement instead of an unknown." >&2
+    elif [ -n "${_floor_kills[$_u]:-}" ]; then
       _fv="${_floor_kills[$_u]}"; _kk="${_fv%%|*}"; _rest="${_fv#*|}"; _pk="${_rest%%|*}"; _fa="${_rest#*|}"
       if [ "${_kk:-1}" -lt 2 ]; then
         echo "RE-MEASURE (not a refusal): unit ${_u} is priced by a FLOOR, not a measurement - ${_pk} was killed at ${_fa} s, and a floor is a lower bound. The 30 per cent rule has nothing to compare against it, so this unit runs: the pin is alone in it, the bound is ${PIN_BOUND}s, and what it measures replaces the floor." >&2
@@ -442,7 +462,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
     # A RE-MEASURE IS NOT BUDGETED. A floor unit is priced at its bound (100 s) against an 85 s budget, so the budget would stop the
     # sequence before the one unit that can turn the floor into a number - and stop it again on every rerun, forever. The budget is a
     # stopping heuristic, not a bound: what actually bounds this unit is PIN_BOUND.
-    [ -n "${_floor_kills[$_u]:-}" ] && _eb=0
+    { [ -n "${_floor_kills[$_u]:-}" ] || [ -n "${_measure[$_u]:-}" ]; } && _eb=0
     if [ $(( $(date +%s) - _t_gates_start + _eb )) -gt "$_budget" ]; then
       echo "GATE UNITS: ${_budget}s budget cannot hold unit ${_u} (~${_e} s) after $(( $(date +%s) - _t_gates_start ))s spent. Stopping here and keeping the units that ran; run --gates again - it resumes at ${_u}." >&2
       break
@@ -461,7 +481,11 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
     esac
     _took=$(( $(date +%s) - _t_u ))
     _load_u1="$(cut -d' ' -f1 /proc/loadavg 2>/dev/null || echo '?')"
-    _rep "unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s, load ${_load_u0} at start, ${_load_u1} at end, nproc $(nproc 2>/dev/null || echo '?'))"
+    if [ -n "${_measure[$_u]:-}" ]; then
+      _rep "unit ${_u}: rc=${_rc} ${_took}s (MEASURE unit: no estimate existed, this run is the measurement; load ${_load_u0} at start, ${_load_u1} at end, nproc $(nproc 2>/dev/null || echo '?'))"
+    else
+      _rep "unit ${_u}: rc=${_rc} ${_took}s (estimated ~${_e} s, load ${_load_u0} at start, ${_load_u1} at end, nproc $(nproc 2>/dev/null || echo '?'))"
+    fi
     _f="$(printf '%s\n' "$_o" | sed -n 's/.*ALL OK, \([0-9]*\) FILES.*/\1/p' | tail -1)"
     # THE ASSERTION COUNT IS NOT NEXT TO THE FILE COUNT. The line reads 'ALL OK, 3 FILES IN SCOPE, 21 SKIPPED BY SCOPE, 0 EXPECTED
     # RED, 12 ASSERTIONS EXECUTED, ...', so an extraction anchored on 'FILES, <n> ASSERTIONS' matches nothing and returns 0 - and a

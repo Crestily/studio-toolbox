@@ -416,7 +416,7 @@ def _cost_entries():
         if isinstance(v, dict):
             out[k] = dict(seconds=float(v.get('seconds') or 0.0), floor=bool(v.get('floor')), load=v.get('load'),
                           kills=int(v.get('kills') or 1), at=v.get('at'), lo=v.get('min'), hi=v.get('max'),
-                          n=int(v.get('n') or 0))
+                          n=int(v.get('n') or 0), remeasure_used=v.get('remeasure_used'))
         else:
             try:
                 out[k] = dict(seconds=float(v), floor=False, load=None, kills=0, at=None)
@@ -433,7 +433,8 @@ def _measured():
     is a 69 s number, and a table that cannot tell a sample from a cost prices its worst sample as its estimate - which is how another
     lane's plan read "core/test_formcheck1.py 69.00 s" for a pin whose measured cost is 30.0 s at n=3. A row needs two measurements to
     be a cost. Below that it falls through to the unmeasured path and is priced at the measure bound, in the same words as a pin that
-    has never run, and the print says which one it is."""
+    has never run, and the print says which one it is: ASSUMED, one sample times the box swing, never admitted to the ceiling.
+    A pin with NO row at all is not priced at all (see _unpriced)."""
     return {k: e['seconds'] for k, e in _cost_entries().items() if not e['floor'] and int(e.get('n') or 0) >= 2}
 
 
@@ -504,11 +505,12 @@ def _unit_worst(pins, est, sw):
     """
     worst = 0.0
     tot = 0.0
-    own = box = 0
+    own = box = unk = 0
     for q in pins:
         c = _cost(q)
         if c is None:
-            c = _measure_price()
+            unk += 1                          # NO PRICE TO MULTIPLY. Counted and named; never a fallback number (see _unpriced).
+            continue
         tot += c
         sp = _pin_spread(q)
         if sp is None:
@@ -519,7 +521,7 @@ def _unit_worst(pins, est, sw):
             own += 1
     if tot > 0 and est > 0:                  # keep the total the rest of the run talks about
         worst *= est / tot
-    return worst, own, box
+    return worst, own, box, unk
 
 
 def _worst_firm(pins, est, sw):
@@ -533,19 +535,24 @@ def _worst_firm(pins, est, sw):
     return w
 
 
-def _measure_price():
-    """WHAT AN UNMEASURED PIN IS PRICED AT FOR PLANNING: the measure bound, NOT the largest cost this clone has ever measured.
+def _unpriced(pins):
+    """THE PINS THIS CLONE HAS NO PRICE FOR: no measurement, no floor, and no explicit '@cost' claim in pins.txt.
 
-    THE FICTION THAT BLOCKED TWO AGENTS. An unmeasured pin was priced at the largest measured cost (44.51 s, formcheck1) and then
-    multiplied by every unmeasured pin in the set: ten new pins made unit 1 read 447 s against a 118 s window, and the gate refused
-    before running anything. Nothing had grown - the set was 139 s and every pin was within 1.7x of the number written beside it when
-    it was added. The estimate was not a snapshot of the box and it was not a measurement; it was ten copies of somebody else's cost.
+    A PRICE THAT HAS NEVER BEEN MEASURED MUST NOT BE A NUMBER (parent, 17:55). These were priced at
+    min(_fallback_cost(), _measure_bound()) - "the largest cost this clone has measured, capped at the measure bound" - and that is
+    worse than a constant because it MOVES: a unit's price depended on whatever else happened to be expensive that day, which is why
+    "28 s" on one clone and the 30 s bound read as two numbers when they were one mechanism. Nothing in the number was about the pin.
 
-    An unmeasured pin is priced at the bound it will be RUN under instead, which is the only number about it anybody actually knows.
-    The run measures it, the entry is written, and from then on the planner reads a measurement. An unknown is cheap to find out and
-    expensive to guess.
+    So it has NO price. It contributes to no sum, it is sorted last, and it never shares a unit with a priced pin. The MEASURE unit
+    that runs it IS the measurement, and the cost row that run writes is what the next plan reads - which is what makes a fresh clone
+    get cheaper instead of paying the same guess on every run.
     """
-    return min(_fallback_cost(), _measure_bound())
+    return [q for q in pins if _cost(q) is None and _floor_of(q) is None]
+
+
+def _measure_units(groups):
+    """THE UNITS THAT HOLD A PIN WITH NO PRICE. A MEASURE unit is priced by nothing, so nothing may refuse it on its estimate."""
+    return [k for k, g in enumerate(groups) if any(_cost(q) is None and _floor_of(q) is None for q in g)]
 
 
 def set_cost(pins):
@@ -596,7 +603,7 @@ def ceiling_check(pins):
     """
     _ceil = _ceiling()
     _admit = 0.8 * _ceil
-    _un = [q for q in pins if _cost(q) is None]
+    _un = _unpriced(pins)
     _fl = [q for q in pins if _floor_of(q) is not None]
     _meas = _measured()
     _known = [q for q in pins if q in _meas and _floor_of(q) is None]
@@ -605,8 +612,8 @@ def ceiling_check(pins):
     _adm = sum(_admission_cost(q) for q in _known)
     _elig = sum(1 for q in _known if int((_cost_entries().get(q) or {}).get('n') or 0) >= 3 and (_cost_entries().get(q) or {}).get('lo'))
     print('CEILING: the measured set is %.0f s of a %.0f s ceiling (admission limit %.0f s, 20 per cent margin); %d pin(s) priced, %d '
-          'unmeasured (priced at the %.0f s measure bound, not counted), %d floor(s) (not counted)'
-          % (_sum, _ceil, _admit, len(_known), len(_un), _measure_bound(), len(_fl)), flush=True)
+          'unpriced (NO price at all: no measurement, no floor, no "@cost" claim - not counted), %d floor(s) (not counted)'
+          % (_sum, _ceil, _admit, len(_known), len(_un), len(_fl)), flush=True)
     if _assumed:
         print('ASSUMED, NOT COUNTED: %d pin(s) have exactly one measurement, which is a sample of unknown bias and not a cost - they are '
               'priced for planning from that sample times the box swing and excluded from the admission sum: %s'
@@ -644,14 +651,9 @@ def print_costs(pins, top=8):
             continue
         c = _cost(q)
         if c is None:
-            _e1 = _cost_entries().get(q) or {}
-            _n1 = int(_e1.get('n') or 0)
-            if _n1 == 1 and not _e1.get('floor'):
-                rows.append((float(_measure_bound()), q,
-                             'ASSUMED, one measurement of %.1f s at load %s - a sample of unknown bias, not a cost (priced at the '
-                             '%.0f s measure bound)' % (float(_e1.get('seconds') or 0.0), _e1.get('load'), _measure_bound())))
-            else:
-                rows.append((float(_measure_bound()), q, 'UNMEASURED, priced at the %.0f s measure bound' % _measure_bound()))
+            rows.append((None, q, 'UNPRICED: never measured in this clone, no floor, and no "@cost" claim in %s - NO PRICE AT ALL '
+                                  '(not the %.0f s measure bound and not somebody else\'s largest cost). A MEASURE unit runs it and the '
+                                  'row that run writes is the price' % (SET_FILE, _measure_bound())))
             continue
         _e0 = _cost_entries().get(q) or {}
         if not _e0.get('floor') and int(_e0.get('n') or 0) < 2 and q not in _measured():
@@ -664,7 +666,7 @@ def print_costs(pins, top=8):
         if _m is not None:
             _ent = _cost_entries().get(q) or {}
             _rng = ' (range %s-%s s, load %s)' % (_ent.get('lo'), _ent.get('hi'), _ent.get('load'))
-        _note = _annotation_cost(q)
+        _note = _annotation_note(q)          # DISPLAY ONLY. The price path is _annotation_cost (an explicit '@cost' marker).
         # THE FLAG'S FLOOR IS THE BOX'S OWN SWING, not a round 1.5x. It compares a measurement against a number written beside
         # the pin at an unknown load, so a ratio below the swing is the instrument's own noise: "GROWN 2.0x" between 1x and a
         # 2.2-2.4x swing is a number that cannot mean anything, and it cost a chase tonight (check_face_csr, which had not grown
@@ -673,42 +675,77 @@ def print_costs(pins, top=8):
         _flag = (' GROWN %.1fx its note (the box swings %.2fx, so this is above the noise)' % (c / _note, _sw_flag)
                  if (_note and c > max(1.5, _sw_flag) * _note) else '')
         rows.append((c, q, '%.2f s%s, note %s%s' % (c, _rng, ('%.2f s' % _note) if _note else 'none', _flag)))
-    rows.sort(reverse=True)
+    # UNKNOWNS SORT LAST: a price that was never measured must not sit above a measurement (parent, 17:55).
+    rows.sort(key=lambda r: (r[0] is None, -(r[0] if r[0] is not None else 0.0)))
     print('COSTS, heaviest first (%d pins, %.0f s of measured cost):' % (len(rows), set_cost(pins)), flush=True)
     for c, q, d in rows[:top]:
-        print('  %8.2f  %-40s %s' % (c, q, d), flush=True)
+        print('  %8s  %-40s %s' % (('%.2f' % c) if c is not None else '?', q, d), flush=True)
     if len(rows) > top:
-        print('  ... %d more, %.1f s' % (len(rows) - top, sum(r[0] for r in rows[top:])), flush=True)
+        _restn = sum(1 for r in rows[top:] if r[0] is None)
+        print('  ... %d more, %.1f s%s' % (len(rows) - top, sum(r[0] or 0.0 for r in rows[top:]),
+                                           (' (%d with no price)' % _restn) if _restn else ''), flush=True)
 
 
-def _fallback_cost():
-    """What an unmeasured pin would be costed at if the measure bound did not cap it: the LARGEST cost this clone has measured.
-
-    A pin with no entry has never run in this clone, so nothing here measured it. The MEDIAN was used first, and it packed the three
-    seam phases (1 s each, unmeasured) into units the plan called 18 s that then ran 65 s: an estimate that is a fiction gets
-    multiplied by every item that shares the unit. The largest measured cost is the conservative direction - an unknown item is
-    treated as the most expensive thing this box has been seen to do - and the plan NAMES every unmeasured item so nobody reads the
-    number as a measurement. The run itself measures it and writes the entry, which is the 'rebuilt on demand' half of the rule.
-    """
-    v = sorted(_measured().values())
-    if not v:
-        return 1.0
-    return max(1.0, v[-1])
-
-
-def _annotation_cost(path):
-    """The number written beside a pin in pins.txt when it was added, e.g. '# 0.06 s: ...'. It is the only record of what the pin
-    cost when somebody last looked at it, which is what makes growth visible instead of remembered."""
+def _pin_comment(path):
+    """The comment written beside a pin in pins.txt, or None."""
     try:
         for line in open(os.path.join(ROOT, SET_FILE), encoding='utf-8'):
             body = line.split('#', 1)
             if body[0].strip() == path and len(body) > 1:
-                m = re.search(r'(\d+(?:\.\d+)?)\s*s\b', body[1])
-                if m:
-                    return float(m.group(1))
+                return body[1]
     except Exception:
         pass
     return None
+
+
+def _annotation_cost(path):
+    """THE ONLY ANNOTATION THAT MAY PRICE A PIN: an explicit '@cost 2.1s' marker beside it in pins.txt.
+
+    A HUMAN CLAIM IS ALLOWED TO BE A CLAIM; IT IS NOT ALLOWED TO BE INDISTINGUISHABLE FROM PROSE (parent, 17:56). This read the
+    FIRST '<n> s' anywhere in the comment, so a sentence about anything - "checked 11 cases in 2.1 s", "the 0.4 s path", a note that
+    3 s of setup were removed - became that pin's price, and nothing in the file told a claim about cost from prose that happened to
+    contain an s-number. The marker cannot be written by accident. Prose still reaches the table as a note (_annotation_note), so
+    growth stays visible; it just cannot price anything.
+    """
+    _c = _pin_comment(path)
+    if not _c:
+        return None
+    m = re.search(r'@cost\s+(\d+(?:\.\d+)?)\s*s\b', _c)
+    return float(m.group(1)) if m else None
+
+
+def _annotation_note(path):
+    """The number written in prose beside a pin in pins.txt when it was added, e.g. '# 0.06 s: ...'. DISPLAY ONLY: it never prices
+    anything (see _annotation_cost). It is what makes growth visible instead of remembered."""
+    _c = _pin_comment(path)
+    if not _c:
+        return None
+    m = re.search(r'(\d+(?:\.\d+)?)\s*s\b', _c)
+    return float(m.group(1)) if m else None
+
+
+def _remeasure_ok(pins):
+    """A LONE PIN WHOSE ESTIMATE ALONE EXCEEDS THE BOUND RUNS ONCE AS A RE-MEASURE, AND ONLY ONCE (parent, 17:59).
+
+    A single pin cannot be split by --of, and the refusal fires BEFORE the run that would replace the number - so a stale high
+    measurement taken on a loaded box froze the only number that could clear it (core/test_kinem1.py::a: 72.72 s at load 0.94, own
+    range 37.16-72.72, against a 100 s bound and a 1.45x swing). That is the placeholder-refuses-its-own-replacement shape: the gate
+    cannot measure what it refuses to run.
+
+    So it runs once, and the row that run writes carries remeasure_used = its new n. The next plan reads a fresh measurement, and if
+    that still exceeds the bound it REFUSES and names the pin over-bound: it does not re-measure a pin that will never clear, forever,
+    at 73 s a time. A kill is a fine outcome - exit 7 UNOBSERVED, a floor recorded, and the next plan refuses on a measurement.
+    """
+    if len(pins) != 1:
+        return None
+    q = pins[0]
+    e = _cost_entries().get(q) or {}
+    if not e or e.get('floor'):
+        return None
+    _n = int(e.get('n') or 0)
+    if e.get('remeasure_used') is not None and int(e['remeasure_used']) == _n:
+        return None
+    return q
 
 
 def _cost(path):
@@ -733,6 +770,7 @@ def _cost(path):
             return min(_measure_bound(), float(_e.get('seconds') or 0.0) * _swing()[0])
         except (TypeError, ValueError):
             return None
+    # ROUTE 3, AND IT MUST NAME ITSELF: only an explicit '@cost <n>s' marker beside the pin. Prose in pins.txt is a note, not a price.
     return _annotation_cost(path)
 
 
@@ -762,12 +800,11 @@ def split_plan(pins, of):
         if _f is not None:
             return float(_f['seconds'])
         _c = _cost(q)
-        return float(_c) if _c is not None else float(_measure_price())
-    unmeasured = [q for q in _rest if _cost(q) is None]
+        return float(_c) if _c is not None else 0.0    # floors only: an unpriced pin never reaches this price
+    unmeasured = _unpriced(_rest)
     heavy = sorted((q for q in _rest if _cost(q) is not None), key=lambda q: -_cost(q))
     groups = [[] for _ in range(max(1, of))]
     load = [0.0] * len(groups)
-    _has_unmeasured = set()
     _reserved = set()          # a unit that holds a floor takes nothing else: that unit is the re-measure
     for _i, _q in enumerate(_floored[:len(groups)]):
         groups[_i].append(_q); load[_i] += _res_price(_q); _reserved.add(_i)
@@ -778,31 +815,26 @@ def split_plan(pins, of):
         _f = [k for k in cands if k not in _reserved]
         return _f or list(cands)
 
+    # AN UNPRICED PIN CANNOT BE PACKED INTO A PRICED UNIT, AND CANNOT BE GIVEN A PRICE TO PACK WITH. Each one gets a MEASURE unit of
+    # its own while units remain - its run IS the measurement - and the priced pins keep at least one unit, so a fresh clone with
+    # twenty unknowns still packs its measured work. Overflow unknowns share the MEASURE units (the only units that may hold one): a
+    # kill there records a floor for each, the next plan gives each floor its own unit, and the run of that unit is the re-measure.
+    # What this costs is paid ONCE per clone: the row the run writes is what the next plan reads, so a fresh clone gets cheaper.
+    _keep = 1 if heavy else 0
+    _take = min(len(unmeasured), max(0, len(groups) - len(_reserved) - _keep))
+    _measure_idx = set()
+    for _q in unmeasured[:_take]:
+        _i = next(k for k in range(len(groups)) if k not in _reserved)
+        groups[_i].append(_q); _reserved.add(_i); _measure_idx.add(_i)
+    for _q in unmeasured[_take:]:
+        # OVERFLOW GOES TO THE MEASURE UNITS, spread evenly by item count, and NEVER to the unit the priced pins need: a fresh clone
+        # has more unknowns than units, and one unit holding sixty of them is a unit that dies at its bound and records sixty floors.
+        _cand = sorted(_measure_idx) or [k for k in range(len(groups)) if k not in _reserved] or list(range(len(groups)))
+        _i = min(_cand, key=lambda k: (len(groups[k]), k))
+        groups[_i].append(_q); _measure_idx.add(_i)
     for q in heavy:
         i = min(_free(range(len(groups))), key=lambda k: load[k])
         groups[i].append(q); load[i] += _cost(q)
-    _fb = _measure_price()
-    # A MEASURE PIN MAY NOT PUSH A UNIT OVER THE ADMISSION LIMIT. The unit the plan prices at 135 s is refused before it runs, so putting
-    # a 30 s unknown into a unit that already holds the 45 s formcheck pin does not make the gate safer - it makes it unpassable in a
-    # different way. Capacity is the same 30 per cent headroom the guard uses: a unit that holds a measure pin must still fit under
-    # 0.7 of the window WITH it priced at the measure bound.
-    # The SAME integer arithmetic the guard in commit.sh uses (`_window * 7 / 10`), because a capacity rule that admits a unit the guard
-    # then refuses is worse than no rule: 82.64 s rounds to a printed 83 against an integer limit of 82 and the gate refuses by a hair.
-    try:
-        _admit = int(float(os.environ.get('STUDIO_WINDOW', '118')) * 7 // 10)
-    except Exception:
-        _admit = 82
-    for q in sorted(unmeasured):
-        # AN UNMEASURED ITEM DOES NOT SHARE A UNIT WITH ANOTHER UNMEASURED ONE WHERE IT CAN BE HELPED. Two unknowns in one unit are two
-        # fictions added together, and the unit that the plan called 18 s then ran 65 s. Alone, the run measures it and the entry exists
-        # next time. What it is PRICED at is the measure bound, not the largest cost this clone ever measured: ten new pins priced at
-        # 44.51 s each made unit 1 read 447 s against a 118 s window and refused a gate whose real set was 139 s.
-        _all = _free(range(len(groups)))
-        _fits = [k for k in _all if load[k] + _fb <= _admit]
-        _cand = ([k for k in _fits if k not in _has_unmeasured] or _fits or
-                 [min(_all, key=lambda k: load[k])])
-        i = min(_cand, key=lambda k: load[k])
-        groups[i].append(q); load[i] += _fb; _has_unmeasured.add(i)
     return groups, load, unmeasured
 
 
@@ -1097,13 +1129,21 @@ def run_pin(rel):
                 load=max([r.get('load') or 0.0 for _ph, r in got] or [0.0]) or None)
 
 
+_FORCE_MEASURE = False
+
+
 def _run_cached(rel, expected_red):
     """run(rel), or the cached green record when scripts/pin_cache.py finds every input byte-identical. STUDIO_PIN_CACHE=off runs all.
 
     Never consulted for a pin named in expected_red.txt (a pin that is red on purpose must run, so ROT can still be seen), and a
     phase item is never cached (its verdict is a union over phases that this record cannot reproduce). Everything else that ran is
     stored only if pin_cache.store() accepts it; a refusal is printed with its reason and the pin keeps running every time."""
-    if os.environ.get('STUDIO_PIN_CACHE', 'on') == 'off' or expected_red or '::' in rel:
+    if _FORCE_MEASURE or os.environ.get('STUDIO_PIN_CACHE', 'on') == 'off' or expected_red or '::' in rel:
+        # A MEASURE OR RE-MEASURE UNIT MUST RUN, NOT READ A CACHED VERDICT. A cached pin returns 0.0 s and writes no cost row, so a
+        # MEASURE unit served from cache would leave the pin unpriced forever - the treadmill the parent refused - and a re-measure
+        # would re-verify the old number instead of taking a fresh sample.
+        if _FORCE_MEASURE:
+            print('%-34s RE-MEASURE: run, not read from cache, so the row it writes is a fresh sample' % rel, flush=True)
         return run(rel)
     e, why = pin_cache.lookup(rel)
     if e is not None:
@@ -1241,13 +1281,21 @@ def main(argv):
         pins = pins + [r for r in sorted(reg) if r not in pins]
         groups, load, unmeasured = split_plan(pins, of)
         if mode == 'plan':
+            _mu = set(_measure_units(groups))
             for k, g in enumerate(groups):
-                print('group %d/%d  %.0f s  %s' % (k + 1, len(groups), load[k], ', '.join(os.path.basename(q) for q in g)))
+                if k in _mu:
+                    print('group %d/%d  ? s  %s' % (k + 1, len(groups), ', '.join(os.path.basename(q) for q in g)))
+                    print('MEASURE unit %d  no price: %s - nothing here has ever been measured in this clone, so the unit is priced by '
+                          'nothing and cannot be packed with a priced pin. Its run IS the measurement: each pin that returns writes its '
+                          'cost row, and the next plan reads a number instead of an unknown.'
+                          % (k + 1, ', '.join(os.path.basename(q) for q in g)))
+                else:
+                    print('group %d/%d  %.0f s  %s' % (k + 1, len(groups), load[k], ', '.join(os.path.basename(q) for q in g)))
             if unmeasured:
-                print('NO MEASURED COST in this clone (%d): %s - priced at the %.0f s MEASURE BOUND each for planning only, NOT at the '
-                      'largest measured cost (%.1f s here, which is somebody else\'s pin); the run that touches them measures them and '
-                      'writes the entry' % (len(unmeasured), ', '.join(os.path.basename(q) for q in unmeasured),
-                                            _measure_price(), _fallback_cost()))
+                print('UNPRICED (%d): %s - no measurement, no floor and no explicit "@cost" claim in %s, so they have NO price: not the '
+                      '%.0f s measure bound, and not the largest cost this clone has measured (that number was somebody else\'s pin and it '
+                      'moved with whatever else was expensive that day). Each one is in a MEASURE unit whose run writes its row.'
+                      % (len(unmeasured), ', '.join(os.path.basename(q) for q in unmeasured), SET_FILE, _measure_bound()))
             _fl = [(k + 1, q, _floor_of(q)) for k, g in enumerate(groups) for q in g if _floor_of(q)]
             for _k, _q, _e in _fl:
                 print('FLOOR unit %d pin %s at_least %.0f load %s kills %d'
@@ -1268,7 +1316,11 @@ def main(argv):
             # fault as a refusal keyed to prose. Same arithmetic, same words, one place.
             _cap = 0.8 * float(os.environ.get('STUDIO_WINDOW', '118'))
             for _k, _g in enumerate(groups):
-                _w, _own, _boxn = _unit_worst(_g, load[_k], _sw)
+                if _k in _mu:
+                    print('MEASURE unit %d cannot be refused on an estimate: there is no estimate. It runs inside the %.0f s pin bound '
+                          'and the pins that return are priced by that run.' % (_k + 1, _bd))
+                    continue
+                _w, _own, _boxn, _unk = _unit_worst(_g, load[_k], _sw)
                 _fe = _floor_of(_g[0]) if len(_g) == 1 else None
                 if _fe is not None and int(_fe['kills']) < 2:
                     # --check RUNS a lone floored pin (the re-measure), so the plan must say that and not "refused": a plan that
@@ -1278,6 +1330,12 @@ def main(argv):
                 elif load[_k] > _cap:
                     print('REFUSED BY THE WINDOW: unit %d is estimated at ~%.0f s against the %.0f s inner window - --check refuses it '
                           'whatever its spread says' % (_k + 1, load[_k], _cap))
+                elif _w > _bd and _remeasure_ok(_g):
+                    print('RE-MEASURE: unit %d is the single pin %s, estimated at ~%.0f s with a worst case of %.0f s against a %.0f s '
+                          'bound. --check RUNS it once (cache bypassed, so the row it writes is a fresh sample with n incremented) and '
+                          'the next plan prices it from that measurement. If the fresh number still refuses, the next plan refuses for '
+                          'good and names it over-bound.'
+                          % (_k + 1, os.path.basename(_g[0]), load[_k], _w, _bd))
                 elif _w > _bd:
                     print('OVER THE BOUND: unit %d worst case %.0f s (%.0f s, %d pin(s) at their own measured spread, %d at the box '
                           'swing %.2fx) against a %.0f s bound - --check REFUSES this unit'
@@ -1288,7 +1346,9 @@ def main(argv):
                           % (_k + 1, _w, load[_k], _own, _boxn, _sw, _bd))
             _rc = ceiling_check(pins)
             print_costs(pins)
-            print('the set is %.0f s over %d pins; no single command window runs it, so the bound applies PER GROUP' % (sum(load), len(pins)))
+            print('the set is %.0f s over %d pins%s; no single command window runs it, so the bound applies PER GROUP'
+                  % (sum(load), len(pins),
+                     (' (%d pin(s) have no price at all and are not in that sum)' % len(unmeasured)) if unmeasured else ''))
             if _rc:
                 return _rc
             return 0
@@ -1297,8 +1357,16 @@ def main(argv):
         # fault before it costs a run, on the tool's own arithmetic, instead of after a kill that looks like a red. 30 per cent headroom
         # because the box swings 2.1x on the same binary (nproc 1, nineteen agents).
         _window = float(os.environ.get('STUDIO_WINDOW', '118'))
-        _est = load[grp - 1]
-        _guard = _est
+        _is_measure = (grp - 1) in set(_measure_units(groups))
+        if _is_measure:
+            globals()['_FORCE_MEASURE'] = True
+        _est = None if _is_measure else load[grp - 1]
+        _guard = 0.0 if _is_measure else _est
+        if _is_measure:
+            print('MEASURE UNIT %d of %d: %d pin(s), NO PRICE. Nothing in this unit has been measured in this clone, so there is no '
+                  'estimate to compare against the %.0f s window and no number for the bound guard to multiply. It RUNS, bounded by the '
+                  '%.0f s pin bound: each pin that returns writes its cost row, and the next plan prices it from that measurement.'
+                  % (grp, of, len(pins), _window, _bound()), file=sys.stderr, flush=True)
         _fl_here = [(q, _floor_of(q)) for q in pins if _floor_of(q)]
         if _fl_here:
             _q, _e = _fl_here[0]
@@ -1326,7 +1394,7 @@ def main(argv):
                   'cent held back), so it cannot report its own verdict inside the window that runs it whatever its spread says. '
                   'Split it.' % (grp, of, _est, _cap, _window), file=sys.stderr, flush=True)
             return 8
-        _worst, _own, _boxn = _unit_worst(pins, _est, _sw)
+        _worst, _own, _boxn, _unk = _unit_worst(pins, _est or 0.0, _sw)
         if _guard and _own:
             print('SPREAD: unit %d of %d worst case %.0f s - %d pin(s) at their OWN measured spread, %d at the box swing %.2fx'
                   % (grp, of, _worst, _own, _boxn, _sw), file=sys.stderr, flush=True)
@@ -1349,6 +1417,17 @@ def main(argv):
             print('MEASURING, NOT REFUSING: unit %d of %d worst case is %.0f s against a %.0f s bound only because of pin(s) with ONE '
                   'measurement (assumed, not a cost); the pins with two or more measurements fit (%.0f s). The unit runs and measures them.'
                   % (grp, of, _worst, _bd, _worst_firm(pins, _est, _sw)), file=sys.stderr, flush=True)
+        elif _guard and _worst > _bd and _remeasure_ok(pins):
+            # THE REFUSAL CANNOT PRECEDE THE ONLY RUN THAT COULD CLEAR IT (parent, 17:59). One pin, over the bound, with no fresh
+            # measurement on its row since the last grant: it RUNS once. The run is a fresh sample (the cache is bypassed), the row
+            # carries remeasure_used = its new n, and if the fresh number still refuses, the next plan refuses for good and says so.
+            globals()['_FORCE_MEASURE'] = True
+            print('RE-MEASURE (not a refusal): unit %d of %d is the single pin %s, estimated at ~%.0f s with a worst case of %.0f s '
+                  'against a %.0f s bound. A single pin cannot be split by --of and a refusal here would fire before the run that '
+                  'replaces the number, so it RUNS once, bounded by %.0f s: the row it writes is a fresh sample with n incremented, and '
+                  'the next plan prices it from that. If the fresh measurement still exceeds the bound the next plan REFUSES and names '
+                  'it over-bound - it does not re-measure twice. A kill here is exit 7 UNOBSERVED with a floor recorded, not a red.'
+                  % (grp, of, os.path.basename(pins[0]), _est, _worst, _bd, _bd), file=sys.stderr, flush=True)
         elif _guard and _worst > _bd:
             _solo = '  This unit is a SINGLE pin: --of cannot split it any further, so the pin itself has to be split (or run in a ' \
                     'window it fits) - it can never report a verdict inside one window at this cost.' if len(pins) == 1 else ''
@@ -1361,7 +1440,9 @@ def main(argv):
             _pop = []
             for _q in sorted(pins, key=lambda _x: -(_cost(_x) or 0.0)):
                 _c = _cost(_q)
-                _c = _measure_price() if _c is None else _c
+                if _c is None:
+                    _pop.append('%s NO PRICE (unpriced)' % os.path.basename(_q))
+                    continue
                 _sp = _pin_spread(_q)
                 _n = (_cost_entries().get(_q) or {}).get('n')
                 _pop.append('%s %.1f s (n %s, %s -> %.1f s)'
@@ -1379,7 +1460,11 @@ def main(argv):
         if _guard and _worst > 0.9 * _bd:
             print('NEAR THE BOUND: unit %d of %d worst case %.0f s (%.0f s x %.2fx) against a %.0f s bound - only just inside, so a bad '
                   'night kills it' % (grp, of, _worst, _est, _sw, _bd), file=sys.stderr, flush=True)
-        print('GROUP %d of %d: %d pins, ~%.0f s of a %.0f s window' % (grp, of, len(pins), _est, _window), flush=True)
+        if _is_measure:
+            print('GROUP %d of %d: MEASURE unit, %d pins, no price of any kind - it runs to be measured, inside the %.0f s pin bound'
+                  % (grp, of, len(pins), _bound()), flush=True)
+        else:
+            print('GROUP %d of %d: %d pins, ~%.0f s of a %.0f s window' % (grp, of, len(pins), _est, _window), flush=True)
     for p in sorted(reg):                       # a registered test is gated even when it is not in the pin set
         if p not in pins and not _grouped:      # (grouped runs already planned it into exactly one unit)
             pins.append(p)
@@ -1507,7 +1592,9 @@ def main(argv):
                 elif isinstance(_p, (int, float)):
                     _lo = min(_s, float(_p)); _hi = max(_s, float(_p))
                 _n = int(_p.get('n') or 0) + 1 if isinstance(_p, dict) and not _p.get('floor') else 1
-                _c[_k] = dict(seconds=_s, load=_load_avg(), min=_lo, max=_hi, n=_n)
+                # remeasure_used IS WRITTEN WITH EVERY SAMPLE: it is how the next plan knows this row carries a measurement taken
+                # AFTER the last re-measure grant, so a pin that will never clear cannot be re-measured on every run forever.
+                _c[_k] = dict(seconds=_s, load=_load_avg(), min=_lo, max=_hi, n=_n, remeasure_used=_n)
         json.dump(_c, open(_cf, 'w'), indent=1, sort_keys=True)
     except Exception:
         pass

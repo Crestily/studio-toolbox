@@ -2534,3 +2534,58 @@ Also: note-timeout now plans over phase items (a kill no longer floors a whole p
 
 ## 17:40 pins gate from a linked worktree: no cost was ever recorded (the "uncacheable gets no cost" report, checked)
 Report: the inspect lane ran 25 pins and .git/pin_costs.json still held 28 entries, so every unit stayed priced at the 30 s measure bound. Hypothesis given: an uncacheable pin gets no cost. CHECKED, NOT REPRODUCED in a normal clone: 12 pins are stored uncacheable in this clone's pin_cache.json and all 12 have a measured cost row (run_check records every green non-cached result; cacheability is not consulted). What DID reproduce: scripts/pin_cache.py built its path from root/.git, a FILE in a linked worktree, so pins.py --check died with NotADirectoryError inside pin_cache.store, an exception run_cached did not catch (it caught ValueError only), BEFORE the cost record was written. In a worktree no pin gets a cost, cacheable or not. Fixes: pin_cache uses `git rev-parse --absolute-git-dir` (as commit.sh and pins.py already do), and a store failure other than ValueError is printed (CACHE STORE FAILED) without taking the run or its cost. core/test_pin_worktree.py plants a real worktree: control 1 (both reverted) dies with NotADirectoryError rc=1 and writes no cost; control 2 (path reverted only) prints CACHE STORE FAILED and still records; fixed exits 0 with a cost row. UNVERIFIED: that the inspect lane's clone is a worktree (the mechanism fits the NotADirectoryError they reported; I did not see their clone). If their clone is NOT a worktree and its costs are still missing, this is not the cause and I need their pin_cache.json/pin_costs.json.
+
+## The unpriced pin, the MEASURE unit, and the single-pin re-measure (2026-12-05 18:00)
+
+**A price that was never measured is not a number.** Three routes could price a pin this clone has never run, and two of them were
+numbers that were never about the pin:
+
+- route 1, `min(_fallback_cost(), _measure_bound())` - "the largest cost this clone has measured, capped at 30 s". That is why "28 s"
+  on another clone and the 30 s bound read as two numbers: one mechanism, two hats. It is worse than a constant because it MOVES: a
+  unit's price depended on whatever else happened to be expensive that day. `_fallback_cost()` is deleted.
+- route 3, `_annotation_cost` read the FIRST `<n> s` anywhere in the pin's comment in pins.txt, so "checked 11 cases in 2.1 s" priced
+  the pin at 2.1 s and nothing distinguished a claim from prose. It now needs an explicit `@cost 2.1s` marker. Prose still reaches the
+  cost table as a note (and the GROWN flag), so growth stays visible; it cannot price anything.
+- route 2 is KEPT: one sample times the box swing, printed ASSUMED, excluded from the ceiling. It is a measurement of that pin with
+  wide error bars, which is a different thing from a number about somebody else's.
+
+An unpriced pin (`_unpriced()`: no measurement, no floor, no `@cost` claim) now has NO price. It is in no sum, it sorts last in the
+cost table as "?", and it never shares a unit with a priced pin. Each one gets a MEASURE unit of its own while units remain, the priced
+pins keep at least one unit, and overflow unknowns spread evenly across the MEASURE units. A MEASURE unit has no estimate, so nothing
+refuses it: its run IS the measurement.
+
+**The unknown ends at the run, which is the whole point.** Demonstrated on a fresh clone (`git clone --shared`, no
+`.git/pin_costs.json`): the plan put all 77 pins in 11 MEASURE units at 7 each with no number anywhere. `--check --group 3 --of 11`
+ran its 7 pins (green, 134 assertions) and wrote 7 cost rows with n=1. The next plan moved those 7 out of the MEASURE units into one
+priced unit (44 s of ASSUMED prices) and left the other 70 unpriced. The first run on a fresh clone is expensive and the second is
+cheaper - which is the property that was missing, not a nicer number.
+
+**A refusal cannot precede the only run that could clear it.** `--check --group 1 --of 11` was refusing core/test_kinem1.py::a
+alone: estimated 73 s, worst case 106 s (73 x the 1.45x box swing) against a 100 s bound. A single pin cannot be split by `--of`, so
+the gate could never run the one thing that would replace the number - the same shape as a placeholder refusing its own replacement.
+A lone pin over the bound now RUNS ONCE as a re-measure, with the cache bypassed so the row it writes is a fresh sample, and the row
+carries `remeasure_used = n`. The next plan reads a fresh measurement: if that still exceeds the bound it refuses and names the pin
+over-bound, it does not re-measure forever. Measured: ::a green in 67.70 s at load 1.2 (row 72.72 -> 67.70, n 10,
+remeasure_used 10), and the plan then admitted the unit at "NEAR THE BOUND ... only just inside". A kill is still exit 7 UNOBSERVED
+with a floor, not a red. No bound, window or ceiling was raised.
+
+**commit.sh no longer raises a budget you set.** `STUDIO_GATE_BUDGET=35` came back as ~110 s, because the raise for the default was
+applied to an explicit value too. A lane that set 35 had its instruction overridden without being told, so any packing or timing
+decision it made against 35 was made against a number the gate had already discarded. The raise is now for the default only; an
+explicit budget is honoured, printed, and the run stops before a unit it cannot reach.
+
+**Sizing, in the parent's words: the largest unit the box can actually admit, as a number.** In this clone the swing is 1.45x from 76
+pins measured more than once, the bound is 100 s, so a unit is safe only under 100 / 1.45 = **69 s of estimate**. The window guard is
+0.8 x 118 = 94 s, so the 69 s figure is the binding one. Both directions, welded together, because a reader who hears only one of them will trust the bound the
+wrong way: units estimated ~44 s ran 55-73 s at load 1.0 earlier tonight (up to 1.6x, estimate LOW), and in the full gate run on this
+tree at load ~1.00 units estimated 60 s ran 44-52 s (estimate HIGH). Neither is a code fault: the estimate is a cost at one load and the
+run pays the load it gets. The 69 s admission number does not depend on either direction - it is 100 s / 1.45, and the swing is the
+ratio between the slowest and fastest measurement of the SAME pin, not a statement about any one run. Calls per scope, measured: a 12-unit gate took 4 invocations and ~13 min; 24 units at ~45 s would take about 8
+invocations. A single invocation cannot finish this set: the tool's own call window is ~115 s and one unit is 60-75 s.
+
+**Found, not fixed (own stack, parent 17:59):** `_pin_spread()` reads keys 'min'/'max' out of `_cost_entries()`, which normalizes them
+to 'lo'/'hi', so it raises TypeError and returns None for every pin. The "own measured spread" half of every worst case has never
+fired; every unit's worst case is its estimate times the box swing. Fixing it by taking the raw max/min is wrong for the reason the
+parent gave (it encodes a busy box as the pin's spread, the fault that inflated this table 1.9-2.9x before), and the fix needs data
+this file does not store: the cost row keeps `min`/`max` and the load of the LAST sample only, so a load-filtered spread cannot be
+computed retroactively. The fix has to record (seconds, load) per sample first.
