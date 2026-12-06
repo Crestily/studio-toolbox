@@ -22,6 +22,7 @@ evidence is exactly how core/test_slab1_seam.py became invisible to this gate in
 The gate set is scripts/pins.txt, so a slow or environment-dependent test does not have to hold up every push; it is still
 run by --all and can be added to the set once it is fast and green.
 """
+import math
 import ast
 import json
 import os, re
@@ -820,7 +821,14 @@ def split_plan(pins, of):
     # twenty unknowns still packs its measured work. Overflow unknowns share the MEASURE units (the only units that may hold one): a
     # kill there records a floor for each, the next plan gives each floor its own unit, and the run of that unit is the re-measure.
     # What this costs is paid ONCE per clone: the row the run writes is what the next plan reads, so a fresh clone gets cheaper.
-    _keep = 1 if heavy else 0
+    # THE PRICED SET'S UNITS COME FIRST. A MEASURE unit is a unit the priced pins cannot use, so the number of them is capped by
+    # what is left once the priced pins have enough units to fit a window (sum of their costs against the admission limit). Without
+    # this an unknown takes a unit ahead of work that already has a price, and a clone with more unknowns than spare units plans
+    # priced units that are refused by the window and can never run: the gate stops without measuring anything.
+    _admit = 0.7 * float(os.environ.get('STUDIO_WINDOW', '118'))
+    _heavy_tot = sum(_cost(q) for q in heavy)
+    _need = max(1, int(math.ceil(_heavy_tot / _admit))) if heavy else 0
+    _keep = _need
     _take = min(len(unmeasured), max(0, len(groups) - len(_reserved) - _keep))
     _measure_idx = set()
     for _q in unmeasured[:_take]:
