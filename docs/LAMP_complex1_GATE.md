@@ -437,3 +437,37 @@ because arm2's shape changed, and base-arm2 clearance, which went from 0.848333 
 0.673387 mm measured on the previous body for the same reason base-shade does: the disc rim to shade lip pair is unchanged.
 Both remain window measurements. The certificate is the bound sweep over the whole box, whose margin on this body is
 0.000089 mm, and that is the claim a reader should take as the check.
+
+## 07:25 - the coverage pass: every row now says what it can and cannot certify
+
+Main's order: a sub-check that runs out of budget or straddles a bound reports UNCERTIFIED, never clean, and the gate shows the
+refused surface rather than leaving a reader to assume an open boundary came from somewhere else. Both are in the run now, and
+each row prints its own limit beside its number, so a reader cannot take a sampled figure for a certificate.
+
+**G4a is now UNCERTIFIED, and that is the substantive change.** It always read PASS on the minima over 6 poses per joint. A
+6-pose sample of a 115, 135 and 120 deg range is not a certificate of non-interpenetration, and this document already holds the
+counter-example: the 5-point lattice that read 12.6933 mm where refinement found 0.1213 mm, and the head-59.74 locus that was
+a crossing 0.006 deg wide. The row keeps its sampled minima (base-arm1 0.06206 mm at 0.0 deg, arm1-arm2 0.48351 mm at 108.0,
+arm2-shade 0.49040 mm at -6.0) and no longer claims they certify the joint box. A covering check on the adjacent pairs does not
+exist yet; the cheap version is the same bound recursion G4b uses, with the contact poses excluded by name.
+
+**G4b base-shade is CERTIFIED and this supersedes the OPEN line above.** The bound sweep finished: 12,867 nodes, 6,434
+bound-pruned, queue 0, 0 unresolved leaves, worst certified margin 0.000089 mm, computed on body 102123a2dfd0. All three
+non-adjacent pairs are now CERTIFIED on the body this run loaded (base-arm2 12.276658 mm at 15 nodes, arm1-shade 1.164961 mm at
+21 nodes). Read the margin honestly: 0.000089 mm is the certified margin, gap minus motion bound, at the closest certified cell,
+so the certificate is thin rather than comfortable, and it says bound < gap everywhere in the box, not that the clearance is
+large. The 0.673 mm window figure from 05:16 and the 0.000089 mm certificate are different claims about different sets.
+
+**G6b, refused surface, measured in the run that printed it.** The one boolean in this lane that loses surface is the round-bar
+seam fixture (`core/measure_seam_provenance.py`), not the shipped body: 365 pieces refused, 111 of them within 5 mm of an open
+edge, totalling 0.325504 mm2, and the mesh it leaves has 9 open boundary edges totalling 2.1114 mm. So the open boundary there
+is accounted for by the surface the pass refused, and not by a defect arriving from somewhere else. On the body the gate marches
+all four links read 0 open edges and 0.000000 mm, so no refused surface is hiding in the shipped mesh. The fixture is a test
+pair and the row says so: what it establishes is that a boolean which loses surface gets measured and named.
+
+**The rows that still certify less than their titles claim:** G4a (sampled, above), G5 (body-level blend uncertified), and G3
+(CARRIED, and both its integrals measure the same mesh, so it certifies the subtraction arithmetic rather than the shade). The
+verdict line is now computed from the rows rather than typed: `GATE VERDICT: CLOSED - not every row is green. PASS 7,
+UNCERTIFIED 1, OPEN 1, CARRIED 1. Rows that establish less than their title claims: G4a, G5`. G1 and G7 carry the honest note
+that they read a document and a log respectively, and G2 that closure of a link is silent about the assembly and about
+interference.
