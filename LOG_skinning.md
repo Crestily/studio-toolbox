@@ -3886,3 +3886,46 @@ sum would have refused it (a 660x-inflated residual is 1.6e-3). The two gates di
 LATENT DEFECT FOUND WHILE PINNING, NOT MINE TO FIX: bool1._bool2(..., retries=0) raises UnboundLocalError at the `LAST['retries'] = k + 1`
 line, because `k` only exists if the nudge loop ran. The default is 4, so it is latent, but any caller that asks for no nudges crashes
 instead of running the ladder. Reported to the parent; not touched.
+
+## 2026-12-05 17:24 - (b) THE CURVATURE-SCALING TEST: THE RESIDUAL IS ANGULAR, NOT CURVATURE. THE R^2/R_curvature SENTENCE IS WITHDRAWN
+scripts/hub_curvature_scaling.py, 5.9 s, load 0.55. Nominal R = 10 throughout. The realised radius is measured as the distance from
+the TRUE ball centre to the operator's zero set, with the true centre taken from the geometry rather than from the operator: the ball
+sits at distance R outside both operands, so for a cylinder of radius Rb against a plane it is at hypot = Rb + R and offset R from the
+plane, and the true section arc is EXACTLY radius R about it for every Rb. The exact answer does not move with Rb, so any movement in
+the realised radius is the operator and not the reference.
+
+CASE 1, the crease at 90 degrees (cylinder standing on a plane): realised radius 10.0000 for Rb = 40, 80, 160, 320 and for the flat
+control Rb = 1e6. Deviation from 10: 5.5e-13, 0.0, -4.0e-12, 4.0e-12, 6.1e-06 mm; circle-fit centre within 4e-5 mm of the true
+centre. There is NO curvature residual to scale in this case, which is corner1's own statement (the operator equals a rolling ball
+only at 90 degrees) reproduced as a measurement rather than quoted.
+
+CASE 2, the crease at a NON-90 degree angle on the same curved operand (plane tilted psi from horizontal, so the operator is in the
+regime it is documented not to be exact in). Deviation |P-C| - 10 over the arc, mm, and it is the SAME AT EVERY Rb:
+        psi 30            psi 45            psi 60
+  Rb  40  -1.1e-10 / +1.519  -1.6e-10 / +3.219  -1.8e-10 / +6.467
+  Rb  80  -2.0e-11 / +1.519  -3.6e-11 / +3.219  -4.9e-11 / +6.467
+  Rb 160  -7.2e-12 / +1.519  -1.1e-11 / +3.219  -1.0e-13 / +6.467
+  Rb 320  -3.4e-11 / +1.519  -1.2e-11 / +3.219  -1.0e-11 / +6.467
+AN EIGHT-FOLD CHANGE IN THE OPERAND'S RADIUS MOVES THE RESIDUAL BY LESS THAN 1e-10 mm, while the crease angle moves it from 1.5 to 3.2
+to 6.5 mm. Identical outputs across cases that should differ is a stronger signal than one wrong value: the operator is blind to the
+operand's curvature here and its error is a function of the ANGLE.
+WHAT THIS DOES AND DOES NOT SETTLE. It does not measure hub+arm (two curved operands, a 3D crease); it measures the mechanism the
+prediction names, in the configuration where that mechanism is isolated. It does not appear. So the sentence "on a CURVED operand the
+metric evaluated at P leaves a residual of order R^2/R_curvature" is WITHDRAWN HERE, in place, with this reason: a curved operand
+contributes no residual that scales with its radius, and the residual that is there belongs to the angle. What is left of the claim,
+and it is now the whole of it: the operator equals a rolling ball at 90 degrees and departs from one as the crease leaves 90, on planes
+and on curved operands alike. The hub+arm figure 10.975 mm (+9.75 per cent) stays UNRESOLVED and is not quoted as verified anywhere;
+it is now more likely an angle effect than a curvature one, which is a hypothesis and not a reading, and the shared reference solid the
+chair lane is building is what will settle it.
+TWO INSTRUMENT ERRORS FOUND BY THE FLAT CONTROL AND FIXED BEFORE ANY NUMBER ABOVE WAS BELIEVED, recorded because both produced
+confident wrong tables first: the cylinder field was written positive INSIDE (so the operator was filleting a convex crease and the
+"true" centre sat inside the solid), and the arc sweep was not filtered to points inside both fillet bands, so the bisection found the
+operand surface instead of the fillet and reported deviations of +19 mm that were nothing of the kind.
+
+## 2026-12-05 17:35 - PUSH NOTE: REBASED ON A MOVED BASE
+The gate that covers this commit ran on a tree whose base was 936a1f6. By the time the queue cleared, origin/main had moved to
+fb66b70 ("log: done-record fix, what its test covers and does not"), which touches LOG_toolbox.md only - one file, five lines
+added, nothing in this commit's scope (scripts/hub_arm_ref_check.py, scripts/hub_curvature_scaling.py, scripts/pins.txt,
+LOG_skinning.md). Rebased onto it rather than re-gating the same content against a base whose new commit this work does not touch;
+the rebase is on a moved base, and what moved is that one log file. The two renders/form1 PNGs were stashed for the rebase and
+restored dirty afterwards, unchanged, as they are gate outputs and not anyone's change.
