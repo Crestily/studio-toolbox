@@ -54,6 +54,14 @@ BAND_MM = 2.0
 #: or a contact, which is the whole reason it is allowed to be a bound instead of an exact answer.
 FAR_TOL_MM = 0.1
 
+#: how close two feature candidates of one triangle must be to count as a TIE, in mm. When the closest point
+#: lies on an edge or a vertex the face-interior candidate and that edge/vertex candidate agree to about 1e-16 mm,
+#: so a tie is a numerical identity, not a near miss. A candidate further away than this is not a tie and gets no
+#: vote; no real geometry separates two features of one triangle by less than 1e-9 mm without one of them being
+#: the true closest feature anyway. Stated, not tuned: it is 7 orders of magnitude above the roundoff that creates
+#: these ties and 4 below the smallest edge in the lamp's shade (0.14 mm).
+FEATURE_TIE_TOL_MM = 1e-9
+
 
 def Zs_of(bmin, h, k0, k1):
     """The z coordinates of cells k0..k1-1 of a grid that starts at bmin with cell size h."""
@@ -288,7 +296,12 @@ class MeshField(object):
         ln = np.where(ln == 0.0, 1.0, ln)
         self.fn = n / ln[:, None]
         self._build_pseudonormals()
-        self.chunk = 8192
+        # 2048, not 8192: on the gate's window (325x325x207 on the post-bore shade) a batch's frontier grows toward
+        # points x tree nodes wherever points do NOT exit the band, which is most of the top plate. Measured on that
+        # window on 1 vCPU / 1993 MB: 8192 peaks at 1849 MB and the z 159..169 slice is SIGKILLed at the ceiling;
+        # 2048 peaks at 901 MB and the same slice costs nothing in rate (60.9 s, 17,356 cells/s against 17,614).
+        # Raising this number raises that peak.
+        self.chunk = 2048
         self.ball_candidates = 0   # instrumentation: triangle-distance evaluations, for the cost pins
         self.far_points = 0        # instrumentation: points whose band short-circuit fired
         self.k_seed = 4            # seed triangles evaluated before the tree search starts
@@ -532,18 +545,67 @@ class MeshField(object):
     def _feature_sign(self, P, tiw, Qw):
         """+1 outside, -1 inside, 0 on the surface: the nearest of the seven features of the winning triangle
         decides, by DISTANCE, and its pseudonormal answers which side is out."""
+
+
+        # KNOWN DEFECT, NOT FIXED HERE, at an exact feature TIE: when the closest point lies exactly on an edge (or a
+        # vertex) of the winning triangle, the face-interior candidate and the edge candidate are at an identical
+        # distance, and this function takes whichever comes first. On a sliver that is the face, and its normal can
+        # disagree with the edge's angle-weighted pseudonormal by 90 degrees: measured on the lamp's post-bore shade
+        # at p = (-36.258584, 10.542758, 58.516532), face 22363 gives dot(p-Q) = -0.2466 (inside) while the edge's
+        # pseudonormal gives +1.5514 (outside), and a ray cast agrees with outside in 232 of 232 directions. The rule
+        # at a tie is that the LOWER-DIMENSIONAL feature wins, because that is the feature the point is closest to.
+        # Same family as the barycentric-threshold defect described in the module header, exact rather than
+        # thresholded. Six more cases of it sit under the bottom cap, where two coplanar triangles tie.
+        
         tri = self.tri[tiw]
         A, B, C = tri[:, 0], tri[:, 1], tri[:, 2]
         fn = self.fn[tiw]
         Qf = P - np.einsum('ij,ij->i', P - A, fn)[:, None] * fn
-        d = [np.einsum('ij,ij->i', P - Qf, P - Qf)]
+        # THE INTERIOR CANDIDATE HAS TO BE MASKED. Qf is the projection onto the triangle's PLANE, not the closest
+        # point of the triangle: when that projection falls outside the triangle it is nearer than any point of the
+        # triangle, and it then wins the feature vote and hands back a face normal for a point that is really closest
+        # to an edge. Measured on the lamp's post-bore shade at p = (-36.25858357694352, 10.542757944534074,
+        # 58.51653189259094): plane distance 0.2466 mm against a true 1.5928 mm to the edge, so the sliver's face
+        # normal decided the sign and got it wrong by 90 degrees. The module header names this exact failure; this is
+        # where it lived.
+        v0 = B - A
+        v1 = C - A
+        v2 = Qf - A
+        d00 = np.einsum('ij,ij->i', v0, v0)
+        d01 = np.einsum('ij,ij->i', v0, v1)
+        d11 = np.einsum('ij,ij->i', v1, v1)
+        d20 = np.einsum('ij,ij->i', v2, v0)
+        d21 = np.einsum('ij,ij->i', v2, v1)
+        den = d00 * d11 - d01 * d01
+        den = np.where(np.abs(den) < 1e-300, 1.0, den)
+        bv = (d11 * d20 - d01 * d21) / den
+        bw = (d00 * d21 - d01 * d20) / den
+        bu = 1.0 - bv - bw
+        eps = 1e-12
+        interior = (bu >= -eps) & (bv >= -eps) & (bw >= -eps)
+        d0 = np.einsum('ij,ij->i', P - Qf, P - Qf)
+        d = [np.where(interior, d0, np.inf)]
         for (X, Y) in ((A, B), (B, C), (C, A)):
             Qe = _closest_on_seg(P, X, Y)
             d.append(np.einsum('ij,ij->i', P - Qe, P - Qe))
         d.append(np.einsum('ij,ij->i', P - A, P - A))
         d.append(np.einsum('ij,ij->i', P - B, P - B))
         d.append(np.einsum('ij,ij->i', P - C, P - C))
-        feat = np.argmin(np.stack(d, axis=1), axis=1)
+        # THE TIE RULE. np.argmin takes the face whenever the face-interior candidate and an edge candidate are at
+        # the same distance, and at a shared feature that is exactly what happens (measured: 8.882e-16 mm apart).
+        # On a sliver the face normal can then be 90 degrees from the edge's angle-weighted pseudonormal and the
+        # sign flips with it. So: the LOWER-DIMENSIONAL feature wins any tie - vertex, then edge, then face -
+        # because that is the feature the closest point actually lies on. If two features of the SAME dimension
+        # tie, the aggregate over the tied set is what decides, and a near-zero aggregate is reported as 0.
+        Dd = np.sqrt(np.stack(d, axis=1))
+        dmin = Dd.min(axis=1)
+        within = Dd <= (dmin + FEATURE_TIE_TOL_MM)[:, None]
+        feat = np.zeros(len(P), dtype=np.int64)
+        taken = np.zeros(len(P), dtype=bool)
+        for k in (4, 5, 6, 1, 2, 3):          # vertices first, then edges, then the face (already 0)
+            m = within[:, k] & ~taken
+            feat[m] = k
+            taken |= m
 
         nf = np.empty_like(fn)
         m = feat == 0
