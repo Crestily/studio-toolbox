@@ -3,7 +3,7 @@
   blend(A, B, r, h, policy='refuse') -> V, F, info
       A, B: solids as fields f(P)->signed distance (negative inside) with .bmin/.bmax, or a list of fields (their union).
             mesh_field(V, F, h) turns a closed mesh into such a field.
-      r: requested blend radius (m). The junction is located (points where both fields are within a band of zero),
+      r: requested blend radius (mm). The junction is located (points where both fields are within a band of zero),
          the local feature size is MEASURED there (thickness of each solid along its inward normal, min over both
          solids and over the junction), and r is compared with CAP_FRACTION * feature size (0.5).
          policy='refuse'  r above the cap raises BlendRefused naming r, the cap, the feature size and where.
@@ -17,6 +17,9 @@
   mesh_report(V, F) -> dict(components, nonmanifold_edges, boundary_edges, volume)
   pappus_arc_volume(r, R, theta): analytic added volume of a 90 deg concave fillet of radius r running as a circular arc
       of radius R (measured to the wall the fillet leans on) over theta radians.
+ALL LENGTHS IN THIS MODULE ARE MILLIMETRES. A unit that is only in a docstring is not a unit, so it is stated here
+once: r, h, the measured feature size, the cap and every number in a refusal are millimetres, and the strings say mm.
+
 Honest limits: fields must be close to signed distance near the junction; thickness is measured along the normal, so a
 solid that is thin only in an oblique direction is over-estimated; the cap is global (the minimum over the junction),
 not a per-point radius field.
@@ -233,7 +236,7 @@ def blend(A, B, r, h, policy='refuse', coarse=4, slabs=1):
                                'solid at the junction, at %s)' % (r, cap, CAP_FRACTION, fs['lfs_min'], np.round(fs['where'], 4).tolist()))
         r, info['capped'] = cap, True
     if r < MIN_CELLS * h:
-        raise BlendRefused('radius %.4g m is %.2f cells at h=%.4g: the grid cannot carry a fillet under %.1f cells' % (r, r / h, h, MIN_CELLS))
+        raise BlendRefused('radius %.4g mm is %.2f cells at h=%.4g: the grid cannot carry a fillet under %.1f cells' % (r, r / h, h, MIN_CELLS))
     info['curve'] = curve_check(A, B, r, h)
     info['r'] = float(r)
     a, b = _union(A), _union(B)
@@ -325,7 +328,7 @@ def pappus_arc_volume(r, R, theta):
 
 def masked_pop(V, F, curve_pts, h, thr=25.0, bands_cells=(0, 1, 2, 3, 5, 8, 12), kind='any', window=None):
     """Crease population by distance from the intersection curve (curve_pts, e.g. from curve_radii). Reports, per band in cells and
-    metres: creases over thr, edges, and the fraction of ALL window edges that fall in the band, so a metric over a window states
+    millimetres: creases over thr, edges, and the fraction of ALL window edges that fall in the band, so a metric over a window states
     how much of its population belongs to the feature under test. window = optional mask(mid) to restrict the population."""
     from scipy.spatial import cKDTree
     ang, mid = edge_dihedrals(V, F)
@@ -336,7 +339,7 @@ def masked_pop(V, F, curve_pts, h, thr=25.0, bands_cells=(0, 1, 2, 3, 5, 8, 12),
     rows = []
     for lo, hi in zip(bands_cells[:-1], bands_cells[1:]):
         b = (d >= lo) & (d < hi)
-        rows.append(dict(cells=(lo, hi), metres=(lo * h, hi * h), creases=int((hit & b).sum()), edges=int(b.sum()), frac_of_population=float(b.mean())))
+        rows.append(dict(cells=(lo, hi), millimetres=(lo * h, hi * h), creases=int((hit & b).sum()), edges=int(b.sum()), frac_of_population=float(b.mean())))
     out = dict(bands=rows, beyond_creases=int((hit & (d >= bands_cells[-1])).sum()), beyond_edges=int((d >= bands_cells[-1]).sum()), total_creases=int(hit.sum()), total_edges=int(len(ang)))
     near = d < 3
     out['creases_within_3_cells'] = int((hit & near).sum()); out['edges_within_3_cells'] = int(near.sum())
