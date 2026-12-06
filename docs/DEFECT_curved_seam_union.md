@@ -1,6 +1,6 @@
 # DEFECT: a cylinder unioned onto a curved surface leaves the seam open
 
-Status: OPEN. Fixture: `core/test_union_curved_seam.py` (RED today, and it is meant to be red until this is fixed).
+Status: OPEN (the seam). The retry-ladder defect found beside it is fixed, see below. Fixture: `core/test_union_curved_seam.py` (RED today, and it is meant to be red until this is fixed).
 
 ## What failed
 
@@ -52,6 +52,22 @@ split measures is unchanged, so all four retries reproduce the same degeneracy a
 to arrive where it started. The ladder is right for a tie that depends on where the body sits in the world; it is a no-op
 for a degeneracy that depends only on the operands' relative position, which is this one. It should not be counted as a
 repair attempt for this class.
+
+### Defect 2 is FIXED (05:39, core/bool1.py)
+
+Two changes, both about not claiming work that cannot be done:
+
+- **The common nudge is measured, not assumed.** It is still attempted once, because a weld or a rounding decision can depend
+  on absolute position, but the margin is recomputed on the retried result. When it comes back the same to the last digit the
+  line says so and the UN-NUDGED result is what returns. Before this the retried result was returned as if it were a repair,
+  which moved the caller's geometry by 2.5e-5 m for nothing.
+- **The retry ladder stops when a new cutter offset reproduces the same margin to the last digit**, and prints how far the
+  margin actually moved across the attempts. Measured on the fixture: four attempts before, three now, and the third stops
+  with the margin (1.429967e-12) and the movement stated. Before this the log printed "attempt 4 of 4" for a direction that
+  could not change the outcome.
+
+Regression check: the full gate on the body of record (102123a2dfd0) is unchanged, every row identical, verdict CLOSED. A
+clean union never enters either branch, which is why the numbers cannot move.
 
 ## A dead end, recorded so the next attempt does not repeat it
 

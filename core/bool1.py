@@ -2216,17 +2216,35 @@ def _bool_once(A, B, op, tol=None, wmult=1.0, _nudged=False):
     # absolute position decide. (Not a claim of translation invariance: a claim that a degenerate configuration always resolves the same.)
     if _defects((V, F)) and not _nudged:
         m = split_margins(A, B, (V, F))
-        LAST['split_min_margin'] = float(m.min()) if len(m) else None
-        if len(m) and m.min() < MARGIN_TOL:
+        m0 = float(m.min()) if len(m) else None
+        LAST['split_min_margin'] = m0
+        if m0 is not None and m0 < MARGIN_TOL:
             eps = NUDGE_OFF_GRID * _scale(A, B)
             d_ = np.array([0.3141592, 0.5773502, -0.7547096]); d_ /= np.linalg.norm(d_)
-            print('bool1.%s: degenerate split (min margin %.2e < %.0e); nudge off grid %.2e m and re-run' % (op, m.min(), MARGIN_TOL, eps),
-                  file=__import__('sys').stderr)
-            LAST['nudge_off_grid'] = eps
+            # THIS NUDGE MOVES BOTH OPERANDS, SO IT CANNOT CHANGE A RELATIVE MARGIN (main, 05:38). The split margin is a function of
+            # where the two operands sit relative to each other; adding the same vector to both leaves every relative distance
+            # unchanged, so the retry is arithmetically incapable of changing what it was invoked to change. It is still attempted
+            # once, because a weld or a rounding decision may depend on absolute position, but the outcome is MEASURED: if the margin
+            # comes back identical, the retry did nothing, one line says so, and the un-nudged result is what is returned. A repair
+            # attempt that cannot change the outcome must not be counted as one, and must not move the caller's geometry.
             A2 = (A[0] + eps * d_, A[1]); B2 = (B[0] + eps * d_, B[1])
             r2 = _bool_once(A2, B2, op, tol, wmult, _nudged=True)
+            m2 = split_margins(A2, B2, r2)
+            m2v = float(m2.min()) if len(m2) else None
             LAST['nudge_off_grid'] = eps
-            return r2[0] - eps * d_ + _org, r2[1]
+            LAST['nudge_changed_margin'] = bool(m2v is not None and m2v != m0)
+            if not QUIET_RETRY:
+                if LAST['nudge_changed_margin']:
+                    print('bool1.%s: degenerate split (min margin %.6e < %.0e); a common nudge off grid %.2e m moved the margin to %.6e'
+                          % (op, m0, MARGIN_TOL, eps, m2v), file=__import__('sys').stderr)
+                else:
+                    print('bool1.%s: degenerate split (min margin %.6e < %.0e). The only repair this branch performs is a COMMON '
+                          'translation of both operands, which cannot change a relative margin, and the retry came back with the same '
+                          'margin bit-identically (%.6e): no repair was made and the defect stands. NOT counted as an attempt.'
+                          % (op, m0, MARGIN_TOL, float('nan') if m2v is None else m2v), file=__import__('sys').stderr)
+            if LAST['nudge_changed_margin']:
+                return r2[0] - eps * d_ + _org, r2[1]
+            return V + _org, F
     return V + _org, F
 
 
@@ -2829,6 +2847,7 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
     # in the offset, exact as a derivative, and available on a result that has no volume. The denominator is the larger OPERAND,
     # which is a real volume because both operands are validated closed.
     _flux0 = LAST.get('flux')
+    _last_m = None
     _vbasis = max(abs(volume(_asmesh(A))), abs(volume(_asmesh(B)))) or 1.0
     for k in range(retries):
         off = rng.normal(size=3); off = off / np.linalg.norm(off) * 1e-5 * sc * (k + 1)
@@ -2840,6 +2859,19 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
                   % (op, k + 1, retries, u[0], u[1], u[2], np.linalg.norm(off), 1e-5 * (k + 1)),
                   file=__import__('sys').stderr)
         r = _bool_once(A, (Bm[0] + off, Bm[1]), op, tol)
+        _m_now = LAST.get('split_min_margin')
+        if (_m_now is not None and _last_m is not None and _m_now == _last_m and not LAST.get('nudge_changed_margin', False)):
+            # THE SAME MARGIN FROM A DIFFERENT DIRECTION IS NOT A NEW ATTEMPT. The margin did not move when the cutter moved, so it does
+            # not depend on the cutter's position at all: every further direction explores the configuration already measured, and a log
+            # line saying "attempt 3 of 4" for it would claim work that cannot be done. Stop and say so.
+            if not QUIET_RETRY:
+                print('bool1.%s: attempt %d reproduced the degenerate split margin %.6e to the last digit with a different cutter offset '
+                      '(the margin moved by %.1e relative across the attempts so far), so a further direction cannot change the outcome; '
+                      'the remaining %d attempt(s) are not run' % (op, k + 1, _m_now, abs(_m_now - _last_m) / max(abs(_m_now), 1e-300),
+                                                                   retries - k - 1), file=__import__('sys').stderr)
+            LAST['ladder_stopped_early'] = int(k + 1)
+            break
+        _last_m = _m_now
         _cr = check(r) if len(r[1]) else None
         d = (_cr['boundary_edges'] + _cr['nonmanifold_edges'] + _cr['flipped_edges']) if _cr else 0
         # A NUDGE THAT COSTS MORE VOLUME THAN THE ENGINE PROMISES IS NOT ACCEPTED. OUTPUT_TOL_VOL was applied to every re-weld
