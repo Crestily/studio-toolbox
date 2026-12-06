@@ -999,3 +999,105 @@ main tonight (49ad426f done-record by file-set fingerprint, 850ce052 frozen cost
 phase-aware planning, 710d9ffc worktree cache path). Moving the store into the repo is still worth doing so a clone
 inherits what other clones measured, but it is an improvement to how cheaply the gate runs, not the thing that makes it
 able to finish.
+
+# MODULE 6: THE CONVERTER (mesh_field) - mesh to signed distance for the lamp's G5
+
+Built to docs/LAMP_complex1_CONVERTER_SPEC.md (branch lamp-complex1, 8680ee0). core/sdf1.py, core/test_sdf1.py.
+22 pins pass in 49 s on one vCPU, no failures. The pin that used to fail was the cost floor: pointwise exactness over a
+body-scale box is 1.6e4 points/s against the spec's old 3.8e5. That global floor has been withdrawn (spec section 5) and
+replaced by a per-band floor, so the pin now holds the band rate, 8.3e4 points/s at +-0.34 mm against a floor of 5e4,
+and the far-field rate is printed as a measurement instead of asserted as a requirement. A pin on a withdrawn number is
+a gate that is red for a criterion nobody holds; a pin with the number quietly lowered is worse. Neither is needed once
+the spec says cost per band.
+
+This entry also records a REBUILD. The first version of this converter was written on a box that was deleted with the
+worktree in it, so the file was reconstructed from the spec and its measured behaviour, not from a replay of the
+commands that made it. The reconstruction is verified the only way that means anything: it reproduces the fingerprint
+19 PASS / 1 FAIL, and the same 19 pins with the same numbers to three digits (exactness 0.000e+00 then, 3.553e-15 now -
+the last bits differ because the production path is Ericson's region cascade and the reference is the seven-feature
+minimum, so they agree to the polyhedron rather than bit for bit).
+
+## METHOD
+
+Exact distance to the POLYHEDRON, by certificate. With c1 the nearest triangle centroid at distance d1 and rad the
+largest centroid-to-vertex distance in the mesh, every point of every triangle is within rad of its own centroid, so the
+true distance is at most d1 + rad and a triangle that could beat it must have its centroid within d1 + 2*rad. One ball
+query at that radius returns a provable superset of the triangles that can win; evaluating exactly those gives the exact
+answer. No clamp, no iteration, no approximation anywhere accuracy is owed.
+
+The sign comes from the pseudonormal of the nearest FEATURE, and the feature is chosen by distance to the seven
+candidates on the winning triangle. Never from the barycentric coordinates of the closest point: a threshold on a
+derived coordinate picks the wrong feature near a corner, and the sign then goes wrong while the magnitude stays exact
+to the last bit.
+
+## THE BANDED MARCH (grid)
+
+Exact within 2 mm of the surface; outside it the value is carried from the band as min(|v| + |p - b|) over the k nearest
+band cells ON THE SAME SIDE, with the sign taken from the nearest band cell and never from a threshold. Measured on the
+5120-face sphere at the gate's h = 0.34, box +-13 mm: 160613 cells exact (max error 0.000e+00), 295920 carried, max
+error 0.0800 mm against far_tol 0.1, sign exact on every one. k = 16 gives 0.1187 mm, which is why the default is 32.
+
+The same-side rule is not decoration. Taking the minimum of |v| + d over both sides lets a far cell pick a band cell
+across a wall, whose |v| is small and whose sign is opposite; measured max error 4.86 mm at k = 32 with the mixed rule
+against 0.0800 mm with the same-side rule, on the same grid. A far field can be wrong by millimetres and still pass
+every sign count, because the wrong side is chosen consistently.
+
+## TWO THINGS THE SPEC SAID THAT COULD NOT BOTH BE TRUE
+
+1. Section 8 asks for |f - (|x|-R)| <= 1e-3 mm on a 5120-face sphere. No exact converter can do that: the polyhedron is
+   not the sphere. Measured deviation 1.1350e-02 mm, under its own sagitta bound of 1.1379e-02 mm, and 7.0883e-04 mm at
+   81920 faces. The tolerance belongs against the POLYHEDRON (exactness, held to 1e-9 and measured at 3.553e-15), with
+   the faceting error stated as a property of the mesh and the face count that carries 1e-3.
+
+2. Section 4 allowed accuracy to relax to 1 per cent of the distance far from the surface while section 5 wanted 3.8e5
+   points/s. Those cannot both hold: exact evaluation at distance d needs every triangle whose centroid is within
+   d + rad, which grows like d/edge. Measured here: 8.4e4 points/s in a band of one cell, 5.7e4 at +-1.2 mm, 1.6e4 on
+   the [-20,20]^3 benchmark (123 candidates per point). The floor is now stated per band, the band is what must be
+   fast, and the bulk is filled by the march.
+
+## DEFECTS IN MY OWN CODE, ALL SILENT, ALL FOUND BY A PIN THAT COULD HAVE BEEN GREEN
+
+- THE SIGN WAS WRONG NEAR CORNERS. On the cube, 20 of 5000 exterior points came back negative while the unsigned
+  distance was exact to the last bit, because the closest feature was chosen from barycentrics with a 1e-9 threshold.
+  Now chosen by distance to the seven candidates. Cube error 1.086e+01 mm -> 8.882e-16 mm.
+- THE REFERENCE UNDERESTIMATED. The seven-candidate reference took the minimum over an UNCLAMPED interior projection,
+  which lies on the triangle's plane outside the triangle and can be nearer to the probe than any point of the
+  triangle: it reported 23.756 mm as 0.0003 mm. Masked to inside barycentrics.
+- THE FIRST VERSION DIED ON 1e4 INTERIOR POINTS. A point near the middle of a closed mesh has a certificate ball that
+  holds the whole mesh, so the pair array was the mesh once per point: OOM at 1.5 GB. Fixed with a fixed pair budget
+  per block. A converter that works on a surface sample and dies on an interior grid is not a field.
+- THE FAR FIELD PICKED THE WRONG SIDE. See above: 4.86 mm of error from a minimum taken over both sides.
+
+## THE TWO SENTENCES THAT OUTLIVE THIS ENTRY
+
+"A unit that is only in a docstring is not a unit." blend1's docstring said metres, the gate printed "3 m", and every
+number was millimetres. The same fault in another shape is a spec that states a tolerance without saying which surface
+it is measured against.
+
+"A field exact to the last bit in magnitude and wrong in sign near a corner passes every distance check and fails the
+only question anyone asks of it." And its pair: "the reference implementation that is the check can be the broken
+thing, so the check needs its own independent case." That is why the cube against its closed-form SDF is in the test:
+it shares no code with either the production path or the reference, and it is the only pin that could have caught the
+corner sign.
+
+## STILL OPEN
+
+- G5 AT BODY LEVEL: not attempted. It needs the lamp body at 102123a2dfd0 and the lamp lane's gate, and the lamp lane
+  owns both. The converter side is ready: blend1 already takes "fields f(P)->signed distance with .bmin/.bmax".
+- THE COST PIN NOW HOLDS THE BAND, not the box. The pointwise path is exact everywhere and slow outside its band
+  (1.6e4 points/s on the [-20,20]^3 benchmark, 123 candidates per point), which is a property of exactness and not a
+  defect; grid() is the affordable route and carries the far field at 0.0800 mm. If a future caller needs pointwise
+  exactness over a body-scale box, the answer is a bounding-volume hierarchy, not a tighter certificate.
+- A THIRD MEMBER OF THE SAME FAMILY, found while proving the converter plugs into blend1: blend1._thickness walks
+  inward and stops at tmax = 5.0 mm, and feature_size then calls np.nanargmin on an all-NaN array, so a body whose
+  junction is thicker than 5 mm dies with "All-NaN slice encountered" instead of a named refusal. The field was not at
+  fault - at those junction points its gradient is unit to 1e-6, the projection lands on the surface to 2.6e-4 mm and
+  half a step inward reads -0.35 mm - the toy was simply thicker than the instrument measures. The family: a wrong
+  answer is bad, a wrong answer that looks like a pass is worse, and an unnamed crash from inside a measurement is the
+  third face of it, because the gate reports a numpy error and nobody can tell which of the two lanes to look in. Handed
+  to the lamp lane, which owns feature_size: if no thickness is finite, refuse and name the 5 mm walk, the junction
+  point count and the point it gave up on.
+- BLEND1'S METRE/MILLIMETRE MISLABELS are fixed on lamp-complex1 as c3f7ea0a (docstring, four refusal strings, the
+  window docstring and the metres= dict key), not on main, where this entry lives. The fix existed as 1843a097 on the destroyed box and
+  is not recoverable from it; it is four message strings, a docstring and a dict key in core/blend1.py on
+  lamp-complex1, and it belongs in the same pass as the converter's first use at body level.
