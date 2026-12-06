@@ -1243,6 +1243,26 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                 # MEASURED WHICH CONSTRAINT IT STANDS IN FOR. Do not narrow it again without a body where this test fails and the
                 # narrowing does not.
                 _clause = 'key' if _k in _newk else ('directed_edge' if any(_de in _newdir for _de in _ds) else None)
+                if _clause == 'directed_edge' and DEGENERATE_PARTNER_CANNOT_VETO:
+                    # A PARTNER WITH NO AREA CANNOT HOLD AN EDGE (main, 06:27). Measured on the curved-seam fixture: the patch that
+                    # closes the hole, (657,402,774) at 3.928e-02 mm2, was refused because a piece already added in this pass held one
+                    # of its directed edges - and that piece, (774,400,402), measures 2.002e-14 mm2: three nearly collinear points. The
+                    # clause exists to stop a doubled face, and a piece whose area is below the weld tolerance's own square is not a
+                    # face. Its directed edges leave the veto sets (the piece itself stays in the body, untouched) and the piece is
+                    # judged again. This is conditioned on the partner, never on narrowing the clause: the record in this function says
+                    # narrowing it cost 954 boundary edges on the perm-test operand and 26 on the spiral stair.
+                    for _de in _ds:
+                        _mm1 = _newdirsrc.get(_de)
+                        if _mm1 is None: continue
+                        _pt1 = np.asarray(_mm1[1], np.int64)
+                        _pa1 = 0.5 * float(np.linalg.norm(np.cross(V[_pt1[1]] - V[_pt1[0]], V[_pt1[2]] - V[_pt1[0]])))
+                        if _pa1 <= max(1e-12, tol * tol):
+                            for _i4 in range(3):
+                                _dd = (int(_mm1[1][_i4]), int(_mm1[1][(_i4 + 1) % 3]))
+                                _newdir.discard(_dd); _newdirsrc.pop(_dd, None)
+                            FIX_LAST.setdefault('degenerate_partners', []).append(
+                                dict(piece=tuple(int(x) for x in _mm1[1]), area=_pa1, refused=tuple(int(x) for x in tr), edge=_de))
+                    _clause = 'key' if _k in _newk else ('directed_edge' if any(_de in _newdir for _de in _ds) else None)
                 if _clause is not None:
                     if SUB_WTOL_RESIDUE_CANNOT_VETO and _clause == 'directed_edge':
                         if _residue_cannot_veto(tr, V, tol, dict(newk=_newk, newdir=_newdir, newsrc=_newsrc,
@@ -2992,6 +3012,13 @@ RETRIANGULATE_REFUSED_PAIR = False  # 2026-12-05 7:20 AM: a piece refused by the
                                    # perm and takes that operand from 4 boundary edges to 814, because the vetoing sliver is 2000 times
                                    # smaller and does not sit beside the refused piece. The refusal is still topological, the piece is
                                    # still valid, and the veto belongs to the sliver-height rule (shape 2), not here. See LOG 7:20 AM.
+DEGENERATE_PARTNER_CANNOT_VETO = False  # 2026-12-06 6:41 AM. RULE: the dupe_directed_edge clause may only be held against a piece
+                                      # by a partner that IS a face. A partner whose own area is at or below the weld tolerance squared is three
+                                      # nearly collinear points; it leaves the veto sets and the refused piece is judged again. Measured on the
+                                      # curved-seam fixture: both failing cases go from 9 boundary edges to SOLID, 0 boundary. BUT measured the same hour on the
+                                      # perm-test operand: order (1,2,0) step 2 went 20 -> 1215 open edges and order (1,0,2) grew a non-manifold
+                                      # edge, so the rule as stated trades one body's seam for another's. OFF until a condition that separates
+                                      # them is measured. The measurement is in docs/DEFECT_curved_seam_union.md.
 RECORD_DUPE_GEOMETRY = False      # 2026-12-05 6:08 AM: DIAGNOSTIC. Records the refused piece's coordinates, the piece it matched
                                   # and the face it came from, in the pass frame at the moment of the refusal. Off by default.
 REFUSE_UNCOVERED_COMMIT = False   # 2026-12-05 6:00 AM: a pass that would commit a body with a face uncovered and unexempted returns

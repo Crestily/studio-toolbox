@@ -134,3 +134,51 @@ patch was reverted, not kept: it changed the kernel without changing the result.
 
 A shape change that costs a redesign is an engine defect, not a constraint on the design. The test for it is a fixture made
 of the failing configuration plus the controls that pass, so the fixture proves it can tell the difference.
+
+## The refusal is a degenerate partner; removing its veto closes this seam and wrecks another body
+
+Measured 06:41-06:45 on lamp-complex1 a00c6de6, box 1 vCPU, loadavg 0.65. Instrument: `core/measure_seam_provenance.py`
+and `core/measure_seam_figure.py`.
+
+**The mechanism, measured in the pass frame** (shift `org = np.minimum(A.min(0), B.min(0))` = (-14.0, 15.5, -14.0) mm, so the
+earlier comparison against `LAST['origin']` was measuring the shift and not the pieces):
+
+- the patch that would close the hole: `(657, 402, 774)`, 3.928e-02 mm2
+- the piece that refused it: `(774, 400, 402)`, 2.002e-14 mm2 - three nearly collinear points, not a face
+- they share the directed edge `(402, 774)`, and that is the whole of the refusal
+
+So the surface is PRODUCED by `_split_pieces`, classified correctly, and then dropped by the T-junction pass's
+`dupe_directed_edge` clause, because a piece that is not a face already holds one of its directed edges.
+
+**The rule tried** (`DEGENERATE_PARTNER_CANNOT_VETO`, off by default): a partner whose own area is at or below `tol^2` may not
+hold a directed edge against a piece. Its directed edges leave the veto sets, the partner itself stays in the body untouched,
+and the piece is judged again. It is conditioned on the partner, never on narrowing the clause - narrowing the clause is
+recorded above as costing 954 boundary edges on the perm-test operand.
+
+| body | flag OFF | flag ON |
+| --- | --- | --- |
+| `(knuckle u tube) u round bar` | REFUSED, 9 boundary edges | **SOLID, 0 boundary, 0 non-manifold** |
+| `pin u knuckle u tube u ROUND bar u head pin` | REFUSED, 9 boundary edges | **SOLID, 0 boundary, 0 non-manifold** |
+| the two controls in the same fixture | PASS | PASS |
+| spiral stair tread vs newel (`test_bool1_tangent`) | 4 open half-edges remain | identical, same lines |
+
+The perm operand (`test_bool1_perm`), open edges at step 1 | step 2, six orders:
+
+| order | OFF | ON |
+| --- | --- | --- |
+| (0, 1, 2) | 7 \| 20 | 7 \| 20 |
+| (0, 2, 1) | 16 \| 14 | 16 \| 14 |
+| (1, 0, 2) | 4 \| 20 | 25 \| 17, and a non-manifold edge and a flipped face appear |
+| (1, 2, 0) | 12 \| 20 | 12 \| **1215** |
+| (2, 0, 1) | 24 \| 11 | 24 \| 11 |
+| (2, 1, 0) | 0 \| 19 | 0 \| 19 |
+
+**Verdict: the rule as stated trades one body's seam for another's, so it ships OFF.** A rule that closes the fixture and
+takes one order from 20 open edges to 1215 is not a fix, and a measurement on the body that motivated it would have called it
+one. What the next attempt needs is a condition that separates the two cases, and the candidates are measurable here: on the
+perm operand the degenerate partner may be holding the edge on behalf of a fan that a real piece also holds, or the refused
+piece may itself be a sliver. The next rule to measure: require the refused piece's area to exceed the partner's by a large
+factor (here 2e11) *and* the partner's three vertices to be collinear within `tol`, then re-run all three bodies in the table.
+
+The rule this produces, for the catalogue: a fix measured only on the body that motivated it is not measured. The fixture
+that closes is evidence that the mechanism is understood; the second body is what decides whether the rule is allowed.
