@@ -9,4 +9,4 @@
 # When you delete a line because the test went green, add the path to scripts/pins.txt in the same commit, or it leaves the gate.
 #
 # path | the commit that made it red | the reason in one sentence | who owns making it green
-core/test_skin1_false_centre.py | 1aff3ff | the centre solve closes to a fixed point that touches neither operand, so a 28 mm depth error near a wall-side tangency is returned as if it were a distance; the fix makes the closure test verify both tangencies and count the case | skinning lane | 2026-12-07
+core/test_skin1_false_centre.py | 1ec0e34 | the centre solve closes to a fixed point that touches neither operand, so a 28 mm depth error near a wall-side tangency is returned as if it were a distance; the fix makes the closure test verify both tangencies and count the case | skinning lane | 2026-12-07
