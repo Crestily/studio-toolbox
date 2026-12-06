@@ -183,3 +183,29 @@ This is PARTIAL. The queue is not empty, so it is not a certificate and G4b stay
 The 168-pose 1 deg grid (13:48-13:50) is the only clean scan of the fix. The 0.5 deg scan (4896 poses) and a
 narrowed 1575-pose retry were both killed by the 115 s call limit before printing. So "the fix clears across the
 joint box" rests on the 1 deg grid, not on a fine grid, and that stays stated until a chunked scan lands.
+
+## 19:41-19:58 window: box quiet, base-shade pushed, still not closed
+
+Box `modal`, 1 core, load printed at the start and end of every unit: 0.00 at 19:41:53 (start of window),
+0.72-1.05 through the gate run and the recursion units, never above 1.2.
+
+Full gate pass at 19:48:19-19:48:53 (34 s): G1 PASS, G2 PASS, G6 PASS, G4a PASS, G7 PASS, G8 PASS,
+G4b OPEN, G5 OPEN, G3 CARRIED. VERDICT CLOSED, so still no interval.
+
+base-shade on the R72 body, resumed from the 140-node checkpoint at 0.003 deg:
+
+| nodes | bound-pruned | unresolved leaves | queue | worst certified margin |
+|---|---|---|---|---|
+| 180 | 78 | 0 | 25 | 2.914 mm |
+| 300 | 139 | 0 | 23 | 0.255 mm |
+| 420 | 199 | 0 | 23 | 0.255 mm |
+| 580 | 280 | 0 | 21 | 0.029 mm |
+| 660 | 319 | 0 | 23 | 0.029 mm |
+
+Reading: it converges rather than exploding - no unresolved leaf in 660 nodes, and the certified margin
+falls as cells shrink because it is closing in on the true minimum gap, now 0.029 mm at
+base 113.96 / elbow 134.98 / head 60.03. The queue hovers at 21-23: of every 80 nodes about 40 prune and
+40 split, so the sweep is balanced, not stuck. It needs more box time, not a body change and not a range cut.
+
+The R72 body's real base-shade clearance is therefore about 0.03 mm, not the 0.5 mm the R80->R72 commit
+message claims - that figure was a lattice number, and this is the same lesson as 12.6933 mm then 0.1213 mm.
