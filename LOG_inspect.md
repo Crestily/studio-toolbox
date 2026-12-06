@@ -487,3 +487,17 @@ about their GLB and I was wrong to leave the impression it might: what it says i
 and the real spec table do not describe the same body, which is consistent with the lane's own finding that the table is not
 shipped beside the manifest. The eight joint cells in the table (column_travel, seat_swivel, swivel0-4, roll0) name nodes that
 this export does not have.
+
+### Why a one-file branch could not be gated, and why the sizing work matters
+The pinfix-envaware branch (10cb54ad, tools/studio_inspect/test_contract.py only, from origin/main 6a728001) had to be pushed
+with plain git on a non-main scratch branch, because commit.sh --push refused it for having no stamp and the stamp could not be
+earned in that clone: the scope was ONE file, so the whole pin set became a single unit, and the planner refused it before it
+ran - "unit 1 of 1 is estimated at ~167 s against the 94 s inner window (118 s outer, 20 per cent held back), so it cannot
+report its own verdict inside the window that runs it whatever its spread says. Split it." Mesh had already gone green in 48 s
+at load 1.57.
+That refusal is correct and it is the reason the toolbox lane's sizing work matters: when a change touches one file, the plan
+has nothing to split, so a scope-limited push cannot be gated at all on a box that cannot give a unit a window longer than the
+call. Either the unit can be priced and scheduled inside one window, or every single-file fix needs a hand-made push.
+Timing taken at load 1.57 to 1.27 (another lane running), one core. No gate should have been started at that load - the stop
+line is 1.2 - and the numbers above are recorded with the load so nobody reads them as a quiet-box cost.
+Also: plain git is for non-main scratch branches only. Never for main.
