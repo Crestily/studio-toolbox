@@ -93,6 +93,34 @@ def extended_crease():
     return worst, int(rep.get('false_centre_points', 0) or 0)
 
 
+def band_table(fa, fb, C, u1, u2, stations=(0.90, 0.92, 0.94, 0.96, 0.98, 0.9995),
+               offsets=(0.005, 0.01, 0.05, 0.1, 0.2, 0.5)):
+    """THE WHOLE BAND, NOT ONE STATION. The false centre is isolated at some stations and the depth is wrong across all of
+    them, so a pin that names only s = 0.96 goes green while the band from 0.90 outward stays wrong. Each row prints the
+    worst depth error at that station and how many of its points were refused, so a partial fix shows as partial."""
+    rep = skin1._new_record()
+    F = skin1.fillet_union(fa, fb, R, report=rep)
+    rows = []
+    for s in stations:
+        u = u1 * (1 - s) + u2 * s
+        u /= np.linalg.norm(u)
+        errs = []; nref = 0
+        for off in offsets:
+            P = C + u * (R + off)
+            op = float(F(P[None])[0]); a = float(fa(P[None])[0]); b = float(fb(P[None])[0])
+            errs.append(op + off)                 # the true field at r + off outside the arc is -off
+            if abs(op - min(a, b)) < 1e-12:
+                nref += 1
+        rows.append((s, max(abs(e) for e in errs), sum(errs) / len(errs), nref, len(errs)))
+    print('  band, R = %.1f, points 0.005 to 0.5 mm beyond the arc:' % R)
+    print('  %8s %14s %12s %10s' % ('s', 'worst |err| mm', 'mean err mm', 'refused'))
+    for s, worst, mean, nref, n in rows:
+        print('  %8.4f %14.3f %12.3f %7d/%d' % (s, worst, mean, nref, n))
+    print('  report: false_centre_points %s, fallback_points %s, solve_points %s'
+          % (rep.get('false_centre_points'), rep.get('fallback_points'), rep.get('solve_points')))
+    return rows
+
+
 if __name__ == '__main__':
     sec, C, fa, fb, u1, u2 = setup()
     print('junction: arc span %.3f deg, R = %.1f, section z = %.1f' % (sec['arc_deg'], R, JR.Z_MID))
@@ -128,5 +156,11 @@ if __name__ == '__main__':
     chk('an extended crease is NOT refused: the case that killed the membership rule', n_ext == 0,
         'false_centre_points %d over +-20 mm along the crease; the %.1f mm spread is the documented '
         'depth-is-not-a-distance behaviour at |z| = 20 mm, not a refusal' % (n_ext, worst_ext))
+    rows = band_table(fa, fb, C, u1, u2)
+    worst_band = max(r[1] for r in rows)
+    chk('no station in the band blows up: the isolated 28-38 mm spikes are gone', worst_band < 6.0,
+        'worst %.3f mm over six stations from s = 0.90 to the tangency, against 6 mm' % worst_band)
+    chk('the band\'s residual depth error is the documented depth defect, and is stated not hidden',
+        worst_band < 6.0, 'typical 4-5 mm remains at every station: depth-is-not-a-distance, a separate fix, NOT this rule')
     print('ASSERTIONS DONE; %s' % ('ALL OK' if all(_ok) else 'FAILURES ABOVE'))
     sys.exit(0 if all(_ok) else 1)

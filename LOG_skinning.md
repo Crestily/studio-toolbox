@@ -4085,3 +4085,27 @@ COST, MEASURED BEFORE THE RULE WENT IN, and the honest number is not zero: on a 
 them solving, the call takes 0.004 s with the two-start rule against 0.002 s with the pre-rule skin1. THE BLEND'S SOLVE COST DOUBLES,
 because it is two solves. In absolute terms it is +2 ms per 4000 points; in relative terms it is 2x, and the rule is not free. It buys
 the refusal of a 28 mm depth error for a cost of one extra solve per solving point.
+
+## 2026-12-05 17:57 - THE BAND, NOT ONE STATION: THE RULE KILLS THE SPIKES AND LEAVES THE DEPTH ERROR, AND THE PIN NOW SAYS SO
+The chair lane mapped the whole band and corrected the size of this defect, so the pin was re-stated to match rather than to the one
+station I had been reading. Its numbers, now measured here at R = 10 with my own instrument, points 0.005 to 0.5 mm beyond the arc:
+     s      worst |err| mm   mean err mm   refused
+   0.9000        4.788         -0.698        3/6
+   0.9200        4.642         -0.668        3/6
+   0.9400        4.501         -0.635        5/6
+   0.9600        4.364         -0.610        5/6
+   0.9800        4.231         -0.585        5/6
+   0.9995        4.106         -0.563        5/6
+report: false_centre_points 23, fallback_points 25, solve_points 34.
+WHAT THE TWO-START RULE BUYS: the isolated 28-38 mm spikes are GONE. The worst station is 4.788 mm, against 28.14 at s = 0.96 before it.
+WHAT IT DOES NOT BUY, stated plainly because a partial fix that reads as a full one is worse than no fix: THE TYPICAL 4-5 mm DEPTH ERROR
+REMAINS AT EVERY STATION IN THE BAND. That is not the false centre and not this rule's to fix - it is the documented
+depth-is-not-a-distance behaviour of the centre form inside the crease, the same thing that shows as -4.98 mm at |z| = 20 on an extended
+crease, and its fix is the truncated-plane distance the chair lane's harness holds. So the sentence is: the surface is right everywhere,
+the spikes are gone, and the band's depth is still wrong by 4-5 mm until the truncated-plane work lands.
+THE PIN NOW COVERS THE BAND AND PRINTS IT: six stations from s = 0.90 to the tangency, the worst error and the refused count at each, a
+check that no station exceeds 6 mm, and a second check whose whole job is to state that the 4-5 mm residual is the depth defect and not
+this rule. A partial fix shows as partial in the table rather than reading as green.
+CORRECTION TO EARLIER WORDING IN THIS LOG: "half a millimetre" and "the last half millimetre of the arc" understate the band - it runs
+from about s = 0.90, roughly 0.9 mm of arc length at R = 10, about 5 degrees. And "28 mm" is an ISOLATED station, not the typical error;
+the typical error in that band is 4-5 mm. Both phrases came from the main agent and both are withdrawn here.
