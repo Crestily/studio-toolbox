@@ -1238,7 +1238,8 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                     _a0 = np.asarray(_tr, np.int64)
                     _ar0 = 0.5 * float(np.linalg.norm(np.cross(V[_a0[1]] - V[_a0[0]], V[_a0[2]] - V[_a0[0]])))
                     if _ar0 <= max(1e-12, tol * tol):
-                        FIX_LAST.setdefault('degenerate_pieces_not_added', []).append(dict(piece=tuple(int(x) for x in _tr), area=_ar0))
+                        FIX_LAST.setdefault('degenerate_pieces_not_added', []).append(dict(piece=tuple(int(x) for x in _tr), area=_ar0,
+                            xyz=V[np.asarray(_tr, np.int64)].tolist(), face=tuple(int(x) for x in F[f])))
                     else:
                         _keep_tris.append(_tr)
                 tris = _keep_tris
