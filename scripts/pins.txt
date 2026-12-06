@@ -150,3 +150,11 @@ core/test_bool1_nudge_gate.py  # 0.4 s: NOT MINE - the boolean lane's, pushed at
                                # scripts/check_pins_coverage.py red on origin and stopped every gate run in the repo. Registered here
                                # by the trim lane to unblock the gate, measured 10/10 green at 0.37 s. If it is that lane's pin to
                                # place, this line is where it goes; the file's own claims are that lane's to keep true.
+core/test_fastdist1.py  # 0.3 s: fastdist1's prefiltered exact distance equals kinem1.mesh_distance to 1e-9 from a crossing
+                        # out to 500 mm apart, and a cull tightened by half DISAGREES - so the equality is a check, not luck.
+                        # It is an engine change under every other lamp check, which is why it gets its own pin.
+core/test_contactfind1.py  # 0.7 s: the finder finds a planted contact, reports a POSITIVE floor where the bound only
+                           # flagged a cell, and the four falsifications bite: a 5 mm surrogate bias with bias_mm=0 MISSES the
+                           # contact, a displaced surrogate needs the exact polish, an unsound cheap skip loses the contact,
+                           # and a minimiser with no budget reports the cell centre. Chunked/resumed calls reproduce the
+                           # one-shot answer. Closed-form distances only.

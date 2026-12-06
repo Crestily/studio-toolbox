@@ -1,0 +1,46 @@
+{
+ "when": "2026-12-06T04:48:48",
+ "coarse_deg": 30.0,
+ "box": {
+  "base": [
+   0.0,
+   115.0
+  ],
+  "elbow": [
+   0.0,
+   135.0
+  ],
+  "head": [
+   -30.0,
+   90.0
+  ]
+ },
+ "pairs": [
+  {
+   "pair": "base-shade",
+   "done": true,
+   "contacts": [
+    {
+     "q": {
+      "j_base": 66.12902399999999,
+      "j_elbow": 135.0,
+      "j_head": 59.9
+     },
+     "d_ex": 0.03299865084591859,
+     "d_sur": 0.03299865084591859,
+     "cls": "NEAR",
+     "band": {
+      "j_base": 61.440000000000005,
+      "j_elbow": 0.0,
+      "j_head": 0.0
+     },
+     "evals": 1
+    }
+   ],
+   "flagged": 1,
+   "skipped": 0,
+   "evals_sur": 260,
+   "evals_ex": 1
+  }
+ ]
+}
