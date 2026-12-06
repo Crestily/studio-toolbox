@@ -593,3 +593,39 @@ And the verdict now names the box: 'BOX modal nproc 1 x86_64 AMD EPYC 9655 96-Co
 of the machine as well as of the tree - this pin is green here and NOT RUN on the kernel lane's box - and a number whose machine is
 unrecorded gets read later as a property of the code. Same gap as the cost store, which records the moment and never the machine.
 Pinned by core/test_pin_notrun.py (14 assertions), including the end-to-end chain through run_pin and the verdict word itself.
+
+### The NOT RUN arm, once, and the pins that need it
+test_jointpin.py got the NOT RUN treatment and tools/studio_inspect/test_selfcontained.py, which has the same dependency, went
+red instead - so the arm was a branch one pin happened to carry, not a thing the toolchain offers. It is now scripts/notrun.py:
+a pin asks `notrun.missing('renderer')` (or a capability it registers with notrun.probe) and, when the answer is a reason, calls
+`notrun.not_run(reason, what)` for the exit code and the two printed lines. One exit code (6), one prefix, one wording.
+The rule the module exists to enforce: it answers AVAILABILITY only - a package that imports, a binary that exists - never whether
+the thing worked. That is what keeps NOT RUN hard to reach. The standing proof is STUDIO_CHROME=/bin/false: the binary exists, so
+the probe says present, the pin runs, and it goes red on its own evidence (test_jointpin.py: rc 1, not_run empty, observed
+tonight). A probe that tried the work would turn a broken box into a box that "could not run", which is the hiding place this
+status must not become.
+Observed: test_jointpin.py adopted, ALL OK in 14 s at load 0.46-0.89; STUDIO_PIN_FORCE_NORENDER=1, rc 6, the reason verbatim,
+now in the arm's single wording. core/test_notrun_arm.py pins the arm itself (13 checks): exit 6 and pins.status_for(6) agreeing,
+first-reason-wins, an unknown capability raising rather than passing, the broken-binary-reads-as-present property, the verbatim
+reason, not_run() unreachable without a reason, and a scan of scripts/pins.txt that fails if any registered pin prints its own
+NOT RUN line instead of importing the arm (one documented exception: core/test_pin_notrun.py asserts how the GATE reads the words).
+
+### The inventory: every registered pin with a box dependency, and what it does without it
+RENDERER (playwright importable AND a Chrome binary that exists):
+  tools/studio_inspect/test_jointpin.py            ADOPTED - NOT RUN, exit 6 (was red before 4c7c704d)
+  tools/studio_inspect/test_lane_notes_render.py   uses the arm (on the notes-slot branch; adopted when that lands)
+  tools/studio_inspect/test_selfcontained.py       RED today (ImportError traceback, rc 1) - the toolbox lane is fixing it tonight;
+                                                   it must import the arm rather than copy the jointpin shape
+  tools/studio_inspect/test_contract.py            SURVIVES this axis: its one renderer-dependent assertion prints a SKIP line and
+                                                   the file is green - observed, STUDIO_CHROME=/bin/false, ALL OK, rc 0. It does not
+                                                   ask the arm, and its SKIP is a silent skip, not a counted status
+SCIPY (imported at module level by topo, formcheck1, joincheck1, so a pin that reaches one cannot even import):
+  tools/studio_inspect/test_contract.py            RED: ImportError at topo.py line 3, rc 1 (observed with scipy shadowed)
+  core/test_form1.py                               RED: ImportError at formcheck1 line 30, rc 1 (observed)
+  and the same shape in every other pin that imports formcheck1: core/test_closure_rays.py, core/test_formcheck_selfx.py,
+  core/test_formcheck1.py, core/test_sheet_min_chunked.py, core/test_verdict_arm.py, core/test_kernel1.py, core/test_form2.py,
+  core/test_nesting_depth.py, and core/test_joincheck1.py (joincheck1 + joincheck_mesh1). 11 registered pins in total.
+NOT PINS, so they cannot break the gate, but they die red if run by hand on a box without the capability:
+  tools/studio_inspect/test_articulation.py, tools/studio_inspect/test_jointkind.py (both drive a real browser; ~20 s and ~66 s).
+The count is 14 registered pins with a box dependency: 3 on the renderer axis (2 adopted or adopting, 1 with the other lane) and 11
+on the scipy axis, none of which ask the arm yet.

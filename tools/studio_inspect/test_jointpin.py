@@ -9,7 +9,10 @@ Three joints on one chain, one pose each, everything else at its built value:
 Every vertex the page puts on screen is compared with independent forward kinematics in numpy. Exit 0 only if all three
 poses match AND the page's own slider units are right (mm for the slide, degrees for the turns)."""
 import sys, os, json, hashlib, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', '..', 'scripts')))
+import notrun
 import numpy as np
 from samples import cube
 from glbio import write_glb
@@ -148,10 +151,7 @@ def _renderer_missing():
 def main():
     miss = _renderer_missing()
     if miss:
-        print('NOT RUN: %s' % miss)
-        print('NOT RUN: this pin drives the real viewer page, so on a box with no renderer none of its evidence exists. Nothing here '
-              'was measured, so nothing here is proven and nothing here is broken.')
-        return 6
+        return notrun.not_run(miss, 'a renderer to drive the real viewer page')
     out = tempfile.mkdtemp()
     rc = build(out)
     if rc != 0:
