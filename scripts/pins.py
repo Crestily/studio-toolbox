@@ -825,9 +825,17 @@ def split_plan(pins, of):
     # what is left once the priced pins have enough units to fit a window (sum of their costs against the admission limit). Without
     # this an unknown takes a unit ahead of work that already has a price, and a clone with more unknowns than spare units plans
     # priced units that are refused by the window and can never run: the gate stops without measuring anything.
-    _admit = 0.7 * float(os.environ.get('STUDIO_WINDOW', '118'))
+    # THE CAP IS THE SMALLEST NUMBER THE GUARDS WILL ENFORCE, NOT THE ADMISSION LIMIT ALONE. A unit's estimate is multiplied by the
+    # box swing before the bound guard sees it, so a plan that fits its ESTIMATES to the window still refuses on the bound (unit at
+    # 69 s, worst 104 s, bound 100 s). Reserve units against min(0.7 x window, bound / swing): the largest estimate that can still
+    # report its own verdict.
+    try:
+        _sw = float(_swing() or 1.0)
+    except Exception:
+        _sw = 1.5
+    _cap_est = min(0.7 * float(os.environ.get('STUDIO_WINDOW', '118')), _bound() / max(1.0, _sw))
     _heavy_tot = sum(_cost(q) for q in heavy)
-    _need = max(1, int(math.ceil(_heavy_tot / _admit))) if heavy else 0
+    _need = max(1, int(math.ceil(_heavy_tot / _cap_est))) if heavy else 0
     _keep = _need
     _take = min(len(unmeasured), max(0, len(groups) - len(_reserved) - _keep))
     _measure_idx = set()
