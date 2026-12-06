@@ -30,6 +30,16 @@ def chk(name, cond, extra=''):
 
 
 def main():
+    # THE SAME ARM test_jointpin.py USES, ASKED BEFORE ANY WORK. Without a renderer there is no page and no evidence, so this pin
+    # says NOT RUN and exits 6 instead of reporting two failed checks about a package that is not installed - a red that no reader
+    # can act on and that stopped three lanes tonight. WITH a renderer present but broken the build still fails below and this pin is
+    # RED: that is the difference between a pin that cannot run here and one that quietly stopped checking.
+    miss = T._renderer_missing()
+    if miss:
+        print('NOT RUN: %s' % miss)
+        print('NOT RUN: this pin drives the real viewer page, so on a box with no renderer none of its evidence exists. Nothing here '
+              'was measured, so nothing here is proven and nothing here is broken.')
+        return 6
     out = tempfile.mkdtemp()
     if T.build(out, render=False) != 0:
         print('FAIL the body did not render, so neither check could run'); return 1
