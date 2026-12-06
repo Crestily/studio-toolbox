@@ -332,3 +332,45 @@ Options, for whoever decides (not decided here):
    but it is a design decision and it restarts G4a and G4b on the new body.
 3. Engine work: a tighter per-body motion bound (sphere-tree bound rather than the subtree R_max), which is the
    proposal already rejected once for a different reason, or a certificate that does not pay 546.71 mm/rad.
+
+## 03:50 - G4b base-shade is RED, not expensive. The 0.13 mm ring was the gap at head 60; 0.26 deg away it is zero
+
+This supersedes the cost analysis I wrote at 02:57. That analysis was correct arithmetic on the wrong number.
+
+**The measurement.** `kinem1.mesh_distance` returns exactly 0.0000000 (its crossing clamp) at base 60 /
+elbow 135 / head 59.74, and over a band:
+
+| head (base 60, elbow 135) | gap |
+|---|---|
+| 59.730 | 0.0046723 mm |
+| 59.738 | 0.0006396 |
+| 59.740 | **0.0000000** |
+| 59.742 | **0.0000000** |
+| 59.744 | **0.0000000** |
+| 59.746 | **0.0000000** |
+| 59.748 | 0.0003676 |
+| 59.752 | 0.0022613 |
+
+A 0.006 deg band of exact zeros with positive values on both sides is a crossing, not a tangency. Sweeping base
+at elbow 135 / head 59.74 shows it is not one pose: base 0, 15, 30, 45, 60, 75, 90, 105 all return exactly 0.0,
+with 0.070-0.089 mm between them on a 15 deg period - the period of the base disc's own facets. So the shade rim
+and the base disc rim interpenetrate at most base angles at head ~ 59.74.
+
+**Depth.** `bool1.inside_sdf` finds zero shade *vertices* inside the base there, so the penetration is
+edge-through-face and shallow: the largest positive gap just outside the zero band is 0.00037 mm, so the depth
+is of order 1 micron. It is a facet-scale graze, the same class of fault as the 13:32 one at base 114.55, two
+orders of magnitude smaller.
+
+**Why it was missed.** The R72 verification at 13:48 scanned base 108-115 only, because the 13:32 interference
+was found there. The head 59.7 locus is at every other base angle and was never in the scanned region. The
+option-cost table (R73 0.1004 mm, R72.5 clean, R72 chosen) was measured on the same narrow region, so "R72 is
+clean" was never a statement about the whole box.
+
+**What it means.** A gap of zero cannot be certified by any bound: gap minus bound is never positive. So G4b
+base-shade was never going to terminate green at any cell size, and the 11,991 nodes spent were descending
+toward unresolved leaves at the 0.003 deg floor, not toward a certificate. The 17-day estimate is withdrawn: the
+real outcome of continuing would have been FAILS, not CERTIFIED, and sooner.
+
+**Verdict.** G4b base-shade is RED: the body interpenetrates inside the declared envelope at
+base <= ~110 / elbow 135 / head ~ 59.74. Under the standing rule - do not certify a body with an interference in
+it - the body moves, not the envelope.
