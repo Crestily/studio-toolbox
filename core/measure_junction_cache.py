@@ -33,7 +33,9 @@ def main():
     h = 2.0
     V1, F1 = box((0, 0, 0)); V2, F2 = box((8, 0, 0))
     A = sdf1.MeshField(V1, F1, h); Bf = sdf1.MeshField(V2, F2, h)
-    BL.cache_clear()
+    BL.cache_clear(disk=True)   # a control that assumes a cold disk fails the moment a previous run leaves a valid entry behind,
+    # and that is exactly what happened at 08:01: the first call was served from disk (disk_hit 1) and two assertions went red
+    # because they expected miss 1. The cache was right and the control was wrong; the disk path is now tested explicitly below.
     t0 = time.time(); P1 = BL.junction_points(A, Bf, h); t1 = time.time() - t0
     t0 = time.time(); P2 = BL.junction_points(A, Bf, h); t2 = time.time() - t0
     chk('same key hits and returns the same points',
@@ -73,6 +75,15 @@ def main():
     _ = BL.junction_points(A2, Bf, h)
     chk('a second object with identical geometry hits (key is content, not identity)', BL.CACHE_STATS['hit'] == h0 + 1,
         'hit %d -> %d' % (h0, BL.CACHE_STATS['hit']))
+    # control 5: the disk path. Memory cleared, fresh field objects, so this reads as a new process; the entry must be served
+    # from disk with identical points, which is the half of the cache that makes the gate's two dozen invocations one recompute.
+    BL._JUNCTION_CACHE.clear()
+    d0 = BL.CACHE_STATS['disk_hit']; m0 = BL.CACHE_STATS['miss']
+    A3 = sdf1.MeshField(V1.copy(), F1.copy(), h); B3 = sdf1.MeshField(V2.copy(), F2.copy(), h)
+    Pd = BL.junction_points(A3, B3, h)
+    chk('a new process reads the curve from disk with identical points',
+        BL.CACHE_STATS['disk_hit'] == d0 + 1 and BL.CACHE_STATS['miss'] == m0 and len(Pd) == len(P2) and np.array_equal(Pd, P2),
+        'disk_hit %d -> %d, miss %d -> %d, %d pts' % (d0, BL.CACHE_STATS['disk_hit'], m0, BL.CACHE_STATS['miss'], len(Pd)))
     print('CACHE_STATS %s  load %s' % (BL.CACHE_STATS, np.round(os.getloadavg(), 2)))
     print('%d PASS, %d FAIL' % (8 - len(FAIL), len(FAIL)) if False else ('ALL PASS' if not FAIL else 'FAILED: %s' % FAIL))
 

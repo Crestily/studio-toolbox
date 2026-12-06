@@ -547,20 +547,21 @@ march leaves 3,288 (h = 1.0) and 1,012 (h = 0.34) lattice points with no partner
 step took the march from 6.9 s to 0.4 s at h = 1.0, and from a capped 63 s to 1.5 s at h = 0.34.
 
 **The ratio at the gate's h is 1.9x, under the 3x bar, so the march is not adopted.** The number that would really decide it - the
-march's cost on the gate's own window at h = 0.34 - is unmeasured, because building that field is the other lane's 15 min 43 s
+march's cost on the gate's own window at h = 0.34 - is unmeasured, because building that field is the other lane's 14 min 12 s
 converter run; the lattice cost there is measured at 1,911 s over 9,297,505 points (4,880 points/s). Extrapolating from the
 fixture is not evidence, and the rule is applied as written: JUNCTION_SELECT stays 'scan', the march stays in the tree behind that
 flag as a measured equivalent that did not pay, and no junction number comes from it.
 
-Two lines for whoever lands the converter (main, 07:35): the same tool asked two ways reads 23,307 cells/s on a structured box
+Two lines for whoever lands the converter (main, 07:35): the same tool asked two ways reads 25,659 cells/s on a structured box
 against the junction lattice's 4,880 points/s, and that comparison is what decides which way the gate asks for a field. The
 converter peaks at 1849 MB and is SIGKILLed at 1993 MB on the top plate with the shipped chunk of 8192 points, reproducibly, and
 peaks at 703-707 MB at the same rate with chunk 2048, whole window 901 MB - so chunk 2048 with that reason beside it.
 
 ## 07:37 the aggregation, measured against every tie we know: it does NOT resolve the rim case, and the dimension rule is the fix
 
-sdf1 v5 installed (chunk 2048 default, both memory numbers and the reason beside the constant; the full gate window is 15 min 43 s
-at 23,307 cells/s and 901 MB with it). On top of it, `sign_aggregate`: the sign at a tie from the angle-weighted sum of every
+sdf1 v5 installed, then superseded by v7 (chunk 2048 default, both memory numbers and the reason beside the constant; the full gate
+window on v7 is 852.1 s = 14 min 12 s at 25,659 cells/s, peak RSS 742 MB - the v5 run's 942.6 s and its one-layer overlap caveat
+are withdrawn with it). On top of it, `sign_aggregate`: the sign at a tie from the angle-weighted sum of every
 triangle within `tol` of the minimum distance, `tol` derived as the mesh's own weld tolerance (WTOL_REL x max |V| = 2.100e-04 mm on
 this body), a near-zero sum reported as undefined rather than as a side. `SIGN_AGGREGATE` ships OFF; the field path is unchanged.
 
@@ -666,6 +667,21 @@ lattice rule orphans every old file rather than serving a curve computed under a
 cleared and fresh field objects, so it reads as a new process; the second call is served from disk with identical points
 (disk_hit 1, miss 1, identical True). In-process caching saves the five scans inside a run; this is the part that makes the gate's
 two dozen invocations one recompute.
+
+**The v7 numbers, one set, no v5 figures left describing the same tool.** Full gate window 325 x 325 x 207 = 21,864,375 cells
+exactly, 21 disjoint slices, slowest 59.1 s, total 852.1 s = 14 min 12 s, 25,659 cells/s, peak RSS 742 MB, chunk 2048, post-bore
+mesh, 1 vCPU / 1993 MB / no swap. 25 PASS 0 FAIL in 20 s, the shade ray-cast pin green at a zero threshold. In-band exactness
+0.000e+00 mm, and 236 of 237 in-band points bitwise identical to the handed file, the single change being the point the handed file
+had wrong.
+
+**A pin built on the four hollow-body points alone would have been green on a broken converter.** v7 does not change them and the
+handed file already had them right, so they do not exercise the plane-projection bug on this mesh at all; the bore rim is what
+exposed it. That is why the pin's named set has to carry i=466 as well as the four.
+
+**Why the class is closed:** the edge candidate was never able to make this mistake - `_closest_on_seg` clips t to [0, 1], so the
+closest point on a segment is always ON that segment - while the face-interior candidate was a projection onto the triangle's
+plane with nothing clipping it, so it was the only candidate that could vote while sitting outside its own feature. The mask in
+`_feature_sign` removes the possibility rather than correcting the arithmetic, and that argument is a comment beside the mask.
 
 NOT DONE, and deliberately: no G5 run on the settled body and no gate stamp, because the rim change is his to accept and a gate
 stamp on a body he has not accepted is a stamp on the wrong body. The cache holds nothing for this body at h = 0.34 yet, so the

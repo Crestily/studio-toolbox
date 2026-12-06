@@ -92,6 +92,9 @@ CACHE_STATS = dict(hit=0, miss=0, stored=0, disk_hit=0, disk_write=0)
 CACHE_VERSION = 1              # bump when the LATTICE RULE changes (step, band default, ceiling): a stale on-disk curve from an
 # older rule is a wrong body that looks certified, and it would survive a process restart, which is exactly the case the disk cache
 # exists for. The key carries the version, so bumping it orphans every old file rather than serving it.
+# IT STAYS AT 1 ACROSS sdf1 v5 -> v7 (measured 08:00): v7 changes only the SIGN path - the masked face-interior candidate in
+# _feature_sign - and junction_points selects on |A| and |B|, magnitudes the sign cannot touch, so the lattice hits are identical
+# under both. Bump it for anything that changes a FIELD MAGNITUDE, the 0.5h lattice step, the band default or the grid ceiling.
 CACHE_DIR = os.environ.get('BLEND1_CACHE_DIR', '/tmp/blend1_junction_cache')
 
 
