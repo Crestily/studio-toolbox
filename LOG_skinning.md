@@ -4062,3 +4062,26 @@ the gate lane's core/test_pin_worktree.py line and my two pin lines both kept. T
 restored dirty afterwards, unchanged.
 Nothing is gated on this tree yet and nothing is pushed: studio_inspect owns the box until its stack push lands, and this lane is second.
 The gate that ran earlier tonight was against the pre-rebase base, so its stamp is not this tree and will not be used.
+
+## 2026-12-05 17:56 - THE TWO-START RULE: THE SAME EQUATIONS FROM P AND FROM A NUDGED P MUST GIVE THE SAME ROOT
+Replaces the withdrawn 1.5 r bound. The defect is unchanged and still the same defect: at s = 0.96 of the 52.101 degree arc the centre
+solve walks to a SECOND ROOT of a(C) = b(C) = r, 29.878 mm from a point 10.010 mm off the true arc, and returns -19.878 where the
+distance is -0.010.
+THE RULE: solve from P, solve again from P nudged by CENTRE_PROBE_R = 0.05 r along operand A's own normal at P, and require the two
+centres to agree within CENTRE_AGREE_R = 0.25 r. A legitimate point converges to its centre from both starts however far along the
+crease it is; a false root is a different basin and the nudge leaves it. A disagreement is COUNTED in
+report['false_centre_points'] and refused, falling back to min(a, b) exactly as a non-closing solve does.
+RED FIRST, ON THE THING BEING FIXED: with the pre-rule skin1 the pin fails on the defect itself - "near the wall-side tangency the
+operator returns the true distance, not a centre that touches nothing, worst 32.797 mm against a 2e-2 mm tolerance" - and on the
+counting check, "fallback_points 0, domain_refusals 0 after three false-centre points". Not on a control, not on a tolerance.
+GREEN NOW, four checks in core/test_skin1_false_centre.py: the s = 0.90 control at 1.92e-10, the tangency at 0.019 mm with
+fallback_points 3, the counting, and the extended-crease case below.
+AND THE EXTENDED-CREASE CASE IS PINNED HERE NOW, because it is what killed the previous rule: two half-planes at 113.1 degrees, 41 points
+spread +-20 mm ALONG the crease, all legitimately in the band. false_centre_points 0 - not refused. The 18.1 mm spread between the
+operator and r - |P - C| at |z| = 20 mm is the documented depth-is-not-a-distance behaviour, not a refusal, and the check says so in its
+own note so the next reader does not read it as this defect. core/test_fillet_centre.py, which caught the withdrawn rule at its own
+phi 113.1 network joint, is green.
+COST, MEASURED BEFORE THE RULE WENT IN, and the honest number is not zero: on a 4000-point batch at a 60 degree plane pair, 1608 of
+them solving, the call takes 0.004 s with the two-start rule against 0.002 s with the pre-rule skin1. THE BLEND'S SOLVE COST DOUBLES,
+because it is two solves. In absolute terms it is +2 ms per 4000 points; in relative terms it is 2x, and the rule is not free. It buys
+the refusal of a 28 mm depth error for a cost of one extra solve per solving point.

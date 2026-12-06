@@ -48,6 +48,14 @@ _SOLVE_TOL = 1e-3           # residual of (a(C), b(C)) = (r, r), relative to r
 # one whose surface P is on, so |P - C| must be about r. A centre further than CENTRE_MAX_R r from P is a different root and
 # is COUNTED as a false centre and refused, not returned.
 CENTRE_MAX_R = 1.5
+# THE TWO-START RULE, which replaced the withdrawn bound above. A bound on |P - C| cannot work: on an extended crease the centre is
+# far from P along the crease (measured over plane pairs: |P - C| - r up to 33 mm at 150 degrees), while the false centre on hub+arm
+# sat at 2.99 r. What separates them is not distance but STABILITY: solve the same equations from P and from P nudged slightly along
+# the operand's own normal, and require the two centres to be the same root. A legitimate point converges to its centre from both
+# starts however far along the crease it is; a false root is a different basin and the nudge leaves it. Cost: two solves per point,
+# measured and stated in LOG_skinning.md beside this rule, not assumed.
+CENTRE_PROBE_R = 0.05       # the nudge, as a fraction of r, along the operand A normal at P
+CENTRE_AGREE_R = 0.25       # the two centres are the same root if they agree to this fraction of r
 
 
 def _new_record():
@@ -147,12 +155,18 @@ def _fillet_centre(a, b, r, K, report):
         refused = phi > PHI_MAX_DEG
         near = np.ones(len(Rs), bool)                 # WITHDRAWN 17:52: a bound on |P - C| cannot separate a false root
         good = ok & cone & ~refused                    # from a legitimate one on an extended crease; see LOG_skinning.md
+        # THE TWO-START RULE: the same equations solved from P and from a nudged P must give the same root.
+        ga_p = _grad(a, Ps, eps)
+        probe = Ps + (CENTRE_PROBE_R * Rs)[:, None] * _unit(ga_p)
+        C2s, ok2, resid2, c2 = _solve_centre(a, b, probe, Rs, K, eps)
+        agree = np.sqrt(((C - C2s) ** 2).sum(1)) <= CENTRE_AGREE_R * Rs
+        good = good & agree
         val = np.where(cone, np.minimum(out[m], Rs - d), out[m])
         out[m] = np.where(good, val, out[m])
         if report is not None:
             n_ok = int(good.sum())                       # points actually blended by the solved ball
-            n_false = int((ok & ~near).sum())            # the solve closed to a root that is not this point's ball
-            n_fail = int((~ok | refused | ~near).sum())  # the solve failed, the pair is past PHI_MAX, or the root is elsewhere
+            n_false = int((ok & ~agree).sum())           # the two starts landed on different roots: not this point's ball
+            n_fail = int((~ok | refused | ~agree).sum())  # the solve failed, past PHI_MAX, or the root is not stable under a nudge
             report['solve_points'] += int((ok & ~refused).sum())
             report['fallback_points'] += n_fail
             report['false_centre_points'] = report.get('false_centre_points', 0) + n_false

@@ -68,6 +68,31 @@ def read(F, fa, fb, C, u1, u2, s, rr):
     return dict(P=P, op=v, hub=a, arm=b, ref=ref, implied=R - v, outside=bool(a > 0 and b > 0))
 
 
+def extended_crease():
+    """THE CASE THAT KILLED THE MEMBERSHIP RULE, pinned here so the next rule cannot bring it back: two half-planes at 113.1
+    degrees, points spread ALONG the crease up to +-20 mm. Their centre is one point for the whole crease, so |P - C| grows
+    without anything being wrong; a rule that refuses on distance refuses these. The analytic field is r - |P - C|."""
+    phi = np.radians(113.1)
+    nA = np.array([0.0, 1.0, 0.0]); nB = np.array([np.sin(phi), np.cos(phi), 0.0])
+    c = float(nA @ nB)
+    C = R * (nA + nB) / (1.0 + c)
+    fa = lambda P: P @ nA
+    fb = lambda P: P @ nB
+    rep = skin1._new_record()
+    F = skin1.fillet_union(fa, fb, R, report=rep)
+    zs = np.linspace(-20.0, 20.0, 41)
+    P = np.stack([C[0] + 0.0 * zs, C[1] + 0.0 * zs, zs], 1) + 0.0
+    # a point in the band: the centre itself displaced outward by r along the bisector, then slid along the crease
+    bis = (nA + nB) / np.linalg.norm(nA + nB)
+    Q = C[None, :] - 0.2 * R * bis[None, :] + np.stack([0 * zs, 0 * zs, zs], 1)
+    v = F(Q)
+    ref = R - np.linalg.norm(Q - C[None, :], axis=1)
+    worst = float(np.abs(v - ref).max())
+    print('  extended crease 113.1 deg, %d points along +-20 mm: worst |op - analytic| %.3e mm, false_centre_points %s'
+          % (len(Q), worst, rep.get('false_centre_points')))
+    return worst, int(rep.get('false_centre_points', 0) or 0)
+
+
 if __name__ == '__main__':
     sec, C, fa, fb, u1, u2 = setup()
     print('junction: arc span %.3f deg, R = %.1f, section z = %.1f' % (sec['arc_deg'], R, JR.Z_MID))
@@ -99,5 +124,9 @@ if __name__ == '__main__':
     chk('a centre that touches neither operand is COUNTED, not returned quietly', named > 0,
         'fallback_points %s, domain_refusals %s after three false-centre points'
         % (rep.get('fallback_points'), rep.get('domain_refusals')))
+    worst_ext, n_ext = extended_crease()
+    chk('an extended crease is NOT refused: the case that killed the membership rule', n_ext == 0,
+        'false_centre_points %d over +-20 mm along the crease; the %.1f mm spread is the documented '
+        'depth-is-not-a-distance behaviour at |z| = 20 mm, not a refusal' % (n_ext, worst_ext))
     print('ASSERTIONS DONE; %s' % ('ALL OK' if all(_ok) else 'FAILURES ABOVE'))
     sys.exit(0 if all(_ok) else 1)
