@@ -254,7 +254,7 @@ core/test_declared_wall_field.py  # 0.4 s: THE FIELD ROUTE DRIVEN THROUGH THE VE
                                   # PASSES - so the verdict changes because the step exists, not because the body changed. A true
                                   # distance field passes the whole chain (ray p5 12.0000 mm), NO FIELD is recorded as NOT RUN in
                                   # the verdict rather than read as a pass, and a field with no point to evaluate is refused.
-core/test_sdf1.py  # 50 s, SELF-BUDGETED at 90 s inside the file: mesh_field(V, F, h), the mesh-to-signed-distance
+core/test_sdf1.py  # 85 s (1 vCPU, loadavg 0.65), SELF-BUDGETED at 240 s inside the file: mesh_field(V, F, h), the mesh-to-signed-distance
                    # converter G5 needs (docs/LAMP_complex1_CONVERTER_SPEC.md, 8680ee0). 22 pins, all green. Exactness
                    # against a brute-force all-triangles answer (3.553e-15 mm), the cube against its closed-form box SDF
                    # (8.882e-16 mm on 20000 points including edges and corners, which is the only pin that can see a sign

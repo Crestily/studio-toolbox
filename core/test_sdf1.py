@@ -30,7 +30,10 @@ import numpy as np
 # slowest pin in the set at about 50 s, so it declares its own budget and fails for its own reason rather than one day
 # going red because a shared ceiling was lowered for pins that run in a tenth of a second. A pin that fails for a
 # reason that has nothing to do with what it tests is the worst kind of red.
-BUDGET_S = 90
+BUDGET_S = 240   # 240, not 90 (main, 06:17): this pin exists to catch an order-of-magnitude regression, not to measure
+# the box. Measured on a 1-vCPU box: 85 s at loadavg 0.65, and 85 s of a 90 s ceiling is a 5 s margin, so on a box carrying
+# another lane the pin died on its own alarm and read as a red nobody can act on - the same defect class as a floor that
+# ranks machines. The assertions keep their margins; only the ceiling moved.
 _HERE = ['start-up']
 
 
