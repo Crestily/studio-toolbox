@@ -269,3 +269,16 @@ the close region needs roughly one more halving, and the wide cells still queued
 should prune on pop because the gap across most of the box is hundreds of millimetres.
 
 This is a projection, not a certificate. It stays OPEN until the queue is empty with no unresolved leaves.
+
+### Grind rate and cost structure, 02:05
+
+Box `modal`, 1 core, 1 GB RAM, load 0.83-1.00, nothing else running. Steady rate **50-55 nodes per 76-83 s**,
+about 0.65 nodes/s, measured over ten consecutive units. Checkpoint saves are cheap; a unit that is killed
+before its budget loses only the un-dumped nodes, so a 55-node budget inside a 110 s call is the safe shape.
+
+Queue behaviour over 10571 -> 10726 nodes: queue 20, 20, 17, zero unresolved leaves throughout, margin record
+unchanged at 0.0148 mm. So the sweep is in a stable regime: roughly half of each unit prunes, half splits.
+
+Cost note for whoever picks this up: a node whose two bounding boxes overlap makes `kinem1.mesh_distance`
+consider every triangle pair, and that is where a unit's seconds go. Cells near the base/shade contact are the
+expensive ones; that is inherent to the exact-distance engine and is not a defect introduced here.
