@@ -224,21 +224,23 @@ try:
     chk('7 with scipy unimportable, the check REFUSES instead of returning no contacts', r7 is not None and 'scipy' in r7, r7)
     d7 = tempfile.mkdtemp(); out7 = os.path.join(d7, 'out'); pj7 = os.path.join(d7, 'provenance.json')
     json.dump({'build': dict(BUILD, mesh='m.glb')}, open(pj7, 'w'))
+    # ONE SITE, TWO BRANCHES INSIDE THE COMPUTATION. Check 7 is a single chk call whose condition is built per box: with a
+    # renderer it drives run.py and asserts rc 3 with the named joint-contact refusal; without one run.py stops at the renderer
+    # preflight, so the condition becomes "the SKIP line names what is missing and blames no environment". Two chk calls in two
+    # branches can never both execute on one box - that is the same fault as a check that never ran, just written differently.
+    # As one site it executes on every box, and the file's site count is identical with and without a renderer.
     if _RENDERER is not None:
-        # NOT A PASS. On a box with no renderer run.py refuses at the renderer preflight, which is EARLIER than the contact check,
-        # so this one assertion cannot run here. It says so rather than going green, and it says why, because a skip that prints
-        # nothing is the same fault as a check that never ran.
-        # A SKIP IS STILL A CHECK. On a box with no renderer the assertion that executes is this one: the SKIP line must
-        # NAME what is missing - playwright, and Chrome by path - so the honest branch is observed rather than assumed. The
-        # old line cut the reason at the first '.' (str(_RENDERER).split('.')[0]), which dropped the Chrome clause on exactly
-        # the box that needed it, and left this site never executed on any box.
-        _msg = ('SKIP 7 run.py refusal NOT RUN: this box cannot render (%s), so run.py refuses at the renderer preflight '
-                'before it reaches the joint-contact check. The pack-level refusal above ran and passed; this assertion is '
-                'untested here.' % str(_RENDERER))
-        print(_msg)
-        _low = _msg.lower()
-        chk('7 on a box with no renderer, the skip NAMES what is missing (playwright, and Chrome by path) and blames no "environment"',
-            'playwright' in _low and 'chrome' in _low and 'environment' not in _low, _msg[:170])
+        # NO RENDERER HERE: run.py refuses at the renderer preflight, EARLIER than the contact check, so the refusal itself
+        # cannot run. The assertion that CAN run is the honest skip: it must name playwright, must name Chrome by path, and
+        # must blame no vague "environment". The old line did str(_RENDERER).split('.')[0], cutting its own reason at the first
+        # period and dropping the Chrome clause on exactly the box that needed it.
+        _msg7 = ('SKIP 7 run.py refusal NOT RUN: this box cannot render (%s), so run.py refuses at the renderer preflight '
+                 'before it reaches the joint-contact check. The pack-level refusal above ran and passed; this assertion is '
+                 'untested here.' % str(_RENDERER))
+        print(_msg7)
+        _low7 = _msg7.lower()
+        _ok7 = ('playwright' in _low7 and 'chrome' in _low7 and 'environment' not in _low7)
+        _why7 = _msg7[:170]
     else:
         _rg, _vd = run.read_glb, run.validate
         run.read_glb = lambda p: ([], [], [], []); run.validate = lambda P, g, n: ([], [])
@@ -256,8 +258,10 @@ try:
             run.read_glb, run.validate = _rg, _vd
             sys.modules['playwright'] = None; sys.modules['playwright.sync_api'] = None
         left = os.listdir(out7) if os.path.exists(out7) else []
-        chk('7 run.py refuses (rc 3) naming the joint-contact check and how to install scipy, and writes no artifact',
-            rc7 == 3 and 'joint contacts' in o7 and 'pip install scipy' in o7 and left == [], (rc7, o7.strip().splitlines()[-2:], left))
+        _ok7 = (rc7 == 3 and 'joint contacts' in o7 and 'pip install scipy' in o7 and left == [])
+        _why7 = (rc7, o7.strip().splitlines()[-2:], left)
+    chk('7 the run.py refusal site holds on every box: with a renderer, rc 3 naming the joint-contact check and how to install '
+        'scipy and no artifact; without one, the SKIP NAMES playwright and Chrome by path and blames no "environment"', _ok7, _why7)
 finally:
     for k, v in _SAVED.items():
         if v == 'ABSENT': sys.modules.pop(k, None)
