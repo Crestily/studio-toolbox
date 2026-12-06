@@ -548,7 +548,11 @@ class MeshField(object):
         d.append(np.einsum('ij,ij->i', P - A, P - A))
         d.append(np.einsum('ij,ij->i', P - B, P - B))
         d.append(np.einsum('ij,ij->i', P - C, P - C))
-        feat = np.argmin(np.stack(d, axis=1), axis=1)
+        dd = np.stack(d, axis=1)
+        feat = np.argmin(dd, axis=1)
+        if self.SIGN_TIE_DIMENSION:
+            _ties = dd <= dd.min(axis=1)[:, None] + self.mesh_tol()
+            feat = np.where(_ties, np.arange(7)[None, :], -1).max(axis=1)
 
         nf = np.empty_like(fn)
         m = feat == 0
@@ -575,6 +579,10 @@ class MeshField(object):
 
     # -- the sign at a distance tie -------------------------------------------------------------------------------
     SIGN_AGGREGATE = False   # OFF until the controls are measured: the rule is approved, the numbers are not in yet.
+    SIGN_TIE_DIMENSION = True  # AT AN EXACT TIE BETWEEN FEATURES OF DIFFERENT DIMENSION THE LOWER-DIMENSIONAL FEATURE WINS
+    # (main, 07:36, the rim case i=466): the point is closest to the edge, not to either face, and a 0.5 degree sliver's face
+    # normal must not outvote the edge it shares. Same family as the barycentric-threshold defect in this file's header, one step
+    # over - exact rather than thresholded. The tie window is mesh_tol(), the distance the mesh was welded at.
 
     def mesh_tol(self):
         """The distance below which two triangles are the same surface to this mesh: the builder's weld tolerance relative to the

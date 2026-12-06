@@ -588,3 +588,22 @@ guessing it.
 One more measurement worth carrying: at i=466 this lane's field reads **+1.592840** where main's converter reads **-1.592840**.
 The magnitudes agree to 1e-6, so it is the same point at the same distance and the two lanes disagree about the SIGN there. That
 is the defect itself, caught from both sides at one coordinate.
+
+## 07:37 the dimension tie-break, implemented: it fires nowhere on this lane's five points, and that is itself the finding
+
+`_feature_sign` now prefers the lower-dimensional feature at an exact tie (`SIGN_TIE_DIMENSION`, tie window mesh_tol() = 2.100e-04
+mm): among features equidistant within that window, a vertex beats an edge and an edge beats a face, which is main's rule for the
+rim case stated in the code. Measured on the five known points, one core, load 0.15-0.31:
+
+    tie-break off:  i=576 -8.689824  i=1297 -24.375942  i=1383 -10.480906  i=1763 -1.555200  i=466 +1.592840
+    tie-break on:   i=576 -8.689824  i=1297 -24.375942  i=1383 -10.480906  i=1763 -1.555200  i=466 +1.592840
+
+**No number moved.** That is not the rule failing; it is this lane's field not presenting the tie. Main's diagnosis has the
+closest point at i=466 lying exactly on edge (11542, 11103) with triangle 22363 winning and the converter reading -1.592840
+(inside); this lane's field at the same coordinate reads **+1.592840** (outside), so the winning triangle here is the other one and
+its closest feature is its own face interior, with nothing to break a tie against. Two lanes, one coordinate, same distance to
+1e-6, opposite sign - which is the defect, seen from both sides.
+
+So the tie-break stays in, it costs nothing when no tie exists, and it is not yet measured against a control: the sphere, the cube,
+the 40-face in/out control and the six bore-cap ties have not been run with it on. Until they are, this is a rule in the code and
+not a fix in the field.
