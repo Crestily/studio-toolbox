@@ -987,3 +987,15 @@ cannot be computed is a full run, never a skip). The fallback is right; what is 
 should carry the import that could not be resolved, e.g. 'unresolved import: engine.fieldset', so the next person can fix
 the index instead of paying for it on every pass forever. A conservative fallback that prints nothing is how a gate
 becomes expensive with nobody able to see why.
+
+## 17:56 - what the per-clone cost store is, and is not
+
+The cost store (.git/pin_costs.json) is per clone, so a fresh clone starts with 25 entries and everything else on the
+30 s measure bound and pays the pricing again. That is a DURABILITY cost, not a correctness one: the gate's verdicts are
+unaffected, and no push is blocked by an unpriced pin - only by an incomplete unit set. It should not be sold as the
+unblock, and the unblock was never there: every gate run since 12:43 ended incomplete because the PLANNER mis-sized and
+re-cut units between invocations, and no run reached the stamp write at commit.sh line 537. The fixes for that are on
+main tonight (49ad426f done-record by file-set fingerprint, 850ce052 frozen cost snapshot and unit count, 3d692187
+phase-aware planning, 710d9ffc worktree cache path). Moving the store into the repo is still worth doing so a clone
+inherits what other clones measured, but it is an improvement to how cheaply the gate runs, not the thing that makes it
+able to finish.
