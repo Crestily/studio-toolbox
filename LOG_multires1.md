@@ -642,3 +642,61 @@ AND THE NUMBERS REPRODUCE THE COMMITTED ROWS TO THE DIGIT - floors 1.32e-02 / 2.
 6.40e-03 at L3, timings 0.567-0.660 s at L2 and 8.207-9.120 s at L3 against the committed 0.58-0.68 s and 8.2-9.4 s. That is a
 reproduction across boxes, and it is also a caution: a claimed 1.45x difference between boxes does not show in this workload, so
 neither box's timing should be quoted as a cost without saying which box produced it.
+
+## CORRECTION to the transfer predictions in 56c1aff, beside the original and not in place of it
+
+The original claim, left standing exactly as it was committed: "the floor is below 1e-2 relative on the broad band, above 0.5 on
+the 0.09 band, and of order 1e-1 on the 0.25 band."
+
+What the measurement says, band by band:
+  - BROAD, below 1e-2: TRUE ONLY AT L3. Measured 1.32e-02 at L2 - a miss of 32 per cent - and 4.81e-03 at L3. The claim was
+    written as if it were level-independent and it is not: the projection's own error depends on the carrier as well as on the
+    band, and the sentence named only the band.
+  - 0.09, above 0.5: REFUTED, by 45x at L2 (1.12e-02) and 78x at L3 (6.40e-03). The reason is the one already recorded: a
+    projection is NOT a resampling at a coarser rate, so it recovers the field the surface actually has and does not re-charge
+    the sampling loss the carrier would impose on a re-synthesis.
+  - 0.25, of order 1e-1: REFUTED, by 4.4x at L2 (2.25e-02) and 5.6x at L3 (1.77e-02), in the same direction as the 0.09 miss.
+So two of the three committed predictions are refuted and the third holds only at the denser carrier. Every miss is in the same
+direction, which is the useful part: the projection loses far less than predicted, and the prediction that failed the other way
+failed by a third of a decade.
+
+ALSO WITHDRAWN, a claim made outside the log and repeated into it: that this box runs about 1.45x slower than the box the earlier
+numbers came from. The re-run reproduced the committed rows TO THE DIGIT - floors 1.32e-02 / 2.25e-02 / 1.12e-02 at L2 and
+4.81e-03 / 1.77e-02 / 6.40e-03 at L3, timings 0.567-0.660 s at L2 and 8.207-9.120 s at L3 against the committed 0.58-0.68 s and
+8.2-9.4 s - so the factor does not apply to this workload and must not be used to scale any number in this log. From here every
+timing carries its box, its nproc and its load, and a number that reproduces an earlier one is reported as reproducing it rather
+than as scaling it.
+
+## The check that a topology check cannot make: detail measured inside and outside the edit
+
+Files: `core/detailreg1.py` (the instrument), `core/test_detail_region.py` (its pin, 1.3 s, in `scripts/pins.txt`).
+Box `modal`, nproc 1, load 0.54 at the run.
+
+WHY IT EXISTS. Every body in the transfer measurement is SOLID before and after the edit, so `bool1.check` reads green over a body
+whose detail died inside the edited region. That is the same shape as every false green in this repo: an instrument reading green
+over the thing it is supposed to guard. This check reads the two numbers separately and refuses to average them.
+
+WHAT IT MEASURES. Relative error of the transferred detail field against the authored band, on disjoint vertex sets - INSIDE the
+edit's radius and OUTSIDE it - plus the ratio between them, because "detail survived everywhere except where you edited" and
+"detail survived everywhere" are different claims.
+
+THE LIMITS ARE SET FROM THE MEASURED SPREAD: inside 0.60 (1.5x the measured 0.401, and 40 per cent below the 1.0 a total loss
+gives), outside 0.15 (3.1x the measured 0.048), separation 3.0x against a measured 8.4x. None of the three is a round number
+chosen for comfort.
+
+IT HAS BEEN SEEN TO FAIL, which is the only reason to trust it green:
+
+    REAL        inside 0.401  outside 0.048  separation 8.39x  -> SURVIVED
+    PLANTED     inside 1.000  outside 0.048                     -> DETAIL LOST   inside 1.000 > 0.60
+    EVERYWHERE  inside 1.000  outside 1.000                     -> DETAIL LOST   inside > 0.60; outside > 0.15; separation 1.00x < 3.0x
+    HALF        inside 0.500  outside 0.048                     -> SURVIVED
+
+The planted body has its detail zeroed inside the region and nothing else changed; the pin asserts it goes red AND names the inside
+number. The everywhere case goes red on the OUTSIDE number and on the separation instead, so the three limits are three checks and
+not one dressed as three. And the HALF row is asserted as SURVIVED on purpose: a region that kept half its amplitude reads 0.500,
+which is under the limit, so this check is a guard against detail that DIED and not a measure of detail that faded. That gap is
+written into the docstring and into the pin rather than left for whoever reads a green line next.
+
+NOT COVERED: one edit, one radius, one band per row (the broad band at L2 in the pin; the other five rows are printed by
+`scripts/multires3_topo.py` and not asserted); the radius is the measurement's own AFFECT_R and a different radius would move both
+numbers.

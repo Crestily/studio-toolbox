@@ -185,3 +185,11 @@ core/test_bool1_reweld_gate.py  # 0.3 s: THE RE-WELD LADDER'S ACCEPT PATH, OBSER
                                 # OUTPUT_TOL_VOL) is REFUSED, a clean candidate at 5e-7 is ACCEPTED and LAST names its multiplier, and
                                 # the ladder stops there instead of trying 30 and 100. Clean topology with the wrong volume is the case
                                 # that has never occurred naturally; it is now observed. Neither condition is re-implemented here.
+core/test_detail_region.py  # 1.3 s: the check that separates detail which SURVIVED from detail which DIED inside an edited region,
+                            # as two numbers on disjoint vertex sets plus their separation. Every body in the transfer measurement is
+                            # SOLID on both sides of the edit, so bool1.check reads green over detail that is gone - this is the check
+                            # that reads the thing it guards. It FIRES: a body with the detail zeroed inside reads 1.000 and is DETAIL
+                            # LOST on the inside number; a body with it zeroed everywhere is red on the OUTSIDE number and on the
+                            # separation, not the inside one, so the three limits are three checks. And it does not see a region that
+                            # kept HALF its amplitude (0.500 reads SURVIVED), which the pin asserts so the gap is recorded rather than
+                            # discovered later. Limits set from the measured spread (0.401 in / 0.048 out, 8.4x), not for comfort.
