@@ -209,3 +209,7 @@ base 113.96 / elbow 134.98 / head 60.03. The queue hovers at 21-23: of every 80 
 
 The R72 body's real base-shade clearance is therefore about 0.03 mm, not the 0.5 mm the R80->R72 commit
 message claims - that figure was a lattice number, and this is the same lesson as 12.6933 mm then 0.1213 mm.
+
+End of the 19:41-20:09 window: base-shade at 1140 nodes, 559 bound-pruned, 0 unresolved leaves, queue 23,
+worst certified margin 0.029 mm. Load stayed at or below 1.05 on 1 core throughout. Not closed; the sweep is
+balanced (about 40 prunes and 40 splits per 80 nodes) and needs more box time. arm1-shade still unrun.
