@@ -16,9 +16,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_jointpin as T
 import run as R
 
+_ok = True
+
+
+def chk(name, cond, extra=''):
+    """THE HOUSE COUNTER. A comparison kept as `ok = ok and good` inside main() is a boolean nobody counts: this file reported
+    ALL OK with zero check sites until the site accounting refused it, which is a green that proves nothing rather than a red
+    that hid."""
+    global _ok
+    _ok = _ok and bool(cond)
+    print('%s %s%s' % ('PASS' if cond else 'FAIL', name, ('  [%s]' % (extra,)) if extra else ''))
+    return bool(cond)
+
 
 def main():
-    ok = True
     out = tempfile.mkdtemp()
     if T.build(out, render=False) != 0:
         print('FAIL the body did not render, so neither check could run'); return 1
@@ -29,9 +40,7 @@ def main():
         same_ok, note = rc == 0, 'rc=%s' % rc
     except Exception as ex:
         same_ok, note = False, '%s: %s' % (type(ex).__name__, ex)
-    ok = ok and same_ok
-    print('%s a folder that ships its own manifest re-cuts in place (outdir = the manifest directory): %s'
-          % ('PASS' if same_ok else 'FAIL', note))
+    chk('a folder that ships its own manifest re-cuts in place (outdir = the manifest directory)', same_ok, note)
 
     # 2. The caption on THIS body: 0 open edges at the built pose, so it must not say 128.
     nt, errs = '', []
@@ -47,12 +56,11 @@ def main():
     except Exception as ex:
         errs.append('%s: %s' % (type(ex).__name__, ex))
     cap_ok = (not errs) and ('128' not in nt) and ('edge count without its pose' in nt)
-    ok = ok and cap_ok
-    print('%s the edge-count caption carries no numbers from another body%s: %r'
-          % ('PASS' if cap_ok else 'FAIL', '' if not errs else ' (page error %s)' % errs[0][:80], nt[-150:]))
+    chk('the edge-count caption carries no numbers from another body',
+        cap_ok, ('' if not errs else 'page error %s; ' % errs[0][:80]) + repr(nt[-150:]))
 
-    print('ALL OK' if ok else 'FAIL')
-    return 0 if ok else 1
+    print('ALL OK' if _ok else 'FAIL')
+    return 0 if _ok else 1
 
 
 if __name__ == '__main__':
