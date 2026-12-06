@@ -651,3 +651,22 @@ another resolution.
 
 The number, beside the 31 minutes: one gate run paid five scans for one curve, 9,555 s at the measured 1,911 s per scan on this
 body at h = 0.34, and now pays 1,911 s once - the same curve asked for five times, four of them answered by the cache.
+
+## 07:44 sdf1 v7 landed on both branches, and the cache now survives the process boundary
+
+`core/sdf1.py` md5 002e66d7e23a467e2dc7943e127fdae3 on main 9c59f710 and lamp-complex1 7cd437f1; the handed v5 and this lane's
+aa204eab copy are gone from the tree. v7 masks the face-interior candidate to its triangle - unmasked, a plane projection that fell
+outside the triangle was nearer than any point of the triangle, won the feature vote, and returned a face normal for a point whose
+closest feature was an edge (0.246600 mm against a true 1.592840 at i=466) - and adds the feature tie rule at
+FEATURE_TIE_TOL_MM = 1e-9. Re-run on this box with the landed file: **25 PASS 0 FAIL in 26 s**, one core, load 0.41-0.46, so the
+result belongs to the body it was computed on here too.
+
+The cache's second half: one file per key on disk, named by the key's hash, with CACHE_VERSION = 1 in the key so a change to the
+lattice rule orphans every old file rather than serving a curve computed under a rule that no longer exists. Control: memory
+cleared and fresh field objects, so it reads as a new process; the second call is served from disk with identical points
+(disk_hit 1, miss 1, identical True). In-process caching saves the five scans inside a run; this is the part that makes the gate's
+two dozen invocations one recompute.
+
+NOT DONE, and deliberately: no G5 run on the settled body and no gate stamp, because the rim change is his to accept and a gate
+stamp on a body he has not accepted is a stamp on the wrong body. The cache holds nothing for this body at h = 0.34 yet, so the
+first G5 invocation after his answer pays one full scan and the rest are hits.
