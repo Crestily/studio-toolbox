@@ -95,6 +95,33 @@ That is a hole where faces were dropped or refused, and the stderr says which ru
 the face it refuses is the one that would close the hole. That clause, not the split margin and not the T-junction pass, is
 where the next attempt belongs.
 
+## Four eliminations, measured, so the next attempt starts from a map
+
+1. **The 1.43e-12 split vertex is a bystander.** It sits in the knuckle at z=26, about 190 mm from the seam, because
+   `split_margins` returns a minimum over the whole mesh and does not localize anything. Snapping every result vertex onto
+   the operand vertex it coincides with (2844 of them, within 1e-9 x scale) left the same 9 boundary edges at the same
+   coordinates. Reverted.
+2. **It is not a T-junction.** For each of the 9 open edges, a search for another result edge lying on the same line within
+   1e-6 m and overlapping it finds exactly one hit: the edge itself. A T-junction would show a shorter edge lying along the
+   open one, and none does. The surface is absent, not mis-cut. That is also why the T-junction pass reports
+   `no-splits-found`: there is no vertex to split at.
+3. **The uncovered-commit guard does not fire here.** `REFUSE_UNCOVERED_COMMIT = True` gives the identical result
+   (9 boundary edges, 829 vertices, 1649 faces), even though the pass prints `LOST A FACE AT PASS END ... refused
+   ['dupe_directed_edge']; NO EXEMPTION`. Narrowing the `dupe_directed_edge` clause itself is already recorded as
+   catastrophic in the code (6 -> 960 boundary edges on another operand), so that is not the way in either.
+4. **The post-repair AREA FILTER in `_cleanup` destroys surface, and it accounts for 2 of the 9 edges.** With
+   `BOOL1_CLEANUP_TRACE=1` the filter reports `dropped 31 faces (1651 -> 1620), bnd now 96`: it removes 31 faces and turns 7
+   boundary edges into 96. The T-junction pass then stitches most of that back, to 9. With the filter switched off the same
+   union ends at **7 boundary edges** (829 vertices, 1651 faces) instead of 9. So the filter costs 2 edges and 31 faces that
+   the surface needs, and 7 edges remain that the pass cannot close at all.
+
+The filter is worth guarding on its own: a face should only be dropped when its edges are covered by other faces, which is
+the same rule the second repair pass already applies to its own drops. That guard would take this union from 9 to 7, which is
+an improvement and not a fix, so it is written down here rather than half-done at the end of a run.
+
+The remaining 7 edges are the real defect and they are not the filter's: with the filter off, the pass still ends at 7 and
+says `no-splits-found`.
+
 ## A dead end, recorded so the next attempt does not repeat it
 
 The obvious fix is to snap a crossing that lands within a tolerance of an edge endpoint onto that endpoint, so a tangency
