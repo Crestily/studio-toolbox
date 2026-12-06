@@ -3993,3 +3993,23 @@ built from a cylinder and an EXACT PLANE carrying the arm wall's normal, the ope
 9.88 mm - no step; with two crossing cylinders with analytic distances the operator is accurate to 1e-3 mm at every station including
 0.995. The nonlinearity of the arm's real wall is what trips the solve, so this pin needs the reference geometry and does not duplicate
 it: scripts/junction_ref.py is the chair lane's file, imported from ref/junction-hub-arm, author credited in that file's own header.
+
+## 2026-12-05 17:41 - THE FIX, AND WHY THE TEST THAT WAS PROPOSED FOR IT WOULD NOT HAVE CAUGHT IT
+The pin went red on its first commit (1ec0e34) with the numbers above, and it is green on this one (8977b79).
+THE PROPOSED TEST WAS "the solved centre must touch both operands to r - a(C) - r and b(C) - r both near zero". IT DOES NOT CATCH
+THIS INSTANCE. The false centre is not a solve that failed to close: it is a SECOND ROOT of the same two equations. A hub of radius 64
+and a wall that large have several points at distance exactly r from both, and the Newton iteration walked to one of them. Its residual
+is inside 1e-3 r, so any tolerance on (a(C) - r, b(C) - r) - tight, loose, scaled to r or not - passes it. What was wrong was not
+convergence but MEMBERSHIP: the ball that belongs to P is the one whose surface P is on.
+THE RULE IN THE CODE: |P - C| <= CENTRE_MAX_R * r, CENTRE_MAX_R = 1.5, with the reason written beside the constant. A centre further than
+that from the point being evaluated is a different root; it is COUNTED in report['false_centre_points'] and refused, falling back to
+min(a, b) exactly the way a non-closing solve already does. Nothing is returned quietly and nothing is approximate without saying so.
+WHAT IT CHANGES AT THE JUNCTION: the three points that returned -32.805 / -19.878 / -5.168 now return +0.00286 / +0.00486 / +0.00686 -
+the wall distance, i.e. the refused fallback - and fallback_points is 3. The pin's tolerance is 2e-2 mm and the worst is 0.019 mm, which is
+the arm's distance from the true arc at those points, not a blend. So the honest statement of the fix is: NEAR THE TANGENCY THE OPERATOR
+NOW REFUSES AND SAYS SO, INSTEAD OF RETURNING A DEPTH THAT IS WRONG BY 28 MM. It does not make the depth right there; that is the
+truncated-plane work the chair lane's harness holds, and it stays a named refusal until then.
+THE JUNCTION RE-MEASURE WITH MY OWN INSTRUMENT, after the fix: the arc readings near the tangency are now fallback values (min(a, b)), so
+the fitted radius over the whole arc reads 3.18 mm with a 10.26 mm centre error - that number is A MEASUREMENT OF THE REFUSALS, not of the
+operator, and must not be quoted as a radius. Away from the tangency the centre form is unchanged.
+STATE: the expected_red line came out with the fix, as that register's own rule requires, and the pin stays in pins.txt.

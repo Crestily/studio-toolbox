@@ -40,6 +40,14 @@ import capplane1 as CP
 DEFAULT_K = 3               # Newton steps in the centre solve
 PHI_MAX_DEG = 165.0         # a near-tangential pair is a NAMED REFUSAL, not a clamp: the tangency point is not unique
 _SOLVE_TOL = 1e-3           # residual of (a(C), b(C)) = (r, r), relative to r
+# A SOLVE CAN CLOSE TO THE WRONG ROOT. The tangency equations a(C) = b(C) = r have MORE THAN ONE solution on real operands -
+# a hub and a wall that are each large enough have several points at distance r from both - so a residual test on
+# (a(C), b(C)) alone passes a centre that is 30 mm from the point being evaluated. Measured on the hub+arm junction: at
+# s = 0.96 of the arc the solved centre sat 29.878 mm from a point 10.010 mm off the true arc, with the field returning
+# -19.878 where the distance is -0.010. THE DISCRIMINATOR IS MEMBERSHIP, NOT CONVERGENCE: the ball that belongs to P is the
+# one whose surface P is on, so |P - C| must be about r. A centre further than CENTRE_MAX_R r from P is a different root and
+# is COUNTED as a false centre and refused, not returned.
+CENTRE_MAX_R = 1.5
 
 
 def _new_record():
@@ -137,14 +145,17 @@ def _fillet_centre(a, b, r, K, report):
         cone = (ua - c * ub <= 0.0) & (ub - c * ua <= 0.0)
         phi = np.degrees(np.arccos(c))
         refused = phi > PHI_MAX_DEG
-        good = ok & cone & ~refused
+        near = d <= CENTRE_MAX_R * Rs                # the ball that belongs to P, not another root of the same equations
+        good = ok & cone & ~refused & near
         val = np.where(cone, np.minimum(out[m], Rs - d), out[m])
         out[m] = np.where(good, val, out[m])
         if report is not None:
             n_ok = int(good.sum())                       # points actually blended by the solved ball
-            n_fail = int((~ok | refused).sum())          # the solve failed or the pair is past PHI_MAX: Euclidean min kept
+            n_false = int((ok & ~near).sum())            # the solve closed to a root that is not this point's ball
+            n_fail = int((~ok | refused | ~near).sum())  # the solve failed, the pair is past PHI_MAX, or the root is elsewhere
             report['solve_points'] += int((ok & ~refused).sum())
             report['fallback_points'] += n_fail
+            report['false_centre_points'] = report.get('false_centre_points', 0) + n_false
             report['domain_refusals'] += int(refused.sum())
             report['blends'] = 1 if n_ok else report['blends']
             report['fell_back'] = 1 if n_fail else report['fell_back']
