@@ -63,17 +63,20 @@ print('== 4. the safety property: availability only, so a broken box still goes 
 _saved = os.environ.get('STUDIO_CHROME')
 os.environ['STUDIO_CHROME'] = '/bin/false'
 try:
-    if importlib.util.find_spec('playwright') is None:
-        r = notrun.missing('renderer')
-        chk('on a box with no playwright the renderer probe names the package', r is not None and 'playwright' in r, (r or '')[:70])
-        print('PASS the broken-binary half of this check needs playwright installed; it is not, so that half did not run here')
-    else:
-        r = notrun.missing('renderer')
-        chk('a Chrome binary that exists and cannot render reads as PRESENT, so the pin runs and goes red',
-            r is None, 'renderer probe said %r' % (r,))
+    r = notrun.missing('renderer')
 finally:
     if _saved is None: os.environ.pop('STUDIO_CHROME', None)
     else: os.environ['STUDIO_CHROME'] = _saved
+# ONE SITE, TWO BRANCHES INSIDE THE CONDITION - not two chk calls in two branches, which can never both execute on one box and
+# is the same fault as a check that never ran, written differently (the gate refused the first version of this pin for exactly
+# that: 1 of 14 sites never ran). With playwright installed the probe must answer PRESENT for a binary that exists and cannot
+# render; without playwright it stops one step earlier and must name the package. Only the first case can observe the property
+# that matters, and on a box that cannot reach it this line says so rather than going quiet.
+_has_pw = importlib.util.find_spec('playwright') is not None
+chk('the renderer probe answers AVAILABILITY only: a Chrome binary that exists and cannot render reads as PRESENT (so the pin '
+    'runs and goes red), and a missing playwright reads as missing - never as a box that could not run',
+    (r is None) if _has_pw else (r is not None and 'playwright' in r),
+    ('broken binary /bin/false read as %r' % (r,)) if _has_pw else ('no playwright here; the probe named %r' % ((r or '')[:60],)))
 
 print('== 5. the arm prints the reason verbatim behind one prefix and returns 6 ==')
 buf = io.StringIO()
