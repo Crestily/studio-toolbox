@@ -1,0 +1,17 @@
+{
+ "pair": "base-shade",
+ "nodes": 12867,
+ "bound_pruned": 6434,
+ "leaves": 0,
+ "fails": 0,
+ "queue": 0,
+ "worst_mm": 8.925985554175675e-05,
+ "worst_q": {
+  "j_base": 44.248046875,
+  "j_elbow": 134.93408203125,
+  "j_head": 60.5859375
+ },
+ "body": "DISC_R 71",
+ "when": "2026-12-06T05:05:00-08:00",
+ "minw_deg": 0.05
+}
