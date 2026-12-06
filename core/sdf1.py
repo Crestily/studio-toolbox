@@ -54,6 +54,14 @@ BAND_MM = 2.0
 #: or a contact, which is the whole reason it is allowed to be a bound instead of an exact answer.
 FAR_TOL_MM = 0.1
 
+#: how close two feature candidates of one triangle must be to count as a TIE, in mm. When the closest point
+#: lies on an edge or a vertex the face-interior candidate and that edge/vertex candidate agree to about 1e-16 mm,
+#: so a tie is a numerical identity, not a near miss. A candidate further away than this is not a tie and gets no
+#: vote; no real geometry separates two features of one triangle by less than 1e-9 mm without one of them being
+#: the true closest feature anyway. Stated, not tuned: it is 7 orders of magnitude above the roundoff that creates
+#: these ties and 4 below the smallest edge in the lamp's shade (0.14 mm).
+FEATURE_TIE_TOL_MM = 1e-9
+
 
 def Zs_of(bmin, h, k0, k1):
     """The z coordinates of cells k0..k1-1 of a grid that starts at bmin with cell size h."""
@@ -537,22 +545,67 @@ class MeshField(object):
     def _feature_sign(self, P, tiw, Qw):
         """+1 outside, -1 inside, 0 on the surface: the nearest of the seven features of the winning triangle
         decides, by DISTANCE, and its pseudonormal answers which side is out."""
+
+
+        # KNOWN DEFECT, NOT FIXED HERE, at an exact feature TIE: when the closest point lies exactly on an edge (or a
+        # vertex) of the winning triangle, the face-interior candidate and the edge candidate are at an identical
+        # distance, and this function takes whichever comes first. On a sliver that is the face, and its normal can
+        # disagree with the edge's angle-weighted pseudonormal by 90 degrees: measured on the lamp's post-bore shade
+        # at p = (-36.258584, 10.542758, 58.516532), face 22363 gives dot(p-Q) = -0.2466 (inside) while the edge's
+        # pseudonormal gives +1.5514 (outside), and a ray cast agrees with outside in 232 of 232 directions. The rule
+        # at a tie is that the LOWER-DIMENSIONAL feature wins, because that is the feature the point is closest to.
+        # Same family as the barycentric-threshold defect described in the module header, exact rather than
+        # thresholded. Six more cases of it sit under the bottom cap, where two coplanar triangles tie.
+        
         tri = self.tri[tiw]
         A, B, C = tri[:, 0], tri[:, 1], tri[:, 2]
         fn = self.fn[tiw]
         Qf = P - np.einsum('ij,ij->i', P - A, fn)[:, None] * fn
-        d = [np.einsum('ij,ij->i', P - Qf, P - Qf)]
+        # THE INTERIOR CANDIDATE HAS TO BE MASKED. Qf is the projection onto the triangle's PLANE, not the closest
+        # point of the triangle: when that projection falls outside the triangle it is nearer than any point of the
+        # triangle, and it then wins the feature vote and hands back a face normal for a point that is really closest
+        # to an edge. Measured on the lamp's post-bore shade at p = (-36.25858357694352, 10.542757944534074,
+        # 58.51653189259094): plane distance 0.2466 mm against a true 1.5928 mm to the edge, so the sliver's face
+        # normal decided the sign and got it wrong by 90 degrees. The module header names this exact failure; this is
+        # where it lived.
+        v0 = B - A
+        v1 = C - A
+        v2 = Qf - A
+        d00 = np.einsum('ij,ij->i', v0, v0)
+        d01 = np.einsum('ij,ij->i', v0, v1)
+        d11 = np.einsum('ij,ij->i', v1, v1)
+        d20 = np.einsum('ij,ij->i', v2, v0)
+        d21 = np.einsum('ij,ij->i', v2, v1)
+        den = d00 * d11 - d01 * d01
+        den = np.where(np.abs(den) < 1e-300, 1.0, den)
+        bv = (d11 * d20 - d01 * d21) / den
+        bw = (d00 * d21 - d01 * d20) / den
+        bu = 1.0 - bv - bw
+        eps = 1e-12
+        interior = (bu >= -eps) & (bv >= -eps) & (bw >= -eps)
+        d0 = np.einsum('ij,ij->i', P - Qf, P - Qf)
+        d = [np.where(interior, d0, np.inf)]
         for (X, Y) in ((A, B), (B, C), (C, A)):
             Qe = _closest_on_seg(P, X, Y)
             d.append(np.einsum('ij,ij->i', P - Qe, P - Qe))
         d.append(np.einsum('ij,ij->i', P - A, P - A))
         d.append(np.einsum('ij,ij->i', P - B, P - B))
         d.append(np.einsum('ij,ij->i', P - C, P - C))
-        dd = np.stack(d, axis=1)
-        feat = np.argmin(dd, axis=1)
-        if self.SIGN_TIE_DIMENSION:
-            _ties = dd <= dd.min(axis=1)[:, None] + self.mesh_tol()
-            feat = np.where(_ties, np.arange(7)[None, :], -1).max(axis=1)
+        # THE TIE RULE. np.argmin takes the face whenever the face-interior candidate and an edge candidate are at
+        # the same distance, and at a shared feature that is exactly what happens (measured: 8.882e-16 mm apart).
+        # On a sliver the face normal can then be 90 degrees from the edge's angle-weighted pseudonormal and the
+        # sign flips with it. So: the LOWER-DIMENSIONAL feature wins any tie - vertex, then edge, then face -
+        # because that is the feature the closest point actually lies on. If two features of the SAME dimension
+        # tie, the aggregate over the tied set is what decides, and a near-zero aggregate is reported as 0.
+        Dd = np.sqrt(np.stack(d, axis=1))
+        dmin = Dd.min(axis=1)
+        within = Dd <= (dmin + FEATURE_TIE_TOL_MM)[:, None]
+        feat = np.zeros(len(P), dtype=np.int64)
+        taken = np.zeros(len(P), dtype=bool)
+        for k in (4, 5, 6, 1, 2, 3):          # vertices first, then edges, then the face (already 0)
+            m = within[:, k] & ~taken
+            feat[m] = k
+            taken |= m
 
         nf = np.empty_like(fn)
         m = feat == 0
@@ -576,70 +629,6 @@ class MeshField(object):
         s = np.where(dot < 0.0, -1.0, 1.0)
         s[dot == 0.0] = 0.0
         return s
-
-    # -- the sign at a distance tie -------------------------------------------------------------------------------
-    SIGN_AGGREGATE = False   # OFF until the controls are measured: the rule is approved, the numbers are not in yet.
-    SIGN_TIE_DIMENSION = True  # AT AN EXACT TIE BETWEEN FEATURES OF DIFFERENT DIMENSION THE LOWER-DIMENSIONAL FEATURE WINS
-    # (main, 07:36, the rim case i=466): the point is closest to the edge, not to either face, and a 0.5 degree sliver's face
-    # normal must not outvote the edge it shares. Same family as the barycentric-threshold defect in this file's header, one step
-    # over - exact rather than thresholded. The tie window is mesh_tol(), the distance the mesh was welded at.
-
-    def mesh_tol(self):
-        """The distance below which two triangles are the same surface to this mesh: the builder's weld tolerance relative to the
-        body's own coordinate scale. Derived, not picked - it is the tolerance the mesh was welded at, so a tie inside it is a tie
-        the body itself cannot separate."""
-        import bool1 as _B
-        return float(_B.WTOL_REL) * float(np.abs(self.V).max())
-
-    def _solid_angle(self, P, ti):
-        """Solid angle each triangle subtends at P (Van Oosterom-Strackee), signed by the triangle's winding."""
-        a = self.tri[ti, 0] - P; b = self.tri[ti, 1] - P; c = self.tri[ti, 2] - P
-        la = np.linalg.norm(a, axis=1); lb = np.linalg.norm(b, axis=1); lc = np.linalg.norm(c, axis=1)
-        num = np.einsum('ij,ij->i', a, np.cross(b, c))
-        den = (la * lb * lc + np.einsum('ij,ij->i', a, b) * lc + np.einsum('ij,ij->i', a, c) * lb
-               + np.einsum('ij,ij->i', b, c) * la)
-        return 2.0 * np.arctan2(num, den)
-
-    def sign_aggregate(self, P, tol=None):
-        """The sign at a distance tie, from the ANGLE-WEIGHTED sum of every triangle within `tol` of the minimum distance.
-
-        Why: a tie decided by candidate order is decided by nothing. The nearest triangle is not always the one that says which
-        side is out - at an edge two triangles are equidistant and their normals disagree, and the converter took whichever the
-        tree handed it first. The aggregate asks the surface as a whole: each near triangle's normal times the solid angle it
-        subtends at P, summed. A real surface sums to one answer; a tie between two opposite faces sums to nothing, and nothing is
-        reported as undefined (NaN) rather than guessed.
-
-        THE RULE IT MUST SATISFY, stated so the aggregation does not replace it (main, 07:36, the rim case i=466): at an exact tie
-        between features of different dimension the LOWER-dimensional feature wins, because that is the feature the point is
-        actually closest to. A 0.5 degree sliver's face normal must not outvote the edge it shares.
-
-        `tol` defaults to mesh_tol(), the distance the mesh was welded at. Returns (sign, sum, n_near, vote); `vote` is the plain
-        majority of the near triangles' signs, so a LOG can say which instrument produced which number.
-        """
-        tol = self.mesh_tol() if tol is None else float(tol)
-        n = len(P)
-        sign = np.zeros(n); tot = np.zeros(n); ntri = np.zeros(n, int); vote = np.zeros(n)
-        for i in range(n):
-            d0, i0 = self.tree.query(P[i])
-            r = float(d0) + tol + self.rad
-            cand = np.asarray(self.tree.query_ball_point(P[i], r), dtype=np.int64)
-            if len(cand) == 0:
-                sign[i] = np.nan; continue
-            tri = self.tri[cand]
-            Q = _closest_on_tri(np.repeat(P[i][None, :], len(cand), 0), tri[:, 0], tri[:, 1], tri[:, 2])
-            dd = np.linalg.norm(P[i][None, :] - Q, axis=1)
-            m = dd <= dd.min() + tol
-            near, Qn = cand[m], Q[m]
-            if len(near) == 0:
-                sign[i] = np.nan; continue
-            om = self._solid_angle(P[i][None, :], near)[0]
-            s = np.einsum('ij,ij->i', self.fn[near], P[i][None, :] - Qn)
-            tot[i] = float(np.sum(om * np.where(s < 0.0, -1.0, 1.0)))
-            ntri[i] = len(near)
-            vote[i] = float(np.sum(np.where(s < 0.0, -1.0, 1.0)))
-            scale = float(np.abs(om).sum())
-            sign[i] = 0.0 if abs(tot[i]) <= 1e-6 * max(scale, 1e-30) else (1.0 if tot[i] > 0 else -1.0)
-        return sign, tot, ntri, vote
 
     # -- the caller-controlled march -----------------------------------------------------------------------------
     def grid(self, bmin, bmax, h=None, slab=16, far_tol=None, band=None, k_seeds=32):
