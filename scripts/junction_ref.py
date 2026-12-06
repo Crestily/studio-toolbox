@@ -43,6 +43,17 @@ HOW TO MEASURE WITH IT - TWO RULES, BOTH LEARNED THE HARD WAY.
     reports the peak as absent, and the finer the instrument, the more convincing the absence looks. The instance
     here: 24 stations over s = 0.08 to 0.92 stepped over the centre form's worst station at s = 0.96. pointwise_span()
     therefore scans, then refines around the maximum.
+  * THE STEP NEAR A TANGENCY IS AN ARTEFACT OF THE CENTRE SOLVE, NOT THE ENVELOPE'S BOUNDARY. Measured at s = 0.96 of
+    the arc (0.36 mm along the arc from the wall-side tangency TB), on the ray at r = 10.010 mm: hub +4.0020, arm
+    +0.0034, the reference -0.0034, and corner1.fillet_union_n returns -28.1444. With r = 10 a centre-form value of
+    -28.1444 means a solved centre 38.14 mm from the point where the true centre is 10.0034 mm away - the solve
+    returned a FALSE CENTRE. Just inside, at r <= 10.008, the same operator returns exactly arm_sdf (+0.0066, +0.0016,
+    +0.0006, +0.0014), i.e. min(a, b), so the field jumps from about 0 to -28.1 across 0.002 mm. The envelope does not
+    end there: the reference's distance is continuous through the point (-0.0034 mm) and the arc is 0.0034 mm away. So
+    this is the centre solve degenerating as the two tangencies close on each other, and it is a defect under every
+    fillet that reaches a tangency, not a boundary. The ZERO SET survives it - the crossing at that station is bracketed
+    in 10.008 to 10.010 mm, i.e. +0.008 to +0.010 - but the DEPTH in the added material there is wrong by up to 28 mm,
+    and any depth, offset or shell measured within about 0.5 mm of a tangency is meaningless.
   * NEAR THE TANGENCY THE OPERATOR'S FIELD IS A STEP, NOT A DISTANCE. At s = 0.96 it runs +0.0016 mm at r = 10.005 and
     -28.1 mm at r = 10.010, so no crossing there can be located to better than about 0.005 mm, and no claim finer than
     about 0.02 mm over the whole arc is supportable - whatever a fit says. A coarse cell holding two crossings (a negative dip at the arc and a
