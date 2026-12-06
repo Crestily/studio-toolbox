@@ -374,3 +374,42 @@ removed (1 FAIL), joints_for ignoring the declared motion (2 FAIL).
 Writer default output is unchanged: regenerating the chair's articulated GLB with the chair lane's own script gives sha eb7a0f30,
 byte-identical to what that lane pushed, because nothing is written when nothing is declared.
 
+
+## 2026-12-05 - the gate refused a pin that was already split, and a done-record that matches on unit name
+
+### Defect 8: a phased pin cannot clear a whole-file floor, and the refusal blamed the wrong guard
+The pin fix at HEAD 0cd3a372 (test_contract.py asks the box whether it can render before asserting a refusal that needs a
+renderer) cannot be gated at the default --of 4 on this one-core box: group 1 measured 94 s warm (15 files, 115 assertions,
+load 1.00) against PIN_BOUND 100 s and was killed at the bound twice. Two kills write a FLOOR record, and commit.sh refuses a
+floored unit after two kills with "the PIN has to be split".
+  core/test_kinem1.py: {floor: true, kills: 2, seconds: 100.0}   (.git/pin_costs.json, 16:09:15)
+But test_kinem1.py was split before I touched it - pins.py PHASED declares STUDIO_KINEM_PHASE a/b/c/d, and the same store
+already held ::b at 33.27 s and ::d at 30.85 s. The floor lands on the WHOLE-FILE key because pins.py --note-timeout records
+files, not phases, so the refusal is aimed at a pin that is already split and it will refuse every --of from then on, because
+the kill count only goes up. The floor is not consulted by any scheduled unit (pins.py --plan prints "0 floor(s)"), so no
+record was deleted: the real refusal was the next defect, and reading the branch instead of inferring it is what separated the
+two.
+
+### Defect 9: the done-record matches on unit NAME, so re-planning the units produces a green that never looked
+  commit.sh:366  _done_p() { awk -v u="$1" 'NR>1 && $1==u {f=1} END{exit(f?0:1)}' "$2"; }
+The state file (.git/pin_units_state) is reset only when the tree stamp changes, and a unit is skipped when its NAME is
+recorded - not its contents. Units of the same name hold different files under a different --of, so after I re-planned from 8
+units to 16 on the same tree the gate reported:
+  unit pin1: already ran on this tree (not re-run) - 2 files, 40 assertions     <- the --of 8 record
+  unit pin2: already ran on this tree (not re-run) - 3 files, 3 assertions      <- the --of 4 record
+Those files were skipped, and a COMPLETE SET is what writes the stamp, so this reaches "gated" having never run them. Two runs
+at different --of on one tree produce it without anyone editing anything. Remedy used here: rm .git/pin_units_state (per-tree
+scratch, nothing committed) and one consistent plan. Fix belongs to the owner of commit.sh: key the record on the unit's file
+list (or on --of) as well as its name.
+
+Also of note for anyone reading a unit line: the estimates are upper bounds from the 30 s measure charge for unmeasured pins,
+not predictions. pin8 was estimated at ~71 s and took 31 s; the window guard fires on the estimate, which is why a unit with
+three unmeasured pins in it can be refused while its real cost is a third of the window.
+
+### Two mistakes of mine in the same hour, recorded because both are repeatable
+- I wrapped one gate invocation in `timeout 100`. A gate call wrapped in a timeout reports its own kill as the unit's verdict,
+  and the rule is not to wrap it at all. It produced no measurement and I discarded the run. The honest way to make a gate fit
+  a shorter call window is STUDIO_WINDOW, which the gate plans against, not a wrapper.
+- I appended this log WHILE the gate was running. The edit moved the tree stamp, the gate reset its unit records, and fifteen
+  units went from "ran" to "never ran". Correct behaviour by the gate; wrong sequencing by me. Tracked-file edits belong before
+  the gate starts, never during it.
