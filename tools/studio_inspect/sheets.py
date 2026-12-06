@@ -473,9 +473,9 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
                          joint_range_text(r, r['mapped']) + ('  via "%s"' % r['formula'] if r['formula'] else ''),
                          joint_range_text(r, r['sweep']) if r['sweep'] else 'no animation channel',
                          r['verdict']))
-        blocks.append(table(rows, ('joint', 'declared range (theta, or travel in mm)',
+        blocks.append(table(rows, ('joint', 'declared range',
                                    'declared in node units (formula applied)',
-                                   'sweep in the file (node rotation or translation)', 'verdict'),
+                                   'sweep in the file (node motion)', 'verdict'),
                             (130, 200, 360, 270, 640),
                             '13  EVERY JOINT: THE DECLARED RANGE, THE SWEEP IN THE FILE, AND WHETHER THEY ARE THE SAME MOTION',
                             fs=14))
