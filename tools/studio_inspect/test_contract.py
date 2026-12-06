@@ -32,6 +32,24 @@ for _k, _v in _PW.items():
     if _v is None: sys.modules.pop(_k, None)
     else: sys.modules[_k] = _v
 _RENDERER = sheets.renderer_missing()
+
+
+def _simulated_missing():
+    """The message a box WITHOUT playwright would get, produced by the real renderer_missing() with only find_spec lying -
+    so the no-renderer branch can be OBSERVED on a box that can render, instead of being a branch nobody has ever run."""
+    import importlib.util as _iu
+    _real = _iu.find_spec
+    _iu.find_spec = lambda n, *a: None if n == 'playwright' else _real(n, *a)
+    try:
+        return sheets.renderer_missing()
+    finally:
+        _iu.find_spec = _real
+
+
+# STUDIO_PIN_FORCE_NORENDER=1 forces the no-renderer branch. It exists for one reason: the branch has to be observable on a
+# box that renders, or the honest skip is itself a sentence.
+if _RENDERER is None and os.environ.get('STUDIO_PIN_FORCE_NORENDER'):
+    _RENDERER = _simulated_missing()
 sys.modules['playwright'] = None
 sys.modules['playwright.sync_api'] = None
 
@@ -210,9 +228,17 @@ try:
         # NOT A PASS. On a box with no renderer run.py refuses at the renderer preflight, which is EARLIER than the contact check,
         # so this one assertion cannot run here. It says so rather than going green, and it says why, because a skip that prints
         # nothing is the same fault as a check that never ran.
-        print('SKIP 7 run.py refusal NOT RUN: this box cannot render (%s), so run.py refuses at the renderer preflight before it '
-              'reaches the joint-contact check. The pack-level refusal above ran and passed; this assertion is untested here.'
-              % str(_RENDERER).split('.')[0])
+        # A SKIP IS STILL A CHECK. On a box with no renderer the assertion that executes is this one: the SKIP line must
+        # NAME what is missing - playwright, and Chrome by path - so the honest branch is observed rather than assumed. The
+        # old line cut the reason at the first '.' (str(_RENDERER).split('.')[0]), which dropped the Chrome clause on exactly
+        # the box that needed it, and left this site never executed on any box.
+        _msg = ('SKIP 7 run.py refusal NOT RUN: this box cannot render (%s), so run.py refuses at the renderer preflight '
+                'before it reaches the joint-contact check. The pack-level refusal above ran and passed; this assertion is '
+                'untested here.' % str(_RENDERER))
+        print(_msg)
+        _low = _msg.lower()
+        chk('7 on a box with no renderer, the skip NAMES what is missing (playwright, and Chrome by path) and blames no "environment"',
+            'playwright' in _low and 'chrome' in _low and 'environment' not in _low, _msg[:170])
     else:
         _rg, _vd = run.read_glb, run.validate
         run.read_glb = lambda p: ([], [], [], []); run.validate = lambda P, g, n: ([], [])
