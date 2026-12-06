@@ -644,7 +644,17 @@ def main(provp, outdir, name=None):
         D = build_data(P, A, name, scene=scene, joints=J)
     except ContactCheckError as e:
         print('ERROR', e); print('cannot check joint contacts: no artifacts written'); return 3
-    for f in (provp, glb): shutil.copy(f, os.path.join(outdir, 'provenance.json' if f == provp else os.path.basename(glb)))
+    for f in (provp, glb):
+        dst = os.path.join(outdir, 'provenance.json' if f == provp else os.path.basename(glb))
+        # A SELF-CONTAINED FOLDER IS RE-CUT IN PLACE. When the output directory IS the manifest's directory, this copy is a
+        # copy onto itself and shutil raises SameFileError - so a folder that ships its own manifest and mesh could not be
+        # rendered again where it sits. The same file is not an error; it is the layout the folder was shipped in.
+        try:
+            same = os.path.exists(dst) and os.path.samefile(f, dst)
+        except OSError:
+            same = False
+        if not same:
+            shutil.copy(f, dst)
     vp = os.path.join(outdir, name + '_viewer.html')
     D['warnings'] = twarn; sz = write_viewer(D, vp)
     e1 = sheets.clay_sheet(vp, P, A, name, os.path.join(outdir, name + '_clay_sheet.png'))
@@ -656,7 +666,13 @@ def main(provp, outdir, name=None):
     json.dump(rep, open(os.path.join(outdir, name + '_inspection.json'), 'w'), indent=1)
     art = {'build': P['build'], 'notes': notes, 'tool_commit': P['_tool_commit'], 'artifacts': {}}
     for f in sorted(os.listdir(outdir)):
-        if f != name + '_artifacts.json': art['artifacts'][f] = {'sha256': sha256(os.path.join(outdir, f)), 'bytes': os.path.getsize(os.path.join(outdir, f))}
+        fp = os.path.join(outdir, f)
+        # A DIRECTORY IN THE OUTPUT DIR IS NOT AN ARTIFACT. Hashing every entry made a folder that had already been rendered
+        # once (it holds art/) die on its own subdirectory - the same self-contained-folder case as the SameFileError above,
+        # one line later, which is why the guard and this skip belong in the same commit.
+        if os.path.isdir(fp) or f == name + '_artifacts.json':
+            continue
+        art['artifacts'][f] = {'sha256': sha256(fp), 'bytes': os.path.getsize(fp)}
     json.dump(art, open(os.path.join(outdir, name + '_artifacts.json'), 'w'), indent=1)
     print('viewer %d bytes; page errors: %s' % (sz, e1 + e2)); return 0
 

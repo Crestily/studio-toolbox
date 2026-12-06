@@ -373,7 +373,7 @@ function info(){const lo=D.bbox[0],hi=D.bbox[1];
  document.getElementById('ro').textContent=fmt(D.tris)+' triangles   '+fmt(D.verts)+' vertices   full resolution';
  document.getElementById('nt').textContent='bbox  x '+(hi[0]-lo[0]).toFixed(4)+'   y '+(hi[1]-lo[1]).toFixed(4)+'   z '+(hi[2]-lo[2]).toFixed(4)+' m';
  const C=D.counts;
- if(C) document.getElementById('nt').textContent+='   sharp '+fmt(C.sharp||0)+'  open '+fmt(C.open||0)+'  non-manifold '+fmt(C.nonman||0)+'  AT THE BUILT POSE (an edge count without its pose means nothing: the same body reads 128 built and 2 at base -15 / elbow 90 / head 30)';}
+ if(C) document.getElementById('nt').textContent+='   sharp '+fmt(C.sharp||0)+'  open '+fmt(C.open||0)+'  non-manifold '+fmt(C.nonman||0)+'  AT THE BUILT POSE (an edge count without its pose means nothing: these counts belong to the pose this page is showing)';}
 const tg=(id,k)=>{const b=document.getElementById(id);b.onclick=()=>{S[k]=!S[k];b.classList.toggle('on',S[k]);draw();};};
 if(!SHOT||true){
  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>goTo(b.dataset.v,false));
