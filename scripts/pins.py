@@ -1080,6 +1080,11 @@ def _run_cached(rel, expected_red):
                 print('%-34s observed reads beyond the static closure (parser missed these): %s' % (rel, ', '.join(ent['extra_over_static'][:4]) + (' ... (%d in all)' % len(ent['extra_over_static']) if len(ent['extra_over_static']) > 4 else '')), flush=True)
         except ValueError as ex:
             print('%-34s not cached: %s' % (rel, str(ex)[:150]), flush=True)
+        except Exception as ex:
+            # A CACHE THAT CANNOT BE WRITTEN MUST NOT TAKE THE RUN, OR ITS COST, WITH IT. The store raised NotADirectoryError in a linked
+            # worktree, which killed --check before the cost record was written: no cost for any pin, so every pin stayed priced at
+            # the measure bound. The verdict is the run's; the cache is an optimisation, and it says so when it fails.
+            print('%-34s CACHE STORE FAILED (%s: %s); the pin ran and its verdict and cost still count' % (rel, type(ex).__name__, str(ex)[:120]), flush=True)
     return r
 
 

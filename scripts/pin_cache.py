@@ -18,7 +18,7 @@ problem-carrying runs are never stored, and storing one raises. State lives in .
 import ast
 import hashlib
 import json
-import os
+import os, subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,8 +29,21 @@ SPAWN_EVENTS = ('subprocess.Popen', 'os.system', 'os.exec', 'os.posix_spawn', 'o
 STATE_NAME = 'pin_cache.json'
 
 
+def _git_dir(root):
+    """The clone's own git dir. In a linked worktree root/.git is a FILE, so a path built from it cannot be written: every run
+    died with NotADirectoryError before it recorded a cost. --absolute-git-dir is right in a clone and in a worktree (commit.sh and
+    pins.py already use it)."""
+    try:
+        out = subprocess.run(['git', '-C', root, 'rev-parse', '--absolute-git-dir'], capture_output=True, text=True).stdout.strip()
+        if out:
+            return out
+    except Exception:
+        pass
+    return os.path.join(root, '.git')
+
+
 def _state_path(root):
-    return os.path.join(root, '.git', STATE_NAME)
+    return os.path.join(_git_dir(root), STATE_NAME)
 
 
 def _sha(path):
