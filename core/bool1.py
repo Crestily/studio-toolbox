@@ -1226,6 +1226,22 @@ def _fix_tjunctions(V, F, tol, rounds=6, side=None, other=None):
                     if done: break
             _refused = False; _new_mark = len(new)
             _why_f = []                                          # every refusal this face collected, in order (an exemption reads the list, not the last word)
+            if DEGENERATE_PIECES_NOT_ADDED:
+                # A PIECE WITH NO AREA IS NOT ADDED (main, 06:47). The producer was measured first, as asked: _split_pieces emits no
+                # degenerate piece on any of the three bodies (lamp seam 23,692 pieces, min area 1.566e-10 mm2 against tol^2 6.3e-14;
+                # perm operand 4,258 pieces, min 6.917e-14 m2 against 2.3e-19; spiral stair 620, min 9.471e-08). So the 2.002e-14 mm2
+                # piece that vetoed the seam patch is manufactured HERE, by this pass's own splitting. It covers no area, so dropping it
+                # changes the surface by nothing; what it changes is that a phantom can no longer hold a directed edge against a real
+                # patch, and the body no longer carries a zero-area face. The clause itself is untouched.
+                _keep_tris = []
+                for _tr in tris:
+                    _a0 = np.asarray(_tr, np.int64)
+                    _ar0 = 0.5 * float(np.linalg.norm(np.cross(V[_a0[1]] - V[_a0[0]], V[_a0[2]] - V[_a0[0]])))
+                    if _ar0 <= max(1e-12, tol * tol):
+                        FIX_LAST.setdefault('degenerate_pieces_not_added', []).append(dict(piece=tuple(int(x) for x in _tr), area=_ar0))
+                    else:
+                        _keep_tris.append(_tr)
+                tris = _keep_tris
             for tr in tris:
                 _k = (int(min(tr)), int(np.median(tr)), int(max(tr)))
                 _ds = [(int(tr[_i]), int(tr[(_i + 1) % 3])) for _i in range(3)]
@@ -3012,6 +3028,12 @@ RETRIANGULATE_REFUSED_PAIR = False  # 2026-12-05 7:20 AM: a piece refused by the
                                    # perm and takes that operand from 4 boundary edges to 814, because the vetoing sliver is 2000 times
                                    # smaller and does not sit beside the refused piece. The refusal is still topological, the piece is
                                    # still valid, and the veto belongs to the sliver-height rule (shape 2), not here. See LOG 7:20 AM.
+DEGENERATE_PIECES_NOT_ADDED = False  # 2026-12-06 6:48 AM. RULE: this pass may not add a piece whose own area is at or below
+                                     # tol^2. Measured: _split_pieces emits none on three bodies, so such a piece is this pass's own
+                                     # product; it covers no area, so dropping it moves no surface, and it can no longer veto a real patch. MEASURED: closes the
+                                     # curved-seam fixture (both cases SOLID, 0 boundary) and leaves the spiral stair identical, but on the perm
+                                     # operand (0,1,2) goes 7|20 -> 9|25, (2,0,1) goes 24|11 -> 24|18 and grows a non-manifold edge, (2,1,0) 0|19
+                                     # -> 0|21. OFF until that is understood; the table is in docs/DEFECT_curved_seam_union.md.
 DEGENERATE_PARTNER_CANNOT_VETO = False  # 2026-12-06 6:41 AM. RULE: the dupe_directed_edge clause may only be held against a piece
                                       # by a partner that IS a face. A partner whose own area is at or below the weld tolerance squared is three
                                       # nearly collinear points; it leaves the veto sets and the refused piece is judged again. Measured on the

@@ -182,3 +182,39 @@ factor (here 2e11) *and* the partner's three vertices to be collinear within `to
 
 The rule this produces, for the catalogue: a fix measured only on the body that motivated it is not measured. The fixture
 that closes is evidence that the mechanism is understood; the second body is what decides whether the rule is allowed.
+
+## The producer question: _split_pieces emits no degenerate piece on any of the three bodies
+
+Measured 06:48 (instrument: `_split_pieces` wrapped, area of every emitted piece against `tol^2`):
+
+| body | pieces emitted | degenerate (<= tol^2) | min piece area | tol |
+| --- | --- | --- | --- | --- |
+| lamp seam, `(knuckle u tube) u round bar` (mm) | 23,692 | 0 | 1.566e-10 mm2 | 2.5e-07 |
+| perm operand, `ms[1] u ms[2]` (m) | 4,258 | 0 | 6.917e-14 m2 | 4.8e-10 |
+| spiral stair, tread vs newel (m) | 620 | 0 | 9.471e-08 m2 | 3.2e-09 |
+
+So the 2.002e-14 mm2 piece that vetoed the seam patch is **not** a `_split_pieces` product. It is manufactured by the
+T-junction pass itself, when that pass splits a committed face and adds the pieces to its own veto sets. The producer is
+the consumer.
+
+**The upstream rule tried** (`DEGENERATE_PIECES_NOT_ADDED`): this pass may not add a piece whose area is at or below `tol^2`.
+Such a piece covers no area, so dropping it moves no surface; it only removes a phantom from the veto sets and a zero-area
+face from the body. The clause is untouched.
+
+| body | flag OFF | flag ON |
+| --- | --- | --- |
+| `(knuckle u tube) u round bar` | REFUSED, 9 boundary | SOLID, 0 boundary |
+| `pin u knuckle u tube u ROUND bar u head pin` | REFUSED, 9 boundary | SOLID, 0 boundary |
+| the fixture's two controls | PASS | PASS |
+| spiral stair | 4 open half-edges | identical |
+| perm (0,1,2) | 7 \| 20 | 9 \| 25 |
+| perm (0,2,1) | 16 \| 14 | 16 \| 14 |
+| perm (1,0,2) | 4 \| 20 | 4 \| 18 |
+| perm (1,2,0) | 12 \| 20 | 10 \| 21 |
+| perm (2,0,1) | 24 \| 11 | 24 \| 18, and a non-manifold edge appears |
+| perm (2,1,0) | 0 \| 19 | 0 \| 21 |
+
+Better on the fixture, mixed on the perm operand, and it grows a non-manifold edge where there was none - so it ships OFF
+too, on the same rule as the first one. What it establishes is where the garbage is born: not in `_split_pieces`, in this
+pass. The next attempt should look at the split that produces it - which face, which cut, and why a cut that covers no area
+is emitted at all - rather than at any tolerance on the veto.
