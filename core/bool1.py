@@ -2847,7 +2847,7 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
     # in the offset, exact as a derivative, and available on a result that has no volume. The denominator is the larger OPERAND,
     # which is a real volume because both operands are validated closed.
     _flux0 = LAST.get('flux')
-    _last_m = None
+    _last_m = None; _m_first = None
     _vbasis = max(abs(volume(_asmesh(A))), abs(volume(_asmesh(B)))) or 1.0
     for k in range(retries):
         off = rng.normal(size=3); off = off / np.linalg.norm(off) * 1e-5 * sc * (k + 1)
@@ -2865,13 +2865,20 @@ def _bool2(A, B, op, tol=None, retries=4, _verify_inner=False, allow_defect=None
             # not depend on the cutter's position at all: every further direction explores the configuration already measured, and a log
             # line saying "attempt 3 of 4" for it would claim work that cannot be done. Stop and say so.
             if not QUIET_RETRY:
-                print('bool1.%s: attempt %d reproduced the degenerate split margin %.6e to the last digit with a different cutter offset '
-                      '(the margin moved by %.1e relative across the attempts so far), so a further direction cannot change the outcome; '
-                      'the remaining %d attempt(s) are not run' % (op, k + 1, _m_now, abs(_m_now - _last_m) / max(abs(_m_now), 1e-300),
-                                                                   retries - k - 1), file=__import__('sys').stderr)
+                # THE MOVEMENT IS MEASURED AGAINST THE FIRST ATTEMPT, NOT AGAINST THE PREVIOUS ONE. The first version of this line
+                # compared the margin with itself and printed "moved by 0.0e+00", a number that measured nothing while looking like
+                # evidence: the same defect as the hardcoded provenance sentence, one layer down.
+                print('bool1.%s: attempt %d reproduced the degenerate split margin %.6e to the last digit with a different cutter offset; '
+                      'against attempt 1 (%.6e) the margin moved by %.1e relative, so a further direction cannot change the outcome and '
+                      'the remaining %d attempt(s) are not run'
+                      % (op, k + 1, _m_now, _m_first,
+                         abs(_m_now - _m_first) / max(abs(_m_first), 1e-300), retries - k - 1),
+                      file=__import__('sys').stderr)
             LAST['ladder_stopped_early'] = int(k + 1)
             break
         _last_m = _m_now
+        if _m_first is None and _m_now is not None:
+            _m_first = _m_now
         _cr = check(r) if len(r[1]) else None
         d = (_cr['boundary_edges'] + _cr['nonmanifold_edges'] + _cr['flipped_edges']) if _cr else 0
         # A NUDGE THAT COSTS MORE VOLUME THAN THE ENGINE PROMISES IS NOT ACCEPTED. OUTPUT_TOL_VOL was applied to every re-weld
