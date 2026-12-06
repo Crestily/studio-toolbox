@@ -24,6 +24,16 @@ sys.modules['playwright'] = None            # a clean box: any import of playwri
 sys.modules['playwright.sync_api'] = None
 from prov import required_errors, refusal_list, norm_refusal, normalise
 import sheets, run
+# IS THIS BOX ABLE TO RENDER AT ALL? Asked once, here, before playwright is hidden from group 4: run.py refuses at the RENDERER
+# preflight before it ever reaches the joint-contact check, so on a box without playwright or Chrome the contact refusal cannot be
+# reached and asserting it there reports the wrong module. Asked honestly rather than assumed, and the answer decides whether that
+# one assertion RUNS or says it did not.
+for _k, _v in _PW.items():
+    if _v is None: sys.modules.pop(_k, None)
+    else: sys.modules[_k] = _v
+_RENDERER = sheets.renderer_missing()
+sys.modules['playwright'] = None
+sys.modules['playwright.sync_api'] = None
 
 ok = True
 def chk(name, cond, extra=''):
@@ -196,24 +206,32 @@ try:
     chk('7 with scipy unimportable, the check REFUSES instead of returning no contacts', r7 is not None and 'scipy' in r7, r7)
     d7 = tempfile.mkdtemp(); out7 = os.path.join(d7, 'out'); pj7 = os.path.join(d7, 'provenance.json')
     json.dump({'build': dict(BUILD, mesh='m.glb')}, open(pj7, 'w'))
-    _rg, _vd = run.read_glb, run.validate
-    run.read_glb = lambda p: ([], [], [], []); run.validate = lambda P, g, n: ([], [])
-    for k, v in _PW.items():                     # a box that HAS a renderer, so only the contacts preflight can refuse here
-        if v is None: sys.modules.pop(k, None)
-        else: sys.modules[k] = v
-    try:
-        buf = io.StringIO()
+    if _RENDERER is not None:
+        # NOT A PASS. On a box with no renderer run.py refuses at the renderer preflight, which is EARLIER than the contact check,
+        # so this one assertion cannot run here. It says so rather than going green, and it says why, because a skip that prints
+        # nothing is the same fault as a check that never ran.
+        print('SKIP 7 run.py refusal NOT RUN: this box cannot render (%s), so run.py refuses at the renderer preflight before it '
+              'reaches the joint-contact check. The pack-level refusal above ran and passed; this assertion is untested here.'
+              % str(_RENDERER).split('.')[0])
+    else:
+        _rg, _vd = run.read_glb, run.validate
+        run.read_glb = lambda p: ([], [], [], []); run.validate = lambda P, g, n: ([], [])
+        for k, v in _PW.items():                 # a box that HAS a renderer, so only the contacts preflight can refuse here
+            if v is None: sys.modules.pop(k, None)
+            else: sys.modules[k] = v
         try:
-            with contextlib.redirect_stdout(buf): rc7 = run.main(pj7, out7)
-        except Exception as ex:                    # a crash here is a FAIL, not a traceback out of the pin
-            rc7 = 'raised %s: %s' % (type(ex).__name__, ex)
-        o7 = buf.getvalue()
-    finally:
-        run.read_glb, run.validate = _rg, _vd
-        sys.modules['playwright'] = None; sys.modules['playwright.sync_api'] = None
-    left = os.listdir(out7) if os.path.exists(out7) else []
-    chk('7 run.py refuses (rc 3) naming the joint-contact check and how to install scipy, and writes no artifact',
-        rc7 == 3 and 'joint contacts' in o7 and 'pip install scipy' in o7 and left == [], (rc7, o7.strip().splitlines()[-2:], left))
+            buf = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(buf): rc7 = run.main(pj7, out7)
+            except Exception as ex:                # a crash here is a FAIL, not a traceback out of the pin
+                rc7 = 'raised %s: %s' % (type(ex).__name__, ex)
+            o7 = buf.getvalue()
+        finally:
+            run.read_glb, run.validate = _rg, _vd
+            sys.modules['playwright'] = None; sys.modules['playwright.sync_api'] = None
+        left = os.listdir(out7) if os.path.exists(out7) else []
+        chk('7 run.py refuses (rc 3) naming the joint-contact check and how to install scipy, and writes no artifact',
+            rc7 == 3 and 'joint contacts' in o7 and 'pip install scipy' in o7 and left == [], (rc7, o7.strip().splitlines()[-2:], left))
 finally:
     for k, v in _SAVED.items():
         if v == 'ABSENT': sys.modules.pop(k, None)
