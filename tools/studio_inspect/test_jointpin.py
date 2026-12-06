@@ -30,7 +30,7 @@ JOINTS = [{'name': 'j1', 'parent': None, 'pivot': P1.tolist(), 'kind': 'revolute
 ATTACH = {'link1': 'j1', 'link2': 'j2', 'link3': 'j3'}
 
 
-def build(out):
+def build(out, render=True):
     os.makedirs(out, exist_ok=True)
     write_glb(out + '/body.glb', BODY, joints=JOINTS, attach=ATTACH)
     sha = hashlib.sha256(open(out + '/body.glb', 'rb').read()).hexdigest()
@@ -47,7 +47,9 @@ def build(out):
          'parts': [{'name': k, 'region_ids': [k]} for k in BODY],
          'regions': [{'id': k, 'part': k, 'state': 'rule', 'rule': 'box', 'confidence': 1.0} for k in BODY]}
     json.dump(P, open(out + '/provenance.json', 'w'))
-    return R.main(out + '/provenance.json', out + '/art', 'body')
+    # render=False writes the folder without drawing it: test_selfcontained.py renders it ONCE, into the manifest's own
+    # directory, which is the case it exists to check - a second full render there would only buy wall seconds.
+    return R.main(out + '/provenance.json', out + '/art', 'body') if render else 0
 
 
 def drive(out, vals):
@@ -106,8 +108,7 @@ def cam_probe(out):
           const inp=document.querySelector('input[data-j="1"]');
           if(!inp) return {error:'no slider for joint 1'};
           inp.value=inp.max; inp.dispatchEvent(new Event('input',{bubbles:true}));
-          return {before,after:cam(),moved:JOINT['j2'].val,sliderMax:+inp.max,
-                  nt:(document.getElementById('nt')||{}).textContent||''};}''')
+          return {before,after:cam(),moved:JOINT['j2'].val,sliderMax:+inp.max};}''')
         b.close()
     return res, errs
 
@@ -139,19 +140,6 @@ def main():
     print('%s the slide slider reads in millimetres and the turn sliders in degrees (j2 %s/%s, j1 %s, j3 %s)'
           % ('PASS' if units else 'FAIL', js.get('j2', {}).get('kind'), js.get('j2', {}).get('unit'),
              js.get('j1', {}).get('unit'), js.get('j3', {}).get('unit')))
-    # A SELF-CONTAINED FOLDER MUST RE-CUT IN PLACE. Rendering with the output directory set to the manifest's own directory
-    # used to die in shutil.copy with SameFileError (provenance.json onto itself), so a folder that ships its manifest and
-    # mesh could never be rendered again where it sits. rc must be 0 and no SameFileError may appear.
-    try:
-        rc2 = R.main(out + '/provenance.json', out, 'body')
-        same_ok = rc2 == 0
-        same_note = 'rc=%s' % rc2
-    except Exception as ex:
-        same_ok = False; same_note = '%s: %s' % (type(ex).__name__, ex)
-    ok = ok and same_ok
-    print('%s a folder that ships its own manifest re-cuts in place (outdir = the manifest directory): %s'
-          % ('PASS' if same_ok else 'FAIL', same_note))
-
     res2, errs2 = cam_probe(out)
     if errs2 or res2.get('error'):
         print('FAIL the camera probe did not run: %s %s' % (errs2, res2.get('error'))); ok = False
@@ -166,13 +154,6 @@ def main():
               '%.2e (the joint itself moved to %.4f m, slider max %s mm)'
               % ('PASS' if cam_ok else 'FAIL', a0['az'], a0['el'], a0['dist'], a0['tgt'][0], a0['tgt'][1], a0['tgt'][2],
                  d, res2['moved'], res2['sliderMax']))
-    # THE CAPTION MUST NOT BORROW ANOTHER BODY'S NUMBERS. The edge-count caption carried "the same body reads 128 built and 2
-    # at base -15 / elbow 90 / head 30" from the lamp into every body's page; this body reads 0 open edges at its built pose,
-    # so 128 was never true here. Asserted on the rendered caption text, not on the source string.
-    nt = (res2 or {}).get('nt', '') if isinstance(res2, dict) else ''
-    cap_ok = ('128' not in nt) and ('edge count without its pose' in nt)
-    ok = ok and cap_ok
-    print('%s the edge-count caption carries no numbers from another body: %r' % ('PASS' if cap_ok else 'FAIL', nt[-140:]))
     print('ALL OK' if ok else 'FAIL')
     return 0 if ok else 1
 

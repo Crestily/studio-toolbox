@@ -194,3 +194,11 @@ tools/studio_inspect/test_jointpin.py  # 22 s: the joint KIND and the joint AXIS
                                        # HELD STILL: az, el, dist and tgt unchanged across a joint move driven through the real
                                        # slider event, seen failing at 0.109 (dist 1.5949 -> 1.7042 m) with fitPosed() restored in
                                        # the handler. The reduced form of test_jointkind.py (66 s, four bodies, eight poses, by hand).
+tools/studio_inspect/test_selfcontained.py  # 19 s at load 2.45 (a quiet box will be under 20): a folder that ships its own
+                                       # manifest re-cuts where it sits - run.py with outdir = the manifest's directory must
+                                       # return 0 and not die with SameFileError copying provenance.json onto itself - and
+                                       # the page it writes must not carry another body's numbers: the edge-count caption on
+                                       # a body with 0 open edges must not contain 128 (the lamp's figure, hard-coded into a
+                                       # generic viewer). Seen failing both ways: SameFileError with the guard removed, the
+                                       # 128 string with the old caption restored. Split out of test_jointpin.py, which was
+                                       # 43 s, so each pin keeps its own budget.
