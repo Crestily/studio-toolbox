@@ -308,7 +308,7 @@ while : ; do
   # THE SCOPE'S MEMBERS ARE FORWARDED, NOT JUST ITS COUNT. pins.py names every pin in scope with the reason it is in; this filter
   # used to keep only CEILING/COSTS, so the names were computed and then swallowed by the caller - the same fault as printing a count
   # nobody can check, one layer up.
-  printf '%s\n' "$_plan" | grep -E '^(CEILING|COSTS|UNPRICED|MEASURE|  [0-9]|SCOPE |  IN SCOPE|  OUT OF SCOPE)' >&2 || true
+  printf '%s\n' "$_plan" | grep -E '^(CEILING|COSTS|UNPRICED|CAP ON MEASURE UNITS|MEASURE|  [0-9]|SCOPE |  IN SCOPE|  OUT OF SCOPE)' >&2 || true
   case "$_plan" in
     *"REFUSED: THE SET IS OVER ITS CEILING"*)
       printf '%s\n' "$_plan" | grep -E '^REFUSED: THE SET' >&2
@@ -555,6 +555,7 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
   _sv_sentence=""
   [ "${_sv_all:-0}" -gt 0 ] && _sv_sentence=" and counted ${_sv_all} more assertions from pins SERVED FROM CACHE (not executed now: their byte-identical green runs are the record, and the unit lines name them)"
   [ -n "$_gate_out" ] && printf '%s\n' "$_gate_out" | tail -2
+  printf '%s\n' "$_fp_plan" | grep -E '^CAP ON MEASURE UNITS' >&2 || true
   echo "GATES COMPLETE on tree $(printf '%s' "$_ts" | cut -c1-8): units ${_seq} all green; the pin units covered ${_files_all} files (pins served from cache are named in the unit lines above, not run now) and executed ${_ass_all} assertions now${_sv_sentence}, across every invocation on this tree."
   if [ "$_files_all" = "0" ]; then
     echo "GATES COMPLETE (SCOPE EMPTY): every pin was out of scope for this diff, so the pins looked at nothing. That is a fact about the diff, not a pass - STUDIO_PINS_SCOPE=all runs the whole set." >&2

@@ -775,6 +775,9 @@ def _cost(path):
     return _annotation_cost(path)
 
 
+_CAP_INFO = None      # what the MEASURE-unit cap decided this plan; printed by the plan, never inferred by the reader
+
+
 def split_plan(pins, of):
     """Assign pins to `of` groups so each fits a command window: heaviest first into the lightest group.
 
@@ -838,6 +841,11 @@ def split_plan(pins, of):
     _need = max(1, int(math.ceil(_heavy_tot / _cap_est))) if heavy else 0
     _keep = _need
     _take = min(len(unmeasured), max(0, len(groups) - len(_reserved) - _keep))
+    # THE CAP IS PRINTED, NOT SILENT. A unit the cap takes away from the unpriced pins is a pin that may not have run, and a run that
+    # does not say so claims coverage it does not have. What the plan does with each unpriced pin under the cap is reported by name.
+    global _CAP_INFO
+    _CAP_INFO = dict(cap=_cap_est, reserved=_keep, spare=max(0, len(groups) - len(_reserved) - _keep), units=len(groups),
+                     total=_heavy_tot, swing=_sw)
     _measure_idx = set()
     for _q in unmeasured[:_take]:
         _i = next(k for k in range(len(groups)) if k not in _reserved)
@@ -1312,6 +1320,26 @@ def main(argv):
                       '%.0f s measure bound, and not the largest cost this clone has measured (that number was somebody else\'s pin and it '
                       'moved with whatever else was expensive that day). Each one is in a MEASURE unit whose run writes its row.'
                       % (len(unmeasured), ', '.join(os.path.basename(q) for q in unmeasured), SET_FILE, _measure_bound()))
+            if unmeasured and _CAP_INFO:
+                _alone, _shared, _packed = [], [], []
+                for _q in unmeasured:
+                    _g = next((k for k, _gg in enumerate(groups) if _q in _gg), None)
+                    if _g is None or _g not in _mu:
+                        _packed.append(_q)          # no unit at all, or packed with priced pins: its run is not a clean measurement
+                    elif sum(1 for _r in groups[_g] if _r in unmeasured) > 1:
+                        _shared.append(_q)
+                    else:
+                        _alone.append(_q)
+                print('CAP ON MEASURE UNITS: %d of %d units reserved for the priced pins (%.0f s of priced cost at a %.0f s cap: the '
+                      'smaller of %.0f s (0.7 x window) and %.0f s (bound / the box swing %.2fx)), leaving %d for %d unpriced pin(s). '
+                      'Own unit: %s. Sharing a MEASURE unit, so it runs but a kill there records a floor for each: %s. NOT RUN, named '
+                      'rather than counted as covered: %s.'
+                      % (_CAP_INFO['reserved'], _CAP_INFO['units'], _CAP_INFO['total'], _CAP_INFO['cap'],
+                         0.7 * float(os.environ.get('STUDIO_WINDOW', '118')), _bound() / max(1.0, _CAP_INFO['swing']),
+                         _CAP_INFO['swing'], _CAP_INFO['spare'], len(unmeasured),
+                         ', '.join(os.path.basename(q) for q in _alone) or 'none',
+                         ', '.join(os.path.basename(q) for q in _shared) or 'none',
+                         ', '.join(os.path.basename(q) for q in _packed) or 'none'))
             _fl = [(k + 1, q, _floor_of(q)) for k, g in enumerate(groups) for q in g if _floor_of(q)]
             for _k, _q, _e in _fl:
                 print('FLOOR unit %d pin %s at_least %.0f load %s kills %d'
