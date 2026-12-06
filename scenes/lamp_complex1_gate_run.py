@@ -63,17 +63,17 @@ def main():
     def _ck(name):
         pth = os.path.join(HERE, '..', 'data', 'g4ckpt_%s.json' % name)
         return json.load(open(pth)) if os.path.exists(pth) else None
-    bs, a1 = _ck('base-shade'), _ck('arm1-shade')
+    bs, a1, ba = _ck('base-shade'), _ck('arm1-shade'), _ck('base-arm2')
     def _st(d):
         if d is None:
             return 'NOT RUN'
         closed = (len(d['stack']) == 0 and not d['fails'])
-        return '%s (%d nodes, %d bound-pruned, queue %d, %d unresolved leaves, worst certified margin %.3f mm)' % (
-            'CERTIFIED' if closed else 'IN PROGRESS', d['nodes'], d['bound_pruned'], len(d['stack']), len(d['fails']), d['worst'][0] * 1000)
-    _closed = [d is not None and len(d['stack']) == 0 and not d['fails'] for d in (bs, a1)]
+        return '%s (%d nodes, %d bound-pruned, queue %d, %d unresolved leaves, worst certified margin %.6f mm)' % (
+            'CERTIFIED' if closed else 'IN PROGRESS', d['nodes'], d['bound_pruned'], len(d['stack']), len(d['fails']), d['worst'][0])
+    _closed = [d is not None and len(d['stack']) == 0 and not d['fails'] for d in (bs, a1, ba)]
     row('G4b', 'PASS' if all(_closed) else 'OPEN',
-        'base-arm2 CERTIFIED (carried from the R80 body, worst margin 848.333 mm, not re-run tonight); '
-        'arm1-shade ' + _st(a1) + '; base-shade ' + _st(bs))
+        'non-adjacent pairs, all three from scratch on the DISC_R 71 body: base-arm2 ' + _st(ba) + '; arm1-shade '
+        + _st(a1) + '; base-shade ' + _st(bs))
     import blend1 as BL
     ns = {}
     exec(open('/tmp/g5.py').read().split('A = shade_field()')[0], ns)
