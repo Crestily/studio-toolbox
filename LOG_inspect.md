@@ -501,3 +501,24 @@ call. Either the unit can be priced and scheduled inside one window, or every si
 Timing taken at load 1.57 to 1.27 (another lane running), one core. No gate should have been started at that load - the stop
 line is 1.2 - and the numbers above are recorded with the load so nobody reads them as a quiet-box cost.
 Also: plain git is for non-main scratch branches only. Never for main.
+
+### Check 7 on pinfix-envaware: the shape was wrong twice, and the second time for the same reason as the first
+The renderer-aware pin (10cb54ad) left the run.py refusal assertion in an else branch and printed a SKIP line otherwise, so that
+site never executed on a box with no renderer. The first repair (35e7631e) added a counted chk inside the skip branch - which
+made the skip honest and left the fault exactly where it was, because two chk calls in two branches can never both execute on
+one box. The gate said so: 65 of 66 sites, line 259 never ran.
+The fix (55ef59ad) is one call site with the branch INSIDE the condition: no renderer, the condition is "the SKIP line names
+playwright and Chrome by path and blames no environment"; renderer present, it is "run.py returns rc 3 naming the joint-contact
+check and how to install scipy and writes no artifact". A branch around an assertion is a site that does not run; a branch
+inside its condition is a site that always runs.
+ACCEPTANCE, and it is mechanical from here on: the file's check-site count is identical with and without a renderer, and every
+site in it executes on both. Measured with core/pinrun.py site accounting, one core, load beside each wall time:
+  with a renderer      65 of 65 sites, 92 assertions, 408 ms at load 0.08
+  forced no-renderer   65 of 65 sites, 92 assertions, 355 ms at load 0.08
+The count is 65 and not the 66 the previous shape had, because merging the two branch sites removed one. No site was padded to
+reach a number, and the assertion total is now identical on both boxes (92), which it could not be while one branch carried an
+extra line.
+Plants, one per branch, each red then restored: skip reason cut at the first '.' -> FAIL 7 (281 ms, load 0.07); condition
+expecting rc 0 -> FAIL 7 (280 ms, load 0.07); restored, ALL OK both ways at load 0.07.
+STUDIO_PIN_FORCE_NORENDER=1 exists only so the no-renderer branch can be observed on a box that renders: it calls the real
+sheets.renderer_missing() with importlib.util.find_spec lying about playwright, and nothing else.
