@@ -1123,3 +1123,17 @@ Measured by the lane that wrote it (1 vCPU, 1993 MB, no swap): full box at h 0.3
 21,625,056 cells, 785.8 s = 13 min 6 s at 27,520 cells/s, peak RSS 903 MB, in 19 slices of under 120 s. The gate's own window
 is 325x325x207 = 21,864,375 cells on the post-bore mesh (11,573 verts / 23,146 faces); that mesh is exported at
 /downloads/lamp_shade_postbore.npz for the lane to measure rather than extrapolate.
+
+## The G5 junction scan costs 31 min 51 s per invocation, and that is the argument for the march (07:18)
+
+Measured with v4 on the post-bore shade at the gate's h=0.34 (1 vCPU, loadavg 0.65): blend1.junction_points' lattice is
+245 x 137 x 277 = 9,297,505 points, the field runs at 4,826-4,896 points/s over six slabs, so the scan alone is 1,911 s before
+the blend starts. Ten slabs take 78.5 s and found zero band hits, because the lattice is a box around a tilted cylinder and the
+junction is a curve inside it.
+
+THE COST IS NOT THE GATE'S COST, IT IS THE COST OF ONE INVOCATION, and a gate that needs two dozen invocations is a gate people
+route around. That is the argument for the march, more than the 5.6x: the banded march runs 27,520 cells/s on the same
+converter and classifies band against far before it evaluates anything, so it does not spend 9.3M evaluations looking for a
+curve. Main's conditions on taking it: the march's junction set must match the pointwise lattice point for point at an
+affordable h (h 1.0), with any difference named, and the march stays a selection step - every junction point is evaluated
+exactly, never a propagated value.

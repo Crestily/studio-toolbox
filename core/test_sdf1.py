@@ -20,6 +20,7 @@ path, and it is the one that caught the sign being wrong near corners while the 
 
 Run: python3 core/test_sdf1.py   (one vCPU, about a minute)
 """
+import os
 import signal
 import sys
 import time
@@ -291,6 +292,37 @@ def main():
     insc = _ray_inside(Qrc, Vc, Fc)
     chk('ray-cast sign, cube: 4000 points, against a reference that shares no code with the converter',
         bool(((frc < 0) == insc).all()), 'disagreements %d of 4000' % int(((frc < 0) != insc).sum()))
+
+    # THE MESH THE GATE ACTUALLY FIELDS (main, 07:17). data/lamp_shade_postbore.npz is the post-bore shade exported from the
+    # gate's own build path: 11,573 verts / 23,146 faces, bbox 110.0 x 110.0 x 70.0 mm. THIS CASE IS RED TODAY and it is meant
+    # to be red. Two samples, two counts, both recorded rather than one chosen: the lane that wrote the reference found 1
+    # disagreement of 2000 at i=466, p=(-36.26, 10.54, 58.52), a bore-rim tie; THIS FILE'S OWN SAMPLE (seed 0, uniform over the
+    # bbox) finds 4 of 2000, first at i=576, p=(-35.375, -18.225, 56.13), where the field says -8.69011 and all SEVEN ray
+    # directions say outside. The other three are i=1297 (-24.37554, all seven outside), i=1383 (-10.48070) and i=1763
+    # (-1.55524). Those are not rim ties: the magnitudes are 1.6 to 24.4 mm, so the sign is wrong away from any tie.
+    # The reference was controlled before this was believed: on 40 randomly chosen faces, 0.15 mm into the material the field is
+    # negative 40/40 and the ray cast inside 40/40, and 0.15 mm out it is positive 40/40 and outside 40/40 - so the four
+    # disagreements are the converter's, not the adjudicator's. A pin that has to be softened to pass is the mistake the first
+    # 22 pins made: their reference shared _feature_sign with the converter, so a sign defect could not falsify them.
+    _zp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'lamp_shade_postbore.npz')
+    if not os.path.exists(_zp):
+        chk('ray-cast sign, post-bore shade', False, 'data/lamp_shade_postbore.npz is missing, so the mesh the gate fields was NOT tested')
+    else:
+        _z = np.load(_zp)
+        Vs = np.asarray(_z['V'], np.float64); Fs = np.asarray(_z['F'], np.int64)
+        fs = mesh_field(Vs, Fs, 0.34)
+        Qs = np.random.default_rng(0).uniform(fs.bmin, fs.bmax, size=(2000, 3))
+        fsv = fs(Qs)
+        ins = _ray_inside(Qs, Vs, Fs)
+        _bad = np.nonzero((fsv < 0) != ins)[0]
+        _det = '%d of 2000 disagree' % len(_bad)
+        if len(_bad):
+            _i = int(_bad[0])
+            _det += (', first i=%d at %s: the field says %+.5f (%s), the ray cast says %s'
+                     % (_i, np.round(Qs[_i], 3).tolist(), float(fsv[_i]), 'inside' if fsv[_i] < 0 else 'outside',
+                        'inside' if ins[_i] else 'outside'))
+        chk('ray-cast sign, post-bore shade: 2000 points on the mesh the gate fields, against the same independent reference',
+            len(_bad) == 0, _det)
 
     # 6. refusals
     try:
