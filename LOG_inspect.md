@@ -522,3 +522,22 @@ Plants, one per branch, each red then restored: skip reason cut at the first '.'
 expecting rc 0 -> FAIL 7 (280 ms, load 0.07); restored, ALL OK both ways at load 0.07.
 STUDIO_PIN_FORCE_NORENDER=1 exists only so the no-renderer branch can be observed on a box that renders: it calls the real
 sheets.renderer_missing() with importlib.util.find_spec lying about playwright, and nothing else.
+
+### A green that counted nothing: the third way this codebase has produced a proof that proves nothing
+A check kept as `ok = ok and good` inside main() is not a check, it is a boolean nobody counts. It prints PASS, it returns a
+verdict, and it can be the only thing standing between a broken behaviour and a green gate - but the site accounting cannot see
+it, so the file reports zero check sites and, since scripts/pins.py emptied ZERO_SITE_OK on purpose, the gate refuses the file
+as uncountable instead of passing it as clean.
+I found this in my own work twice in one sitting: test_jointpin.py ran rc 0, printed ALL OK, and reported ASSERTIONS EXECUTED: 0
+under core/pinrun.py, because all five of its comparisons lived as expressions in main(); test_selfcontained.py was the same
+shape with two, and a scan of all 70 files in scripts/pins.txt found it as the only zero-site pin left in the tree.
+It is the third distinct way this repo has produced a green that proves nothing, and it is the cheapest to find mechanically:
+  - a check that never runs (a site in a branch the box never takes, or defined and never called)
+  - a check that runs but cannot fail (no plant, or a plant that removes one of two guards)
+  - a check that never existed as a site at all (`ok = ok and good`), which is this one
+The first two need a plant to find. The third needs one parse: parse_sites over the file, and zero means the file is uncounted,
+not clean. That is worth running over every registered pin, not just the ones a change touches.
+The conversion is mechanical - the house chk() call, one per comparison, and for a comparison that only happens in an else
+branch, one site with the branch inside the condition. My own files: test_jointpin.py 3 sites / 5 assertions, test_selfcontained.py
+2 sites / 2 assertions, test_contract.py 70 sites / 97 assertions, all executed, each seen failing under a plant before it was
+called done.
