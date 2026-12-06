@@ -14,6 +14,15 @@ W = np.sqrt(2) / 2
 WT = np.array([1, W, 1, W, 1, W, 1, W, 1.0])
 UK = np.array([0, 0, 0, .25, .25, .5, .5, .75, .75, 1, 1, 1.])
 H, R_RIM, R_TOP, WALL = 70.0, 55.0, 20.0, 3.0
+# RIM_Z: the rim is raised off z = 0, so the shade's lowest point sits 4.2 mm above the plane it used to occupy.
+# WHY (measured, not preferred): the shade rim passes the base disc rim with a certified margin of 0.000089 mm on the R71 body, and
+# a certificate whose margin is a tenth of a micron describes how close two surfaces pass, it does not certify clearance. Of the two
+# levers measured at 13:48, shrinking the shade radially does NOT clear that disc - the penetrating vertices sit at z 7.96 to 11.97
+# inside a disc whose top is at z 12, so the rim has to rise, not move inward. Cost: shade height 70 -> 65.8 mm (-6 percent), rim
+# radius 55 -> 52.9 mm because the cone line is fixed and only its bottom 4.2 mm is trimmed, and the rim annulus closes at z = RIM_Z.
+# The collar junction is at z = 45, far above the trim, so its SSI loops are untouched by construction - which is a claim this
+# parameter change has to be measured against, not assumed.
+RIM_Z = 4.2
 ALPHA = np.arctan2(R_RIM - R_TOP, H)                  # cone half angle
 R_COLLAR, TILT_DEG = 10.0, 35.0
 ZC, S_IN, S_OUT = 45.0, -12.0, 22.0                    # collar crossing height on the outer cone, stub into cavity, free length
@@ -34,8 +43,8 @@ def r_inner(z): return r_outer(z) - WALL / np.cos(ALPHA)
 
 def shade_surfaces():
     z_in_top = H - WALL
-    outer = cone(R_RIM, 0.0, R_TOP, H, 'shade_outer')
-    inner = cone(r_inner(0.0), 0.0, r_inner(z_in_top), z_in_top, 'shade_inner')
+    outer = cone(r_outer(RIM_Z), RIM_Z, R_TOP, H, 'shade_outer')
+    inner = cone(r_inner(RIM_Z), RIM_Z, r_inner(z_in_top), z_in_top, 'shade_inner')
     return outer, inner
 
 

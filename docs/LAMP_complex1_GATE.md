@@ -471,3 +471,35 @@ verdict line is now computed from the rows rather than typed: `GATE VERDICT: CLO
 UNCERTIFIED 1, OPEN 1, CARRIED 1. Rows that establish less than their title claims: G4a, G5`. G1 and G7 carry the honest note
 that they read a document and a log respectively, and G2 that closure of a link is silent about the assembly and about
 interference.
+
+## 07:29 body change: the shade rim raised 4.2 mm (RIM_Z 0 -> 4.2), body 102123a2dfd0 -> 3454402afbf0
+
+Main's call, and the reason is the certificate itself: base-shade certified at a margin of 0.000089 mm. A certificate whose
+margin is a tenth of a micron does not certify clearance, it describes how close two surfaces pass, so the body moved instead of
+the margin being reported again. The lever is the rim, not the radius: the penetrating vertices sat at z 7.96-11.97 inside a disc
+whose top is at z 12, so shrinking the shade radially moves the rim inward over the disc and cannot clear it.
+
+Geometry: `scenes/lamp_complex1_junction.py`, RIM_Z = 4.2. The cone line is fixed and its bottom 4.2 mm is trimmed, so the shade
+is 65.8 mm tall instead of 70 (-6 percent), the rim radius is 52.9 instead of 55, and the rim annulus closes at z = 4.2. The
+collar junction is at z = 45, above the trim; that it survived is measured, not assumed: the shade rebuilt to 11,559 v / 23,118 f,
+closed, 0 boundary edges, 0 non-manifold edges, 1 component, volume 59393.83 mm3.
+
+Measured gaps on the new body (kinem1.mesh_distance, base vs shade, mm):
+
+| pose (base / elbow / head) | R71 body | RIM_Z 4.2 body |
+| --- | --- | --- |
+| 60 / 135 / 59.74 - the crossing | 0.0000000 (crossing clamp) | 4.885757 |
+| 0 / 135 / 59.74 - the ring at every base angle | 0.0000000 | 4.885757 |
+| 114.55 / 134.87 / 60.23 - the 13:32 interference | 0.00000 | 5.526253 |
+| 61 / 135 / 60.00 - the old window minimum | 0.673387 (window) | 5.045189 |
+| 110 / 135 / 59.00 | - | 4.629680 |
+
+Window base 57-63 x head 59.40-60.00 at elbow 135: 20 of the 35 poses measured before the budget stop, minimum **4.681609 mm**
+at base 58 / head 59.40. That is a window measurement and not a certificate, exactly as the 0.673 mm line above was.
+
+**G4b is now RED on this body and that is the stamp rule working, not a regression.** The three checkpoints are stamped
+102123a2dfd0 and this run loads 3454402afbf0, so the row refuses to read them. Re-certifying base-shade on the new body is a
+bound sweep and has not been run.
+
+Sheet: `renders/lamp_rim_raised_sheet.png` (four views at the pose the gate was red at, a close-up of the rim above the disc,
+and the numbers), from `scenes/lamp_complex1_sheet.py`.
