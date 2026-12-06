@@ -1137,3 +1137,31 @@ converter and classifies band against far before it evaluates anything, so it do
 curve. Main's conditions on taking it: the march's junction set must match the pointwise lattice point for point at an
 affordable h (h 1.0), with any difference named, and the march stays a selection step - every junction point is evaluated
 exactly, never a propagated value.
+
+## The 4-of-2000 sign defect is a distance TIE between two triangles, decided by candidate order (07:21)
+
+Diagnosis on the post-bore shade, v4, h=0.34. For each of the four points the pin flags:
+
+| i | the field's value | magnitude vs brute force | the field signed with | brute-force nearest | their distance |
+| --- | --- | --- | --- | --- | --- |
+| 576 | -8.69011 | equal to 1e-15 | triangle 22394, Q=(-36.430, -9.731, 54.630) | 21941 | 8.690109 both |
+| 1297 | -24.37554 | equal | 22976, Q=(-44.996, -9.420, 56.992) | 22142 | 24.375542 both |
+| 1383 | -10.48070 | equal | 23143, Q=(-36.044, -9.349, 56.250) | 22004 | 10.480700 both |
+| 1763 | -1.55524 | equal | 22820, Q=(-45.007, -9.210, 56.122) | 22282 | 1.555244 both |
+
+Two triangles at the same distance to 1e-15, and the sign is decided by which one the search happens to keep: `_eval` does
+`sign = self._feature_sign(P, btri, Qw)` where `btri` is an argmin over candidates, and an argmin over equal values is decided
+by order, not by geometry. On a hollow body the tie is between a triangle on the wall the point is outside of and a triangle on
+the opposite wall, whose pseudonormals point opposite ways, so the same distance comes back with either sign. `_feature_sign` is
+innocent: called with the true nearest triangle and its closest point it returns +1 for all four, and dot(n, p - q) is +8.65,
++24.34, +10.46 and +1.48 - outside, every one.
+
+Rate: 4 of 2000 points, 0.2 per cent, uniform over the bbox, seed 0 - the points are named above and the pin
+(core/test_sdf1.py, post-bore shade case) re-runs them. This is the same class as the bore-cap tie main found on the handed
+file, which is why v4 fixes those six and not these four: v4 changed the SEARCH, and the tie is in the argmin, which both
+versions share.
+
+Where the fix belongs: at a tie, the sign must not be decided by candidate order. The candidates are to aggregate the
+pseudonormal over every triangle within a tolerance of the minimum distance (the angle-weighted sum over an equidistant set is
+the well-defined answer), or to prefer the triangle the point projects into rather than onto an edge of. Not implemented - the
+march waits behind this, per main, and a speed change on top of a wrong sign produces a wrong answer faster.
