@@ -15,8 +15,19 @@ subprocess.run(['git', 'worktree', 'add', '-q', '--detach', wt, 'HEAD'], check=T
 try:
     for rel in ('scripts/pin_cache.py', 'scripts/pins.py', 'scripts/gate_state.sh', PIN):   # the tree under test, not HEAD
         shutil.copy(os.path.join(ROOT, rel), os.path.join(wt, rel))
-    open(os.path.join(wt, 'scripts', 'pins.txt'), 'w').write(PIN + '\n')
+    # THE PLANTED PIN IS PRICED BY AN EXPLICIT '@cost' CLAIM, and that is load-bearing: an UNPRICED pin is a MEASURE unit, whose
+    # run bypasses the cache by design (a cached pin writes no cost row, so the unknown would never end). With the pin unpriced this
+    # scenario never reached pin_cache.lookup/store at all, so all four assertions below about the cache path silently became
+    # assertions about a path the run no longer takes - green on the tree it was written on, red once the measure path existed.
+    open(os.path.join(wt, 'scripts', 'pins.txt'), 'w').write(PIN + '  # @cost 1s: priced so this scenario exercises the CACHE path\n')
     chk('this really is a linked worktree: .git is a file', os.path.isfile(os.path.join(wt, '.git')))
+    # AND THE PIN MUST BE PRICED, or the scenario silently stops testing the cache: an unpriced pin is a MEASURE unit and its run
+    # bypasses the cache by design. This assertion is what makes the four cache assertions below fail loudly if that ever changes.
+    _pr = subprocess.run([sys.executable, 'scripts/pins.py', '--plan', '--of', '1'], cwd=wt, capture_output=True, text=True,
+                         env=dict(os.environ, STUDIO_PIN_CACHE='on'))
+    _pl = _pr.stdout
+    chk('the planted pin is PRICED, so this scenario reaches the cache path at all', 'MEASURE unit' not in _pl and 'group 1/1' in _pl,
+        ((_pl.splitlines() or ['no plan'])[0][:70] + ' rc=%s err=%s' % (_pr.returncode, (_pr.stderr or '')[-120:].replace(chr(10), ' '))))
     gd = subprocess.run(['git', '-C', wt, 'rev-parse', '--absolute-git-dir'], capture_output=True, text=True).stdout.strip()
     costs = os.path.join(gd, 'pin_costs.json')
 
