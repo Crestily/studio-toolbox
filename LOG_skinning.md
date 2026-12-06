@@ -4033,3 +4033,32 @@ AND THE PLACEHOLDER PRICE WAS REPLACED BY A MEASUREMENT, NOT BY AN ARGUMENT: the
 test_thresholds.py and test_declared_wall.py, had no cost entry at all and were priced at the 28 s measure bound - 60 s of a 90 s unit
 that did not exist. Both were run and timed here: 0.28 s and 0.30 s, both green (26 and 15 assertions). Their entries are now in
 pin_costs.json with n = 1, so the planner no longer prices them at a bound, and pin2's real price is about 30 s rather than 90.
+
+## 2026-12-05 17:52 - WITHDRAWN IN PLACE: THE |P - C| <= 1.5 r MEMBERSHIP RULE DOES NOT SEPARATE A FALSE ROOT FROM A LEGITIMATE ONE
+The rule went in at 17:41 and it is out again at 17:52, and the reason is that a pin caught it: core/test_fillet_centre.py went red on
+"network joint is centre-exact, blended, none fell back" at phi 113.1 degrees. That joint is legitimate and my rule refused it.
+WHY IT CANNOT WORK, measured rather than argued: ON AN EXTENDED CREASE THE BALL CENTRE IS FAR FROM P ALONG THE CREASE. For two
+half-planes the crease is straight and every point along it shares one centre, so a point 20 mm along the crease is 22 mm from C with
+nothing wrong. Sampled over the band (a < r and b < r) on plane pairs, |P - C| - r reaches 14.40 mm at 90 degrees, 13.56 at 75, 13.01
+at 59.5, 14.08 at 45, 17.66 at 30, 16.87 at 113.1 and 33.15 at 150 - up to 3.3 r, against the false centre's 2.99 r. THERE IS NO
+MULTIPLE OF r THAT SEPARATES THEM. The shape of the rule was wrong, not its constant.
+WHAT THIS DOES TO THE 17:43 ENTRY: the refusal-cost numbers in it (105 of 600 points, 17.5 per cent, max +0.0791, mean +0.0288 mm)
+were taken with the 1.5 r rule in place, so they describe THAT rule's refused set and not a property of the operator. They stand as the
+cost of that rule; they are NOT the cost of the fix, because the fix is not in. Anyone quoting 0.079 mm must quote the rule with it.
+STATE OF THE DEFECT, unchanged from 17:41: the false centre is real, reproduced, and still in the code. The pin is red again and
+registered in expected_red.txt again, with the same owner and expiry. The fix needs a discriminator that is LOCAL to the point rather
+than a distance from the centre.
+THE CANDIDATE, costed before it is written: solve from P and from P shifted by a small offset, and refuse when the two land on different
+roots. For a legitimate point both starts converge to the same centre, however far along the crease it is; for a false root a small shift
+should fall back to the true one. Cost: two solves per point, so the blend's solve cost doubles - measurable, and it must be measured
+before it goes in, not asserted.
+
+## 2026-12-05 17:55 - REBASED ON A MOVED BASE, AGAIN, AND WHAT MOVED
+The gate fix landed while this stack was waiting: origin/main went from fb66b70 to 710d9ff ("pins: the gate runs from a linked worktree
+(pin_cache path from the absolute git dir) and a cache store failure no longer takes the cost record with it"). Seven commits rebased
+onto it: the curvature-scaling commit, the pointwise junction measurement, the red pin, the expected_red citation fix, the fix, the
+refusal-cost measurement, and the withdrawal of the 1.5 r membership rule. One conflict, in scripts/pins.txt only, resolved as a union:
+the gate lane's core/test_pin_worktree.py line and my two pin lines both kept. The two renders/form1 PNGs were stashed for the rebase and
+restored dirty afterwards, unchanged.
+Nothing is gated on this tree yet and nothing is pushed: studio_inspect owns the box until its stack push lands, and this lane is second.
+The gate that ran earlier tonight was against the pre-rebase base, so its stamp is not this tree and will not be used.

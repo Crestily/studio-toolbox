@@ -145,8 +145,8 @@ def _fillet_centre(a, b, r, K, report):
         cone = (ua - c * ub <= 0.0) & (ub - c * ua <= 0.0)
         phi = np.degrees(np.arccos(c))
         refused = phi > PHI_MAX_DEG
-        near = d <= CENTRE_MAX_R * Rs                # the ball that belongs to P, not another root of the same equations
-        good = ok & cone & ~refused & near
+        near = np.ones(len(Rs), bool)                 # WITHDRAWN 17:52: a bound on |P - C| cannot separate a false root
+        good = ok & cone & ~refused                    # from a legitimate one on an extended crease; see LOG_skinning.md
         val = np.where(cone, np.minimum(out[m], Rs - d), out[m])
         out[m] = np.where(good, val, out[m])
         if report is not None:
