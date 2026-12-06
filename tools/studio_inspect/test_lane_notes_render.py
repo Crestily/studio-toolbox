@@ -14,6 +14,8 @@ What it holds:
 """
 import os, sys, hashlib, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', '..', 'scripts')))
+import notrun
 from PIL import Image
 import sheets
 import run as R
@@ -34,12 +36,9 @@ PROV = os.path.abspath(os.path.join(HERE, '..', '..', 'renders', 'selfmade', 'cu
 SHEETS = ('cube_clay_sheet.png', 'cube_inspection_sheet.png')
 BAND = sheets.LANE_LABEL_H + sheets.LANE_LINE_H
 
-miss = sheets.renderer_missing()
+miss = notrun.missing('renderer')
 if miss:
-    print('NOT RUN: %s' % miss)
-    print('NOT RUN: this pin draws real sheets through run.py, so on a box with no renderer none of its evidence exists. '
-          'Nothing here is red and nothing here is green.')
-    sys.exit(6)
+    sys.exit(notrun.not_run(miss, 'a renderer: every check here reads a sheet that had to be drawn'))
 
 
 def sha(p):
