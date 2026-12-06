@@ -62,7 +62,8 @@ including 180 deg, where the real body shows 3.43 mm, so that test was measuring
    0.1213 mm measured minimum, which is about 0.0125 deg, and each node costs about 1.6 s. Resume with
    python3 scenes/lamp_complex1_g4b.py base-shade 60 0.003 0.0125 until the queue is empty.
 2. arm1-shade, same method, from scratch (/tmp/g4ckpt_arm1-shade.pkl).
-3. The slabbed real-shade blend, h = 0.34 mm, about 23 million cells.
+3. The slabbed real-shade blend, h = 0.34 mm, 21,864,375 cells on the mesh in hand (11,573 verts / 23,146 faces, bbox
+   110.0 x 110.0 x 70.0 mm).
 4. The one full G1-G8 run: scenes/lamp_complex1_gate_run.py runs it in a single execution in 46 s and was run at 13:16 and
    13:17 on 2026-12-05. Its output is data/lamp_gate_run_1317.json. Verdict CLOSED with G4b and G5 named open, every other row
    PASS with its number, G3 marked CARRIED because it was computed in an earlier execution.
@@ -120,7 +121,9 @@ G5  blend - refusal control FIRES: on an analytic reproduction of the shade shel
     Added volume 46.176 mm3 against 2 x 19.937 = 39.87 mm3 from pappus for two loops, 16 percent over, in the direction the
     measured rho_min predicts: consistent, not certified.
     PATCH-LEVEL GREEN IS NOT BODY-LEVEL GREEN. The body still needs this blend on the real trimmed shade mesh, which is
-    sized at about 23 million cells at h = 0.34 (shade bbox 112 x 112 x 72 mm) and needs its own slabbed run. h is forced
+    sized at 21,864,375 cells at h = 0.34 (325 x 325 x 207 over the shade bbox 110.0 x 110.0 x 70.0 mm, measured 06:50: the mesh
+    the gate marches is 11,573 verts / 23,146 faces, which is `build_shade_assembly` at 11,163 / 22,322 AFTER the head bore is
+    subtracted; the 112 x 112 x 72 this line used to carry was unverified and is wrong) and needs its own slabbed run. h is forced
     below 0.343 mm by r/h >= 3.5 with r = 1.2 mm, and r is forced at or below 1.5 mm by the cap, so there is no cheaper h.
 
 G6  junction topology - the collar-shade junction is SSI topology plus a trimmed mesh (ssi1.intersect on both cones, trim1.trim
@@ -146,7 +149,8 @@ Two range guesses (j_elbow copied from j_base; the j_head contact bound) and one
 
 1. G2 planted open body, G6 planted overlap-only link: neither control has been run yet.
 2. G4 base-shade and arm1-shade continuous certification: needs a sphere-tree bound, not a finer lattice.
-3. G5 the blend on the real trimmed shade mesh (23 million cells, slabbed run).
+3. G5 the blend on the real trimmed shade mesh (21,864,375 cells at h = 0.34, slabbed run; the count is measured on the mesh
+   the gate actually marches, 11,573 verts / 23,146 faces).
 4. The one full G1-G8 run in a single execution with a date stamp. Until that exists there is no interval and no number.
 
 ## Planted controls, run 12:54
