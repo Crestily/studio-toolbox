@@ -273,6 +273,8 @@ class MeshField(object):
         self.V = np.array(V, dtype=np.float64, copy=True)
         self.F = np.array(F, dtype=np.int64, copy=True)
         self.h = float(h)
+        self.band = BAND_MM          # the band, in mm, inside which __call__ is exact; see _eval
+        self.band_exit = True        # the band short-circuit; False reproduces the exact-everywhere cost
         self.info = dict(info or {})
         tri = self.V[self.F]
         self.tri = tri
@@ -287,9 +289,10 @@ class MeshField(object):
         self.fn = n / ln[:, None]
         self._build_pseudonormals()
         self.chunk = 8192
-        self.ball_candidates = 0   # instrumentation: candidate triangles, for the cost pins
-        self.far_points = 0        # instrumentation: points that took the band short-circuit
-        self.band = BAND_MM        # the band, in mm, inside which __call__ is exact
+        self.ball_candidates = 0   # instrumentation: triangle-distance evaluations, for the cost pins
+        self.far_points = 0        # instrumentation: points whose band short-circuit fired
+        self.k_seed = 4            # seed triangles evaluated before the tree search starts
+        self._build_search_tree()
 
     # -- pseudonormals -------------------------------------------------------------------------------------------
     def _build_pseudonormals(self):
@@ -334,86 +337,197 @@ class MeshField(object):
             P = P[None, :]
         if P.ndim != 2 or P.shape[1] != 3:
             raise ValueError('points must be (N,3), got %r' % (P.shape,))
+        return self._call(P)[0]
+
+    def _call(self, P):
+        """The values AND, per point, whether the band short-circuit fired for it.
+
+        A caller that needs the far field certified cannot use a carried value: it needs to know which points were
+        carried so it can propagate them from the band instead (grid() does exactly that). __call__ keeps its old
+        contract for every other caller.
+        """
+        P = np.asarray(P, dtype=np.float64)
+        if P.ndim == 1:
+            P = P[None, :]
+        if P.ndim != 2 or P.shape[1] != 3:
+            raise ValueError('points must be (N,3), got %r' % (P.shape,))
         out = np.empty(len(P), dtype=np.float64)
+        ex = np.zeros(len(P), dtype=bool)
         for s in range(0, len(P), self.chunk):
-            out[s:s + self.chunk] = self._eval(P[s:s + self.chunk])
-        return out
+            v, e = self._eval(P[s:s + self.chunk])
+            out[s:s + self.chunk] = v
+            ex[s:s + self.chunk] = e
+        return out, ex
+
+    def _build_search_tree(self, leaf=8):
+        """A binary tree over the triangles in which every node carries a sphere containing all of its triangles.
+
+        WHY THIS REPLACES THE BALL QUERY. The old candidate set was certified with ONE radius for the whole mesh: rad,
+        the largest centroid-to-vertex distance. That radius is a property of the worst sliver in the mesh, not of the
+        triangle the query point is near. On the lamp's trimmed shade it is 13.46 mm against a 1.50 mm median, so
+        every point, however close to the surface, asked for a ball of radius d1 + 2*rad = d1 + 26.9 mm. Measured on
+        that mesh at h = 0.34: 4819 candidate triangles per point on average, 20594 (the whole mesh) at worst, built
+        as a Python list per point before any pair budget was consulted - 8192 points x 4819 ints is 1.4 GB, which is
+        the MemoryError and the SIGKILL. A node sphere makes the same certificate local: a node is skipped as soon as
+        |P - centre| - radius exceeds the best distance already found, and the whole search stops for a point once
+        every node still in hand is further away than the band. No list of candidates is ever built.
+
+        The certificate is the same inequality as before, applied per node instead of per mesh: every triangle below a
+        node lies inside that node's sphere, so the distance from P to any of them is at least |P - centre| - radius.
+        """
+        cent, tri = self.cent, self.tri
+        m = len(cent)
+        tri_rad = np.max(np.linalg.norm(tri - cent[:, None, :], axis=2), axis=1)
+        self.tri_rad = tri_rad
+        order = np.arange(m, dtype=np.int64)
+        cen_l, rad_l, left_l, right_l, start_l, count_l = [], [], [], [], [], []
+
+        def add(lo, hi):
+            cen_l.append(np.zeros(3))
+            rad_l.append(0.0)
+            left_l.append(-1)
+            right_l.append(-1)
+            start_l.append(lo)
+            count_l.append(hi - lo)
+            return len(cen_l) - 1
+
+        root = add(0, m)
+        stack = [(root, 0, m)]
+        while stack:
+            k, lo, hi = stack.pop()
+            idx = order[lo:hi]
+            c = cent[idx]
+            centre = c.mean(axis=0)
+            cen_l[k] = centre
+            rad_l[k] = float((np.linalg.norm(c - centre, axis=1) + tri_rad[idx]).max())
+            if hi - lo <= leaf:
+                continue
+            spread = c.max(axis=0) - c.min(axis=0)
+            ax = int(np.argmax(spread))
+            if spread[ax] <= 0.0:
+                continue                       # every centroid in the node is the same point: a leaf it is
+            part = np.argsort(c[:, ax], kind='stable')
+            order[lo:hi] = idx[part]
+            mid = (hi - lo) // 2
+            l = add(lo, lo + mid)
+            r = add(lo + mid, hi)
+            left_l[k] = l
+            right_l[k] = r
+            count_l[k] = 0
+            stack.append((l, lo, lo + mid))
+            stack.append((r, lo + mid, hi))
+        self.t_cen = np.array(cen_l)
+        self.t_rad = np.array(rad_l)
+        self.t_left = np.array(left_l, dtype=np.int64)
+        self.t_right = np.array(right_l, dtype=np.int64)
+        self.t_start = np.array(start_l, dtype=np.int64)
+        self.t_count = np.array(count_l, dtype=np.int64)
+        self.t_order = order
 
     def _eval(self, P):
-        """Exact distance inside the band, a carried distance outside it, then the sign from the nearest feature.
+        """Exact distance to the polyhedron inside the band, a carried distance outside it, then the sign.
 
-        THE BAND SHORT-CIRCUIT. d1 is the distance to the nearest triangle CENTROID and rad is the largest
-        centroid-to-vertex distance in the mesh, so no point of the surface is nearer than d1 - rad. A point with
-        d1 - rad > band is therefore certainly outside the band, and it gets no ball query at all: the value carried
-        for it is the exact distance to the nearest centroid's triangle, and the sign comes from the nearest FEATURE
-        of that triangle, the same pseudonormal rule the exact path uses. Exact work stays where it is needed, inside
-        BAND_MM of the surface, and the far field stays a bound whose error is measured, never a guess.
+        THE BAND SHORT-CIRCUIT. Exact evaluation at distance d needs every triangle that could beat the best distance
+        found; that set grows with d, and for a point far from the surface it is the mesh. The field therefore stops
+        doing exact work where nothing needs it: as soon as every triangle still in hand is further from P than the
+        band, the remaining candidates cannot be the nearest surface and cannot change the sign, so the search ends
+        and the value carried is the best distance found so far. A point inside the band always runs to completion,
+        because the exit needs BOTH a lower bound above the band and a best distance above it, and a point with
+        |d| <= band has a best distance <= band by definition. So every value within BAND_MM is the exact distance to
+        the polyhedron, bit for bit, and every value outside it is the distance to the nearest of the seed triangles -
+        measured against brute force on the shade mesh (see the COST section).
 
-        THE ALLOCATION ORDER. The old code built the candidate list first and consulted the pair budget afterwards:
-        on the lamp's trimmed shade a far point asks for a ball of radius d1 + 2*rad = d1 + 26.9 mm, which holds
-        4819 triangles on average and all 22322 at worst, as a Python list, per point - 8192 points is 1.4 GB, and
-        the process was SIGKILLed before any budget was checked. The count is now asked for WITHOUT materialising
-        the lists (return_length), the budget is applied to those counts, and only then are the lists built for a
-        group small enough to fit it.
+        The seed is the k nearest centroids' triangles, evaluated exactly before the tree search starts: it gives the
+        search a real upper bound to prune with at the root, and it is what the far field carries.
+
+        The sign is never approximated and never taken from a barycentric coordinate: it comes from the pseudonormal
+        of the nearest FEATURE of the winning triangle, exactly as it did inside the old ball query.
         """
         n = len(P)
-        d1, i1 = self.tree.query(P, k=1)
-        lb = d1 - self.rad
-        far = lb > self.band
-        out = np.empty(n, dtype=np.float64)
-        if far.any():
-            Pf = P[far]
-            ti = i1[far]
+        k = int(min(self.k_seed, len(self.cent)))
+        dk, ik = self.tree.query(P, k=k)
+        if k == 1:
+            dk, ik = dk[:, None], ik[:, None]
+        best = np.full(n, np.inf)              # squared distance, so the pruning test needs no square root
+        btri = np.full(n, -1, dtype=np.int64)
+        Qw = np.zeros((n, 3))
+        for j in range(k):
+            ti = ik[:, j]
             tri = self.tri[ti]
-            Q = _closest_on_tri(Pf, tri[:, 0], tri[:, 1], tri[:, 2])
-            val = np.sqrt(np.einsum('ij,ij->i', Pf - Q, Pf - Q))
-            out[far] = self._feature_sign(Pf, ti, Q) * val
-            self.far_points += int(far.sum())
-        if not far.all():
-            out[~far] = self._eval_band(P[~far], d1[~far])
-        return out
+            Q = _closest_on_tri(P, tri[:, 0], tri[:, 1], tri[:, 2])
+            d2 = np.einsum('ij,ij->i', P - Q, P - Q)
+            m = d2 < best
+            best[m] = d2[m]
+            btri[m] = ti[m]
+            Qw[m] = Q[m]
+        self.ball_candidates += n * k
 
-    def _eval_band(self, P, d1):
-        """The exact route, for points that are inside the band or cannot be certified outside it.
-
-        The candidate set is certified exactly as before: every point of every triangle lies within rad of its own
-        centroid, so a triangle that could beat the nearest centroid's distance d1 has its centroid within
-        d1 + 2*rad, and one ball query at that radius returns a provable superset of the winners. What changed is
-        only the order of operations: counts first, budget second, lists third.
-        """
-        n = len(P)
-        R = d1 + 2.0 * self.rad + 1e-9
-        counts = np.asarray(self.tree.query_ball_point(P, R, return_length=True), dtype=np.int64)
-        self.ball_candidates += int(counts.sum())
-        out = np.empty(n, dtype=np.float64)
-        budget = 400000
-        s = 0
-        while s < n:
-            acc = 0
-            e = s
-            while e < n and (acc == 0 or acc + int(counts[e]) <= budget):
-                acc += int(counts[e])
-                e += 1
-            cand = self.tree.query_ball_point(P[s:e], R[s:e])
-            c = counts[s:e]
-            pi = np.repeat(np.arange(e - s, dtype=np.int64), c)
-            ti = np.concatenate([np.asarray(x, dtype=np.int64) for x in cand])
-            tri = self.tri[ti]
-            Q = _closest_on_tri(P[s:e][pi], tri[:, 0], tri[:, 1], tri[:, 2])
-            d2 = np.einsum('ij,ij->i', P[s:e][pi] - Q, P[s:e][pi] - Q)
-            order = np.lexsort((d2, pi))
-            pi_s = pi[order]
-            first = np.ones(len(order), dtype=bool)
-            first[1:] = pi_s[1:] != pi_s[:-1]
-            win = order[first]
-            wi = pi[win]
-            d2w = d2[win]
-            tiw = ti[win]
-            Qw = Q[win]
-            sign = self._feature_sign(P[s:e][wi], tiw, Qw)
-            out[s:e] = sign * np.sqrt(d2w)
-            s = e
-        return out
+        band = self.band
+        exited = np.zeros(n, dtype=bool)     # True where the band short-circuit fired: the value is carried, not exact
+        pt = np.arange(n, dtype=np.int64)
+        nd = np.zeros(n, dtype=np.int64)
+        while len(pt):
+            dc = P[pt] - self.t_cen[nd]
+            lb = np.sqrt(np.einsum('ij,ij->i', dc, dc)) - self.t_rad[nd]
+            np.maximum(lb, 0.0, out=lb)
+            keep = lb * lb <= best[pt]
+            if not keep.all():
+                pt, nd, lb = pt[keep], nd[keep], lb[keep]
+                if len(pt) == 0:
+                    break
+            # the band short-circuit: a point whose every remaining node is further away than the band is done
+            if self.band_exit:
+                o = np.argsort(pt, kind='stable')
+                ps, ls = pt[o], lb[o]
+                first = np.empty(len(ps), dtype=bool)
+                first[0] = True
+                np.not_equal(ps[1:], ps[:-1], out=first[1:])
+                st = np.flatnonzero(first)
+                pmin = np.minimum.reduceat(ls, st)
+                gid = ps[st]
+                gone = (pmin > band) & (np.sqrt(best[gid]) > band)
+                if gone.any():
+                    self.far_points += int(gone.sum())
+                    exited[gid[gone]] = True
+                    reps = np.diff(np.append(st, len(ps)))
+                    far = np.repeat(gone, reps)
+                    ok = np.ones(len(pt), dtype=bool)
+                    ok[o] = ~far
+                    pt, nd = pt[ok], nd[ok]
+                    if len(pt) == 0:
+                        break
+            isleaf = self.t_count[nd] > 0
+            if isleaf.any():
+                lp, lnd = pt[isleaf], nd[isleaf]
+                cnt = self.t_count[lnd]
+                total = int(cnt.sum())
+                off = np.cumsum(cnt) - cnt
+                fidx = np.repeat(self.t_start[lnd] - off, cnt) + np.arange(total, dtype=np.int64)
+                ti = self.t_order[fidx]
+                pi = np.repeat(lp, cnt)          # the point each candidate triangle belongs to
+                self.ball_candidates += total
+                tri = self.tri[ti]
+                pp = P[pi]                # pi already holds the point index of each candidate
+                Q = _closest_on_tri(pp, tri[:, 0], tri[:, 1], tri[:, 2])
+                d2 = np.einsum('ij,ij->i', pp - Q, pp - Q)
+                o2 = np.lexsort((d2, pi))
+                p2 = pi[o2]
+                w = o2[np.searchsorted(p2, np.unique(p2), side='left')]
+                wi, dw = pi[w], d2[w]
+                better = dw < best[wi]
+                if better.any():
+                    sel = wi[better]
+                    best[sel] = dw[better]
+                    btri[sel] = ti[w][better]
+                    Qw[sel] = Q[w][better]
+            inner = ~isleaf
+            if not inner.any():
+                break
+            ip, ind = pt[inner], nd[inner]
+            pt = np.concatenate([ip, ip])
+            nd = np.concatenate([self.t_left[ind], self.t_right[ind]])
+        sign = self._feature_sign(P, btri, Qw)
+        return sign * np.sqrt(best), exited
 
     def _feature_sign(self, P, tiw, Qw):
         """+1 outside, -1 inside, 0 on the surface: the nearest of the seven features of the winning triangle
@@ -494,37 +608,53 @@ class MeshField(object):
             X, Y, Z = np.meshgrid(xs, ys, Zg, indexing='ij')
             return np.stack([X.ravel(), Y.ravel(), Z.ravel()], axis=1)
 
-        # pass 1: the seeds. A cell whose UPPER bound is inside the band is certainly within it, so it can carry a value
-        # to the far field; the boundary cells (lower bound inside, upper bound outside) are resolved in pass 2.
-        sp, sv = [], []
+        # PASS 1: evaluate every cell that could be within the band, once, and keep the values.
+        # The seed set is the cells whose pointwise search RAN TO COMPLETION: those values are exact, so they can carry
+        # the far field. A cell whose search fired the band short-circuit carries only an upper bound, so it is not a
+        # seed, and pass 2 throws its value away and propagates it from the band instead.
+        #
+        # Why not a distance certificate: the obvious one (nearest centroid + that triangle's radius <= band) still
+        # leaves the band empty on the lamp's shade - the bottom cap's triangles have radii up to 2.4 mm, so the
+        # smallest upper bound anywhere on the cap is 2.478 mm against a 2 mm band, and pass 1 finds no seed at all.
+        # The mesh-wide radius is worse still (13.4648 mm). The exactness flag needs neither: it is the search's own
+        # statement about the value it returned.
+        cache, sp, sv = [], [], []
         for k0 in range(0, nz, slab):
             k1 = min(k0 + slab, nz)
             pts = slab_points(k0, k1)
             d1, _ = self.tree.query(pts, k=1)
-            ub = d1 + self.rad
-            sure = ub <= band
-            if sure.any():
-                sp.append(pts[sure])
-                sv.append(self(pts[sure]))
+            near = np.flatnonzero(np.maximum(0.0, d1 - self.rad) <= band)
+            if len(near):
+                vn, ex = self._call(pts[near])
+            else:
+                vn, ex = np.zeros(0), np.zeros(0, dtype=bool)
+            cache.append((near, vn, ex))
+            ok = ~ex
+            if ok.any():
+                sp.append(pts[near[ok]])
+                sv.append(vn[ok])
         if not sp:
-            raise ValueError('no cell is within %.3g mm of the surface at h=%.3g: the band is empty and there is '
-                             'nothing to propagate from' % (band, h))
+            raise ValueError('no cell within %.3g mm of the surface at h=%.3g ran to completion: the band is empty '
+                             'and there is nothing to propagate from' % (band, h))
         SP = np.concatenate(sp)
         SV = np.concatenate(sv)
         stree = cKDTree(SP)
         kk = int(max(1, min(k_seeds, len(SP))))
 
         rep = dict(h=h, band_mm=band, far_tol_mm=far_tol, cells=int(nx * ny * nz), exact=0, far=0, slabs=0,
-                   seeds=int(len(SP)), far_error_mm=None)
-        for k0 in range(0, nz, slab):
+                   seeds=int(len(SP)), far_error_mm=None, exited=0)
+        # PASS 2: exact values where the search completed, a bounded carried estimate everywhere else.
+        for si, k0 in enumerate(range(0, nz, slab)):
             k1 = min(k0 + slab, nz)
             pts = slab_points(k0, k1)
-            d1, _ = self.tree.query(pts, k=1)
-            near = (np.maximum(0.0, d1 - self.rad) <= band)
+            near, vn, ex = cache[si]
             v = np.full(len(pts), np.nan)
-            if near.any():
-                v[near] = self(pts[near])
-            far = ~near
+            far = np.ones(len(pts), dtype=bool)
+            if len(near):
+                good = near[~ex]
+                v[good] = vn[~ex]
+                far[good] = False
+                rep['exited'] += int(ex.sum())
             if far.any():
                 dd, ii = stree.query(pts[far], k=kk)
                 if kk == 1:
@@ -536,12 +666,13 @@ class MeshField(object):
                 v[far] = side * est[rows, j]
             D = v.reshape(nx, ny, k1 - k0).copy()
             rep['slabs'] += 1
-            rep['exact'] += int(near.sum())
+            rep['exact'] += int((~far).sum())
             rep['far'] += int(far.sum())
             yield k0, k1, bmin[2] + h * np.arange(k0, k1), D
         self.last_grid = rep
         print('grid: %d cells, %d exact within %.2f mm, %d carried from %d band cells (bound %.3f mm), '
-              'sign propagated, h=%.4g' % (rep['cells'], rep['exact'], band, rep['far'], rep['seeds'], far_tol, h))
+              'sign propagated, h=%.4g, %d pointwise values discarded as carried and propagated'
+              % (rep['cells'], rep['exact'], band, rep['far'], rep['seeds'], far_tol, h, rep['exited']))
 
 
 # ----------------------------------------------------------------------------------------------------------------

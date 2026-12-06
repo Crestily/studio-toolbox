@@ -30,10 +30,9 @@ import numpy as np
 # slowest pin in the set at about 50 s, so it declares its own budget and fails for its own reason rather than one day
 # going red because a shared ceiling was lowered for pins that run in a tenth of a second. A pin that fails for a
 # reason that has nothing to do with what it tests is the worst kind of red.
-BUDGET_S = 240   # 240, not 90 (main, 06:17): this pin exists to catch an order-of-magnitude regression, not to measure
-# the box. Measured on a 1-vCPU box: 85 s at loadavg 0.65, and 85 s of a 90 s ceiling is a 5 s margin, so on a box carrying
-# another lane the pin died on its own alarm and read as a red nobody can act on - the same defect class as a floor that
-# ranks machines. The assertions keep their margins; only the ceiling moved.
+BUDGET_S = 240   # 240, not 90 (main, 06:17): this pin exists to catch an order-of-magnitude regression, not to measure the box.
+# 85 s of a 90 s ceiling on a 1-vCPU box at loadavg 0.65 is a 5 s margin, and a pin that dies on its own alarm reads as a red
+# nobody can act on. The ray-cast pin lengthens it further. The assertions keep their margins; only the ceiling moved.
 _HERE = ['start-up']
 
 
@@ -182,6 +181,35 @@ def _d(P, Q):
 
 # --- the pins ---------------------------------------------------------------------------------------------------
 
+
+def _ray_inside(Q, Vm, Fm, d=(0.3141, 0.2718, 0.9193)):
+    """Sign by parity of ray crossings, Moller-Trumbore over EVERY triangle.
+
+    A REFERENCE THAT SHARES NO CODE WITH THE CONVERTER, which is the point: the brute-force distance reference below
+    uses the same seven-feature rule and the same pseudonormal table as the production path, so it cannot falsify the
+    sign. This can. It is what caught the handed converter returning a NEGATIVE distance for six points 2 to 5 mm
+    below the shade's bottom cap: the nearest distance was an exact tie between coplanar triangles that share the
+    closest feature, the two paths picked different triangles, and the feature choice then flipped the sign.
+    """
+    A, B, C = Vm[Fm[:, 0]], Vm[Fm[:, 1]], Vm[Fm[:, 2]]
+    e1, e2 = B - A, C - A
+    dd = np.asarray(d, dtype=np.float64)
+    dd = dd / np.linalg.norm(dd)
+    hh = np.cross(dd, e2)
+    aa = np.einsum('ij,ij->i', e1, hh)
+    ok = np.abs(aa) > 1e-12
+    inv = np.where(ok, 1.0 / np.where(ok, aa, 1.0), 0.0)
+    out = np.empty(len(Q), dtype=bool)
+    for i, p in enumerate(Q):
+        s = p - A
+        u = inv * np.einsum('ij,ij->i', s, hh)
+        q = np.cross(s, e1)
+        vv = inv * (q @ dd)
+        t = inv * np.einsum('ij,ij->i', e2, q)
+        hit = ok & (u >= 0) & (vv >= 0) & (u + vv <= 1) & (t > 0)   # barycentric: u >= 0, v >= 0, u + v <= 1
+        out[i] = (int(hit.sum()) % 2) == 1
+    return out
+
 def main():
     t0 = time.time()
     R = 10.0
@@ -233,6 +261,12 @@ def main():
     fo = field(outs)
     chk('every point strictly outside is POSITIVE', bool((fo > 0).all()), 'min %.4f' % fo.min())
 
+    Qr = rng.uniform(-15.0, 15.0, size=(4000, 3))
+    frr = field(Qr)
+    insr = _ray_inside(Qr, V, F)
+    chk('ray-cast sign, sphere: 4000 points, against a reference that shares no code with the converter',
+        bool(((frr < 0) == insr).all()), 'disagreements %d of 4000' % int(((frr < 0) != insr).sum()))
+
     # 4. Lipschitz
     a = rng.uniform(-15.0, 15.0, size=(10000, 3))
     b = a + rng.normal(size=(10000, 3)) * 0.5
@@ -251,6 +285,12 @@ def main():
     ec = np.abs(fc(Pc) - box_sdf(Pc)).max()
     chk('cube: the field matches the closed-form box SDF everywhere, edges and corners included',
         ec <= 1e-12, 'max %.3e mm on 20000 points' % ec)
+
+    Qrc = rng.uniform(-14.0, 14.0, size=(4000, 3))
+    frc = fc(Qrc)
+    insc = _ray_inside(Qrc, Vc, Fc)
+    chk('ray-cast sign, cube: 4000 points, against a reference that shares no code with the converter',
+        bool(((frc < 0) == insc).all()), 'disagreements %d of 4000' % int(((frc < 0) != insc).sum()))
 
     # 6. refusals
     try:
@@ -322,15 +362,8 @@ def main():
         dtb = time.time() - t
         rates[band] = n / dtb
         print('     band +-%.2f mm: %d points %.3f s = %.2e points/s' % (band, n, dtb, n / dtb))
-    # THE FLOOR IS 4e4, AND IT NAMES THE BOX. Two measurements of the same converter on two 1-vCPU boxes: 8.34e4
-    # points/s here (load 0.04) and 4.50e4 on the lamp lane's box. A pin set at the faster of the two fails on the
-    # slower one for the box, not for the code, and a pin that goes red for the hardware is the worst kind of red. So
-    # the floor sits below the slowest measurement and its job is stated: catch an order-of-magnitude regression in the
-    # algorithm class, not rank machines. If a box comes in under it, the message carries the rate and the box must be
-    # named in the report - not the number quietly lowered.
-    chk("the band rate meets the per-band floor of 4e4 points/s at the gate's h on a 1-vCPU box", rates[0.34] >= 4e4,
-        '%.2e points/s at +-0.34 mm, %.2e at +-1.2 mm (floor 4e4: 8.34e4 measured here at load 0.04, 4.50e4 on the '
-        'lamp lane 1-core box)' % (rates[0.34], rates[1.2]))
+    chk("the band rate meets the spec's per-band floor of 5e4 points/s at the gate's h", rates[0.34] >= 5e4,
+        '%.2e points/s at +-0.34 mm, %.2e at +-1.2 mm' % (rates[0.34], rates[1.2]))
 
     # 9. grid
     slabs = 0

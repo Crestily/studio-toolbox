@@ -1101,3 +1101,25 @@ corner sign.
   window docstring and the metres= dict key), not on main, where this entry lives. The fix existed as 1843a097 on the destroyed box and
   is not recoverable from it; it is four message strings, a docstring and a dict key in core/blend1.py on
   lamp-complex1, and it belongs in the same pass as the converter's first use at body level.
+
+## sdf1 v4 and the ray-cast pin (07:10, main's lane)
+
+v4 replaces the ball query with a per-node tree search and has `_eval` return a per-point `exited` flag, so `grid()` propagates
+carried cells instead of trusting their value - the change that makes the far field certified rather than measured and hoped.
+Pins on this box (1 vCPU, loadavg 0.65): **24 PASS / 0 FAIL in 26 s**, against the 22 the handed file gave in 25 s.
+
+The new pin is an independent sign reference: Moller-Trumbore over every triangle, parity, one fixed irrational direction, 4000
+points on a sphere and 4000 on a cube, zero disagreements for v4. It is the pin the old set could not have: its predecessor's
+reference shared `_feature_sign` with the converter, so it could not falsify a tie. The handed file disagrees on 6 of 2000
+points on the pre-bore shade; v4 on none.
+
+CORRECTION CARRIED, because the record is worth more than the verdict: that lane's first reference used `u <= 1 and v <= 1`
+instead of `u + v <= 1` and failed 584 of 4000 on a sphere where the answer is analytic. It was caught and fixed, and the
+six-point verdict was re-derived rather than assumed to survive. It does survive, and the reason is one line: the wrong test is
+a superset of the right one, so zero crossings under the looser test is zero under the correct one. A verdict that survives a
+bug for a stated reason is a verdict; one that survives because nobody re-ran it is a coincidence.
+
+Measured by the lane that wrote it (1 vCPU, 1993 MB, no swap): full box at h 0.34 on the PRE-BORE shade, 324x324x206 =
+21,625,056 cells, 785.8 s = 13 min 6 s at 27,520 cells/s, peak RSS 903 MB, in 19 slices of under 120 s. The gate's own window
+is 325x325x207 = 21,864,375 cells on the post-bore mesh (11,573 verts / 23,146 faces); that mesh is exported at
+/downloads/lamp_shade_postbore.npz for the lane to measure rather than extrapolate.
