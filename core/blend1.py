@@ -162,8 +162,8 @@ def curve_check(A, B, r, h, raise_=True):
     out = dict(n=int(len(R)), rho_min=float(f.min()) if len(f) else None, rho_p10=float(np.percentile(f, 10)) if len(f) else None,
                tight=tight, r=float(r), cap_half_min=0.5 * float(np.percentile(f, 50)) if len(f) else None)
     if raise_ and tight > TIGHT_FRACTION:
-        raise BlendRefused('radius %.4g m: %.0f%% of the intersection curve has a local radius of curvature under 2r (min %.4g m, '
-                           'p10 %.4g m, median %.4g m); no legal blend radius at this size. Use a construction change (thicken the child).'
+        raise BlendRefused('radius %.4g mm: %.0f%% of the intersection curve has a local radius of curvature under 2r (min %.4g mm, '
+                           'p10 %.4g mm, median %.4g mm); no legal blend radius at this size. Use a construction change (thicken the child).'
                            % (r, 100 * tight, out['rho_min'], out['rho_p10'], np.median(f)))
     return out
 
@@ -219,14 +219,17 @@ def blend(A, B, r, h, policy='refuse', coarse=4, slabs=1):
                            'tangent over an area, not crossing along a curve; no blend is defined. Separate or overlap them first.' % (100 * tf, npts, TANGENT_COS))
     fs = feature_size(A, B, h)
     if fs['n_pts'] == 0:
-        raise BlendRefused('no junction: A and B are not within %.4g m of each other' % (1.5 * h))
+        raise BlendRefused('no junction: A and B are not within %.4g mm of each other' % (1.5 * h))
     cap = CAP_FRACTION * fs['lfs_min']
     info = dict(r_requested=float(r), cap=cap, lfs=fs, capped=False, h=h)
     _rec('blend1/cap (cap-r, past<0 = refused)', cap, r)
     _rec('blend1/floor (r/h-3.5, past<0 = refused)', r / h, MIN_CELLS)
     if r > cap * (1 + 1e-3):
         if policy == 'refuse':
-            raise BlendRefused('radius %.4g m exceeds the cap %.4g m = %.2f x measured local feature size %.4g m (thinnest '
+            # THE NUMBERS WERE ALWAYS MILLIMETRES; THE LABEL SAID METRES (main, 05:58). The fields are in mm, r and h are passed
+            # in mm, and only this sentence called them metres - so a 3 mm radius was refused as "radius 3 m" against a 1.5 mm cap
+            # also printed as "1.5 m". No value changes here, only the unit it is reported in.
+            raise BlendRefused('radius %.4g mm exceeds the cap %.4g mm = %.2f x measured local feature size %.4g mm (thinnest '
                                'solid at the junction, at %s)' % (r, cap, CAP_FRACTION, fs['lfs_min'], np.round(fs['where'], 4).tolist()))
         r, info['capped'] = cap, True
     if r < MIN_CELLS * h:
