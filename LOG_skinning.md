@@ -3868,3 +3868,21 @@ WHAT WOULD REFERENCE IT, and what each costs:
      and the realised radius should converge toward 10.000 with a slope of roughly 1/R_curv. That is minutes, not hours, and it can
      FAIL: if the realised radius does not move toward 10 as the hub flattens, the +9.75 per cent is an operator error and not a
      curvature residual. Do (b) first; do (a) only if (b) passes and the exact number is needed.
+
+## 2026-12-05 17:07 - THE RE-WELD LADDER'S ACCEPT PATH IS NOW OBSERVED, NOT ASSUMED (core/test_bool1_reweld_gate.py, pinned)
+On every real body measured so far the ladder never decided anything: hub+arm's four candidates are all refused for open edges before
+the volume condition is reached, so the gate has only ever been seen saying NO. A gate in that state has not been shown to say YES
+correctly, and the same false-green reasoning applies to it in the other direction. So the decision is now driven directly: the REAL
+ladder in bool1._bool2, with a stub at the OPERAND boundary only (neither condition is re-implemented in the test).
+Defective first result: an open cube, 4 boundary edges, divergence volume 8.333333333e-01 (a number that is not a volume on an open body).
+ candidate wmult 3:  0 boundary, 0 nonmanifold, 0 flipped, volume 8.335000000e-01, |dV|/V 2.000e-04 -> REFUSED (volume)
+ candidate wmult 10: 0 boundary, 0 nonmanifold, 0 flipped, volume 8.333337500e-01, |dV|/V 5.000e-07 -> ACCEPTED, LAST['reweld_mult'] = 10
+A CLEAN CANDIDATE WITH THE WRONG VOLUME IS REFUSED. That is the case that has never occurred naturally on any body measured - clean
+topology, volume outside OUTPUT_TOL_VOL - and it is now an observation rather than a sentence about the code. The ladder also stops at
+the accepted multiplier instead of trying 30 and 100, which is the other half of the same path.
+AND ON hub+arm THE GATE WOULD HAVE DECIDED ONE CANDIDATE IN FOUR, IN THE ACCEPTING DIRECTION: at wmult 10 the volume residual is
+2.465e-06 against a 1e-4 tolerance, so had that candidate been closed it would have been taken. The 660x defect in the old divergence
+sum would have refused it (a 660x-inflated residual is 1.6e-3). The two gates disagree on this body, and the one that ships is right.
+LATENT DEFECT FOUND WHILE PINNING, NOT MINE TO FIX: bool1._bool2(..., retries=0) raises UnboundLocalError at the `LAST['retries'] = k + 1`
+line, because `k` only exists if the nudge loop ran. The default is 4, so it is latent, but any caller that asks for no nudges crashes
+instead of running the ladder. Reported to the parent; not touched.

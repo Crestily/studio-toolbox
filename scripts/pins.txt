@@ -178,3 +178,10 @@ core/test_joincheck1.py   # 6.1 s: the joincheck CLASSIFIER's three verdicts on 
                           # that made the mesh anchor print the same three numbers). A 21-cell sweep is pinned as a pattern with its
                           # caveat attached. This file also REPLACES scripts/joincheck1_controls.py and scripts/joincheck_mesh_anchor.py,
                           # which printed numbers nobody was obliged to read: an instrument with no pin is a script.
+core/test_bool1_reweld_gate.py  # 0.3 s: THE RE-WELD LADDER'S ACCEPT PATH, OBSERVED. On every real body measured (hub+arm, four
+                                # multipliers 3/10/30/100) all candidates were refused for open edges first, so the volume condition was
+                                # never reached and the gate had only ever been seen saying no. This drives the REAL ladder in
+                                # bool1._bool2 with a stub at the operand boundary: a clean candidate with |dV|/V at 2e-4 (twice
+                                # OUTPUT_TOL_VOL) is REFUSED, a clean candidate at 5e-7 is ACCEPTED and LAST names its multiplier, and
+                                # the ladder stops there instead of trying 30 and 100. Clean topology with the wrong volume is the case
+                                # that has never occurred naturally; it is now observed. Neither condition is re-implemented here.
