@@ -4138,3 +4138,12 @@ the viewer and sheet fixes, LOG_inspect, and commit.sh's stamp now excluding the
 push). One conflict, scripts/pins.txt, resolved by union - both sides kept, HEAD first - and checked afterwards for duplicate pin names: none.
 This lane's three pins are green on the new base (test_skin1_false_centre.py, test_fillet_centre.py, hub_curvature_scaling.py, all rc=0,
 no FAIL line), and the plan keeps its shape: twelve units, the largest 84 s (test_kinem1.py::a alone, admitted), zero refusals.
+GATE, 2026-12-05 18:10-18:12, scoped set 17 pins in 12 units: the mesh gate and pin1-pin3 are green (test_form1.py, test_slab1_seam.py
+phases b and a), and the run STOPS at unit pin4, tools/studio_inspect/test_jointpin.py, rc=1 in 7 s. Its own words: python package
+"playwright" is not installed, studio_inspect needs it to render the sheets, cannot render, no artifacts written. Chrome is present,
+playwright is not. That pin is the inspect lane's file; it enters this lane's scope only because the scoper cannot compute its import
+closure and therefore cannot prove it unaffected, which is the correct default. Seven seconds with no work attempted is the signature of
+an environment red rather than a geometric one, and no expected_red entry, scope override or STUDIO_PINS=off was used to get past it.
+The walls are NOT recorded as costs here: two other lanes were gating at the same time, so this run's seconds are a floor, not a
+measurement. The run resumes at pin4 when pins.py gains the not_run status (exit 6, excluded from green, named in the verdict), on the
+parent's word rather than on any origin hash.
