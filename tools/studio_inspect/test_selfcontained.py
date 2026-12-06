@@ -12,7 +12,10 @@ Split out of test_jointpin.py when that pin reached 43 s: each pin gets its own 
 and the page rather than about the joints. Run: python3 tools/studio_inspect/test_selfcontained.py
 """
 import sys, os, json, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', '..', 'scripts')))
+import notrun
 import test_jointpin as T
 import run as R
 
@@ -30,16 +33,17 @@ def chk(name, cond, extra=''):
 
 
 def main():
-    # THE SAME ARM test_jointpin.py USES, ASKED BEFORE ANY WORK. Without a renderer there is no page and no evidence, so this pin
-    # says NOT RUN and exits 6 instead of reporting two failed checks about a package that is not installed - a red that no reader
-    # can act on and that stopped three lanes tonight. WITH a renderer present but broken the build still fails below and this pin is
-    # RED: that is the difference between a pin that cannot run here and one that quietly stopped checking.
+    # THE ARM, FROM THE SHARED PLACE (scripts/notrun.py), ASKED BEFORE ANY WORK. This pin carried its own copy of the branch for
+    # one night - enough to unblock a push, and long enough for the copy to be the next thing somebody copied. It now asks the
+    # question (T._renderer_missing(), which keeps the FORCE_NORENDER lever) and hands the answer to notrun.not_run, so the exit
+    # code and the wording are one definition for every pin.
+    # WITHOUT a renderer there is no page and no evidence: NOT RUN, exit 6, instead of two failed checks about a package that is
+    # not installed. WITH a renderer present but broken the build below still fails and this pin is RED - observed on 51a3f4c9
+    # with a stub playwright module and STUDIO_CHROME=/bin/false: rc 1, two FAILs, zero NOT RUN lines. That is the difference
+    # between a pin that cannot run here and one that quietly stopped checking.
     miss = T._renderer_missing()
     if miss:
-        print('NOT RUN: %s' % miss)
-        print('NOT RUN: this pin drives the real viewer page, so on a box with no renderer none of its evidence exists. Nothing here '
-              'was measured, so nothing here is proven and nothing here is broken.')
-        return 6
+        return notrun.not_run(miss, 'a renderer to drive the real viewer page')
     out = tempfile.mkdtemp()
     if T.build(out, render=False) != 0:
         print('FAIL the body did not render, so neither check could run'); return 1
