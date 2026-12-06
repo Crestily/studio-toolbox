@@ -1,6 +1,6 @@
 {
  "build": {
-  "commit": "f2295055bbca64853273ff74976e58536e30d306",
+  "commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d",
   "tree_clean": false,
   "mesh": "cylinder.glb",
   "mesh_sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
@@ -11,30 +11,30 @@
  "notes": [
   "SPEC TABLE: build.spec_table 'sample-spec/cylinder-v1#C2-C4' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
  ],
- "tool_commit": "f2295055bbca64853273ff74976e58536e30d306-dirty",
+ "tool_commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d-dirty",
  "artifacts": {
   "cylinder.glb": {
    "sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
    "bytes": 10532
   },
   "cylinder_clay_sheet.png": {
-   "sha256": "aefdbed71a145fa0ab150a79a6ee941b5b784382e5ee69d582447cb24184a89f",
-   "bytes": 89501
+   "sha256": "8ad3a2ab762e78cd3e1d715219848d253d9286e2c054e95afc3e5ee8d5da95fc",
+   "bytes": 90156
   },
   "cylinder_inspection.json": {
-   "sha256": "d4d5e243b05886c09a9ed56ab810bd716bbd1d25321dcddbdb60059c792d41c1",
+   "sha256": "7d0b3007095c4c7d1a15e00303334fed39d9f1a7af9d0f44550f522db1d7856f",
    "bytes": 5076
   },
   "cylinder_inspection_sheet.png": {
-   "sha256": "3a954503d1672793473601342bd5f340bf4c1cd6c767bbbec42730d8cc7a50e8",
-   "bytes": 352048
+   "sha256": "1df667d4d868792df7a99f44ac113872821179232fbc1a7faa1909560edcab84",
+   "bytes": 353962
   },
   "cylinder_viewer.html": {
-   "sha256": "a54f28a0101e94456c1e4f0b6820b76aeb14266890cb08b133f9de00bd9c8e2c",
+   "sha256": "33cf4b907de6027933e9c68d879a62000a0e629323e69a4ddd52b299ff5f0b97",
    "bytes": 47094
   },
   "provenance.json": {
-   "sha256": "d91e5c9e44f8dce78fe43821512807abae8b6b24de937b48cecca5deedcb55a5",
+   "sha256": "b3407c79b2fadf082e21b2d5698e1c309db4e773706b37d290a50f1864f08534",
    "bytes": 920
   }
  }

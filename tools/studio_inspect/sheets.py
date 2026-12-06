@@ -221,7 +221,11 @@ def sec_loops(seg):
 
 def sections_panel(A, size=PW):
     lo, hi = np.array(A['bbox'][0]), np.array(A['bbox'][1]); c = (lo + hi) / 2; V, F_ = A['V'], A['F']
-    im = Image.new('RGB', (size, size), (250, 250, 248)); d = ImageDraw.Draw(im); cw = (size - 30) // 2
+    cw = (size - 30) // 2
+    # THE SECOND ROW IS 20 px TALLER THAN THE PANEL. The header (40) plus two cells of cw with a 10 px gutter comes to 760
+    # on a 720 panel, so the third section (plane x) had its bottom edge drawn outside the image and every sheet shipped
+    # with it cut off. The height is computed from the layout instead of assumed to be square.
+    im = Image.new('RGB', (size, 40 + 2 * (cw + 10) + 10), (250, 250, 248)); d = ImageDraw.Draw(im)
     axes = [(2, 'z', 0, 1), (1, 'y', 0, 2), (0, 'x', 1, 2)]; LOOPN = []
     for k, (ax, lab, ha, va) in enumerate(axes):
         seg = section(V, F_, ax, c[ax]); x0 = 10 + (k % 2) * (cw + 10); y0 = 40 + (k // 2) * (cw + 10)

@@ -1,6 +1,6 @@
 {
  "build": {
-  "commit": "f2295055bbca64853273ff74976e58536e30d306",
+  "commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d",
   "tree_clean": false,
   "mesh": "cube_hole.glb",
   "mesh_sha256": "2fd44d24b512ec9a39212f255ca4a0c4bc307ca9e9a0865f4b5630158d4955f0",
@@ -11,34 +11,30 @@
  "notes": [
   "SPEC TABLE: build.spec_table 'sample-spec/cube-hole-v1#C5-C7' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
  ],
- "tool_commit": "f2295055bbca64853273ff74976e58536e30d306-dirty",
+ "tool_commit": "ae3280799b2ea3a1a7e3714354ee5cafc9fc244d-dirty",
  "artifacts": {
-  "block_hole.glb": {
-   "sha256": "791a341ce88283eae422e668a6d78d43dabb739f12daff88de32ce37ac8ef76d",
-   "bytes": 11872
-  },
   "cube_hole.glb": {
    "sha256": "2fd44d24b512ec9a39212f255ca4a0c4bc307ca9e9a0865f4b5630158d4955f0",
    "bytes": 11908
   },
   "cube_hole_clay_sheet.png": {
-   "sha256": "60859369305e87daf9aff1f967734ad605c5d868b3ea79d39e56957341ea6750",
-   "bytes": 88998
+   "sha256": "12fd853ef65f65829754d9938c3c9b495256ab99b561c78ee567ea5a2752834f",
+   "bytes": 89680
   },
   "cube_hole_inspection.json": {
-   "sha256": "ca159d8e6af4b03c0ef052f6eb742636272d8ee319d8e629ff1afa425d437738",
+   "sha256": "714563f98b3375006977b1020747345a95e2d1bbe641e423c1a5942320dfc084",
    "bytes": 6062
   },
   "cube_hole_inspection_sheet.png": {
-   "sha256": "c1ddc3f7f0075528e0fe67b9191a7b843da216918838cc569198cccdd4789c74",
-   "bytes": 370976
+   "sha256": "20e85bcb16550d2a60e411c1add5c7a40706a3344c3e3e69a95e0e1c07afc4fd",
+   "bytes": 372998
   },
   "cube_hole_viewer.html": {
-   "sha256": "6db57a19476ebd69156a269f22392ef05c7680374742059b001ea58a8e679dd7",
+   "sha256": "e80659f8d0d8d35b588c466517c9a27fe8403c9e3297c6b660c931433f32e4b4",
    "bytes": 47389
   },
   "provenance.json": {
-   "sha256": "fa24be5df48c83661b25e06d235b132843944d6073c9d977b510e9d5e394ae61",
+   "sha256": "5c1bf8e859e8a5fc7fccff26ea268a5079507d89dc677b832dcc5c5f3b69aee0",
    "bytes": 913
   }
  }
