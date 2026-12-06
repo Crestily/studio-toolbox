@@ -19,17 +19,56 @@ function REFUSES TO GIVE A WALL VERDICT and prints both numbers with that explan
 instrument is wrong, and a wall verdict from the wrong one is worse than none.
 """
 import sys; sys.path[:0] = ['core', 'scripts']
-import numpy as np, precond1 as P, wall_thickness as W, wall_ray as R
+import numpy as np, precond1 as P, wall_thickness as W, wall_ray as R, wallroute1 as WR
 
 
-def check(name, V, F, declared_m, tol_m, h_m, reach=None, disagree_frac=0.20, min_ray_frac=0.10):
+def _field_route(name, field, points, declared_m, step_m):
+    """STEP 0: THE DECLARED OFFSET AGAINST THE FIELD IT WAS DECLARED IN (core/wallroute1.py), before any wall is measured.
+
+    The other two instruments measure the BUILT surface, so both agree on a body built from a field that is not a distance: they can
+    tell you the wall you got, never whether the number you declared means what it says. This reads the field's own gradient and
+    compares it with the offset the field claims, and it runs FIRST because a declared number that is not a distance is not a wall to
+    measure - it is a number with no referent.
+
+    NO FIELD IS NOT A PASS. A caller that has no field gets a line saying the check did not run, and the line is in the returned dict,
+    so the gap is visible in every verdict this chain prints rather than in the one somebody remembers to look at."""
+    if field is None:
+        return ('NOT RUN: no field was supplied, so the declared %.2f mm was not checked against the field it was declared in. A '
+                'caller that has the field must pass field= and field_points=; a wall number from a field nobody checked is the number '
+                'this step exists to distrust' % (declared_m * 1e3))
+    if points is None:
+        return ('REFUSED: a field was supplied with no point to evaluate it at, so the declared %.2f mm was checked nowhere. Silence '
+                'here would read as agreement' % (declared_m * 1e3))
+    pts = np.atleast_2d(np.asarray(points, float))
+    grads = []
+    for p in pts:
+        try:
+            r = WR.wall_two_routes(field, p, declared_m, step_m, name='%s at %s' % (name, np.round(p, 4).tolist()))
+        except WR.WallRouteRefused as e:
+            return 'REFUSED: ' + str(e)[:400]
+        grads.append(r['grad'])
+    return ('PASS: the declared %.2f mm agrees with the field at %d point(s), |grad f| %.4f to %.4f, central-difference step %.2f mm'
+            % (declared_m * 1e3, len(pts), min(grads), max(grads), step_m * 1e3))
+
+
+def check(name, V, F, declared_m, tol_m, h_m, reach=None, disagree_frac=0.20, min_ray_frac=0.10,
+          field=None, field_points=None, field_step_m=1e-4):
     reach = reach or 3 * declared_m
+    out = dict(name=name, declared_mm=declared_m * 1e3, declared_vs_measured='PASS', feature_cells='PASS')
+    # STEP 0 FIRST: a declared number that is not a distance is refused before any wall is measured, so a wall whose two routes
+    # disagree never reaches declared_vs_measured at all.
+    out['field_route'] = _field_route(name, field, field_points, declared_m, field_step_m)
+    print('  field route:', out['field_route'])
+    if out['field_route'].startswith('REFUSED'):
+        out['declared_vs_measured'] = (
+            'REFUSED: the declared wall was refused at the field route, so no wall number was measured and no wall verdict is given')
+        out['feature_cells'] = 'NOT RUN: the wall was refused before it was measured, so a cell count would be a count for a wall that failed'
+        return out
     d = R.wall_ray_faces(V, F, max_t=max(reach, 2 * declared_m))
     th = d['thickness']; ok = th[~np.isnan(th)]
     ray_frac = len(ok) / max(d['n_faces'], 1)
     T = W.thickness(V, F, reach)                      # the pairing: kept, and labelled a floor wherever it is printed
-    out = dict(name=name, declared_mm=declared_m * 1e3, n_ray=len(ok), n_pair=len(T), ray_frac=ray_frac,
-               declared_vs_measured='PASS', feature_cells='PASS')
+    out.update(n_ray=len(ok), n_pair=len(T), ray_frac=ray_frac)
     ray_txt = ('p5 %.2f median %.2f mm over %d of %d faces' % (np.percentile(ok, 5) * 1e3, np.median(ok) * 1e3, len(ok), d['n_faces'])) if len(ok) else 'NO ACCEPTED RAYS'
     pair_txt = ('p5 %.2f median %.2f mm over %d vertices' % (np.percentile(T, 5) * 1e3, np.median(T) * 1e3, len(T))) if len(T) else 'NO MEASUREMENT (nothing within reach)'
     print('%s: declared %.2f mm | RAY %s | PAIRING (LOWER BOUND, step %.1f mm) %s' % (name, declared_m * 1e3, ray_txt, h_m * 1e3, pair_txt))

@@ -63,3 +63,18 @@ four FAILs (the boundary pass, the at_edge record, the line, and the one-ulp-ins
   on a flipped or duplicated face, so they catch implementation drift and not the geometry. The route that catches geometry is an
   occupancy/winding-count one, and its error bound at a pin-affordable grid is h * area / volume - about 18 per cent on a 20 mm sphere
   at h = L/32, which cannot see anything smaller than a gross fault. That is worth doing with a proper error model, not tonight.
+
+## 4. The wiring: the field route is called from the verdict path - scripts/declared_wall_check.py
+
+A detector that sits next to the verdict and is not called from it is a detector nobody's verdict uses. The chain now runs
+core/wallroute1.py as step 0, before the ray is cast and before declared_vs_measured is asked anything, so a declared wall whose two
+routes disagree never reaches the check that used to be the last word.
+
+What it took: one optional argument group on check() (field, field_points, field_step_m), one helper, and one early return. The scenes
+that declare a wall in a field still have to pass it, and until they do the chain prints "NOT RUN: no field was supplied" in the
+verdict dict on every call - the gap is visible rather than silent, which is the most that can be said for a step whose input is
+optional.
+
+Load-bearing, proved on one body twice (core/test_declared_wall_field.py): a 12 mm slab whose declared wall is an offset of the
+chair's cove field is REFUSED, and the same call without the field PASSES. Route A 12.000 mm, route B 3.755 mm at |grad f| = 3.1954,
+against a derived tolerance of 5.4e-6 m.

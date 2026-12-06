@@ -176,5 +176,6 @@ def wall_two_routes(field, P, offset, d, name='wall'):
                    'tolerance %.2e mm - %s' % (name, 1000.0 * a, L, 1000.0 * b, 1000.0 * tol['value'], out['verdict']))
     if out['verdict'] != 'AGREE':
         # THE VERDICT IS THE REFUSAL. A check that returns a dict a caller may or may not inspect is a check with a bypass.
-        raise WallRouteRefused(out['refused'] + ' | ' + out['line'], out)
+        # THE LINE FIRST, so a caller that truncates the message keeps the two numbers and the route names, which are the evidence.
+        raise WallRouteRefused(out['line'] + ' | ' + out['refused'], out)
     return out

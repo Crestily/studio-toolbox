@@ -246,3 +246,11 @@ core/test_wallroute1.py  # 0.5 s: THE REDUNDANT ROUTE FOR THE WALL NUMBER, and t
                          # refused. F33 reconstructed: a field 3.2x a distance at a cove reads 12.000 mm by route A and 3.750 mm by
                          # route B, inside the 2.6-4.6 mm band the chair measured, and is REFUSED. The pin also asserts that today's
                          # declared-vs-measured chain PASSES that same fault, so the "not caught today" half is a check and not a claim.
+
+core/test_declared_wall_field.py  # 0.4 s: THE FIELD ROUTE DRIVEN THROUGH THE VERDICT PATH. scripts/declared_wall_check.py calls
+                                  # core/wallroute1.py at step 0, so a declared wall whose two routes disagree never reaches
+                                  # declared_vs_measured at all. LOAD-BEARING PROVED ON ONE BODY TWICE: a 12 mm slab with the chair's
+                                  # cove field (3.2x a distance at the bottom face) is REFUSED, and the SAME call without the field
+                                  # PASSES - so the verdict changes because the step exists, not because the body changed. A true
+                                  # distance field passes the whole chain (ray p5 12.0000 mm), NO FIELD is recorded as NOT RUN in
+                                  # the verdict rather than read as a pass, and a field with no point to evaluate is refused.
