@@ -37,8 +37,22 @@ PREFIX = 'NOT RUN: '
 
 def _renderer():
     """playwright importable AND a Chrome binary at STUDIO_CHROME or /usr/bin/google-chrome that EXISTS. Existence, not
-    function: a binary that exists and cannot render is a pin that runs and goes red, by design."""
-    if importlib.util.find_spec('playwright') is None:
+    function: a binary that exists and cannot render is a pin that runs and goes red, by design.
+
+    STUDIO_PIN_FORCE_NORENDER=1 forces the missing-playwright answer on a box that renders, by making find_spec lie about
+    playwright and nothing else. The lever lives HERE, once, so any pin that asks the arm can have its branch observed: a
+    branch nobody has ever taken is a sentence, and this one is the difference between a green here and a red on the kernel
+    lane's box."""
+    _forced = bool(os.environ.get('STUDIO_PIN_FORCE_NORENDER'))
+    _spec = importlib.util.find_spec
+    if _forced:
+        importlib.util.find_spec = lambda n, *a: None if n == 'playwright' else _spec(n, *a)
+    try:
+        _pw = importlib.util.find_spec('playwright')
+    finally:
+        if _forced:
+            importlib.util.find_spec = _spec
+    if _pw is None:
         return ('python package "playwright" is not installed: it is needed to draw a sheet and to drive the viewer page '
                 '(pip install playwright). It also needs Chrome at /usr/bin/google-chrome, or STUDIO_CHROME set to one.')
     chrome = os.environ.get('STUDIO_CHROME') or '/usr/bin/google-chrome'

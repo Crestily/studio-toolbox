@@ -35,7 +35,7 @@ def chk(name, cond, extra=''):
 def main():
     # THE ARM, FROM THE SHARED PLACE (scripts/notrun.py), ASKED BEFORE ANY WORK. This pin carried its own copy of the branch for
     # one night - enough to unblock a push, and long enough for the copy to be the next thing somebody copied. It now asks the
-    # question (T._renderer_missing(), which keeps the FORCE_NORENDER lever) and hands the answer to notrun.not_run, so the exit
+    # question (T._renderer_missing(), which is now the arm's own probe, lever included) and hands the answer to notrun.not_run, so the exit
     # code and the wording are one definition for every pin.
     # WITHOUT a renderer there is no page and no evidence: NOT RUN, exit 6, instead of two failed checks about a package that is
     # not installed. WITH a renderer present but broken the build below still fails and this pin is RED - observed on 51a3f4c9

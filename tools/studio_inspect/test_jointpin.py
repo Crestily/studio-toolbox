@@ -130,22 +130,12 @@ def cam_probe(out):
 
 
 def _renderer_missing():
-    """Why this box cannot draw, or None if it can. THE PIN ASKS BEFORE IT BUILDS: without a renderer there is no page to drive and
-    no evidence at all, so it says NOT RUN and exits 6 (the gate's NOT RUN code) instead of dying inside run.py with a message about
-    a missing package. STUDIO_PIN_FORCE_NORENDER=1 forces that branch on a box that renders, by making find_spec lie about
-    playwright and nothing else - a branch nobody has ever taken is a sentence, and this one is the difference between a green here
-    and a red on the kernel lane's box."""
-    import sheets
-    miss = sheets.renderer_missing()
-    if miss is None and os.environ.get('STUDIO_PIN_FORCE_NORENDER'):
-        import importlib.util as _iu
-        _real = _iu.find_spec
-        _iu.find_spec = lambda n, *a: None if n == 'playwright' else _real(n, *a)
-        try:
-            miss = sheets.renderer_missing()
-        finally:
-            _iu.find_spec = _real
-    return miss
+    """Why this box cannot draw, or None if it can. THE PIN ASKS BEFORE IT BUILDS: without a renderer there is no page to drive
+    and no evidence at all, so it says NOT RUN and exits 6 (the gate's NOT RUN code) instead of dying inside run.py with a message
+    about a missing package. The question and its STUDIO_PIN_FORCE_NORENDER lever both live in scripts/notrun.py now, so every pin
+    that asks the arm can have its not-run branch observed on a box that renders - the copy that used to be here was the first
+    thing the next pin copied."""
+    return notrun.missing('renderer')
 
 
 def main():
