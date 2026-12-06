@@ -529,3 +529,30 @@ uncapped run needs ~10 to 20k points at 16 ms each, i.e. minutes, because the pr
 overhead-bound. Next step is to march the seeds as one batch (the same vectorised Newton step `refine_curve` already uses), then
 re-run the h = 0.34 match uncapped and report the cost ratio at the gate's own h. Until then no junction number from the march is
 trusted, and the blend still selects with the lattice.
+
+## 07:36 the march: built, proven equivalent, batched, and still not faster at the gate's h - so it is not adopted
+
+Main's stopping rule (07:35): after the batched step, run the h = 0.34 match uncapped and print the cost ratio; 3x or better keeps
+the march, anything less abandons it with one LOG line carrying both ratios. Measured on the analytic shade/collar fixture, box
+1 core, load 0.29-0.45:
+
+| h | lattice | march | ratio |
+| --- | --- | --- | --- |
+| 1.0 | 10,433 points, 0.2 s (19 us/point) | 826 points, 0.4 s (484 us/point) | march 2x slower |
+| 0.34 | 30,729 points, 2.8 s (91 us/point) | 2,552 points, 1.5 s (588 us/point) | march 1.9x faster |
+
+Equivalence holds at both: 0 unmatched in either direction, max gap 0.1621/0.1989 at h = 1.0 (tol 0.25) and 0.0404/0.0691 at
+h = 0.34 (tol 0.085). Both planted controls go red before the match is trusted: the disjoint pair gives 0 and 0, and the 4h-step
+march leaves 3,288 (h = 1.0) and 1,012 (h = 0.34) lattice points with no partner. Batching all seeds into one vectorised Newton
+step took the march from 6.9 s to 0.4 s at h = 1.0, and from a capped 63 s to 1.5 s at h = 0.34.
+
+**The ratio at the gate's h is 1.9x, under the 3x bar, so the march is not adopted.** The number that would really decide it - the
+march's cost on the gate's own window at h = 0.34 - is unmeasured, because building that field is the other lane's 15 min 43 s
+converter run; the lattice cost there is measured at 1,911 s over 9,297,505 points (4,880 points/s). Extrapolating from the
+fixture is not evidence, and the rule is applied as written: JUNCTION_SELECT stays 'scan', the march stays in the tree behind that
+flag as a measured equivalent that did not pay, and no junction number comes from it.
+
+Two lines for whoever lands the converter (main, 07:35): the same tool asked two ways reads 23,307 cells/s on a structured box
+against the junction lattice's 4,880 points/s, and that comparison is what decides which way the gate asks for a field. The
+converter peaks at 1849 MB and is SIGKILLed at 1993 MB on the top plate with the shipped chunk of 8192 points, reproducibly, and
+peaks at 703-707 MB at the same rate with chunk 2048, whole window 901 MB - so chunk 2048 with that reason beside it.

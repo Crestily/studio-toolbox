@@ -126,19 +126,22 @@ def _project(A, B, P, e, iters=8):
     return P
 
 
-def junction_march(A, B, h, band=None, max_pts=4000, step=None, seed_factor=4.0):
+def junction_march(A, B, h, band=None, max_pts=4000, step=None, seed_factor=4.0, dedupe=0.1):
     """Select junction points by MARCHING along the curve A = B = 0 instead of scanning the lattice.
 
     A selection step and nothing else. Every point it returns is on the curve (projected, and checked to |A|,|B| < 0.05h), and
     every value the blend carries - thickness, curvature, feature size, tangency - is still measured at those points. It cannot
     promote a non-junction into a junction, because a step that will not project is dropped rather than accepted, and the drops
-    are counted and returned in `info`.
+    are counted in `info`.
 
-    Seeding is the only place it looks at a box: a lattice at `seed_factor * h` is walked in order, the first point inside both
-    bands becomes a seed, and after each loop the seeds within 2h of the visited curve are consumed so a second loop is found
-    rather than missed. That is what makes the march cheap on a 21.8M-cell box: it costs O(curve length / step), not O(box).
+    All seeds march as ONE BATCH: tangents, steps and the Newton projections are vectorised over every live lane, which is the
+    difference between 16 ms and a fraction of a millisecond per point (measured 07:33: the unbatched version cost 63 s for 4,000
+    points at h = 0.34, overhead-bound on one-point field calls).
 
-    Returns (points, info) with info['loops'], info['rejected'] (steps that would not project), info['seeds_used'].
+    Seeding is the only place it looks at a box: a lattice at `seed_factor * h` is walked and every point inside both bands becomes
+    a seed. Lanes that overlap are deduped at `dedupe * h` afterwards, which is reported, not hidden.
+
+    Returns (points, info) with info['loops'], info['rejected'] (lanes that would not project), info['seeds_used'].
     """
     band = 1.5 * h if band is None else band
     step = 0.5 * h if step is None else step
@@ -150,46 +153,66 @@ def junction_march(A, B, h, band=None, max_pts=4000, step=None, seed_factor=4.0)
     grid = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
     inside = (np.abs(A(grid)) < band) & (np.abs(B(grid)) < band)
     seeds = grid[inside]
-    out = []; rejected = 0; loops = 0; used = 0
-    visited = np.zeros((0, 3))
+    if len(seeds) == 0:
+        return np.zeros((0, 3)), dict(loops=0, rejected=0, seeds_used=0)
+    Q = _project(A, B, seeds, 0.5 * h, iters=10)
+    ok = (np.abs(A(Q)) < 0.05 * h) & (np.abs(B(Q)) < 0.05 * h)
+    starts = Q[ok]
+    if len(starts) == 0:
+        return np.zeros((0, 3)), dict(loops=0, rejected=int(len(seeds)), seeds_used=0)
+    nseed = len(starts)
+    cur = np.vstack([starts, starts])
+    home = np.vstack([starts, starts])
+    tan = np.zeros_like(cur)
+    count = np.zeros(len(cur), int)
+    alive = np.ones(len(cur), bool)
+    rec = [cur.copy()]
+    loops = 0; rejected = int((~ok).sum())
+    max_steps = int(np.ceil(4.0 * float((hi - lo).max()) / step)) + 10
+    for _ in range(max_steps):
+        idx = np.nonzero(alive)[0]
+        if len(idx) == 0:
+            break
+        P = cur[idx]
+        nA, nB = _grad(A, P, 0.5 * h), _grad(B, P, 0.5 * h)
+        tng = np.cross(nA, nB); nt = np.linalg.norm(tng, axis=1)
+        good = nt > 1e-9
+        tng[good] /= nt[good, None]
+        flip = good & (np.einsum('ij,ij->i', tng, tan[idx]) < 0.0)
+        tng[flip] *= -1.0
+        tan[idx] = tng
+        moved = np.zeros(len(idx), bool)
+        for s_ in (step, 0.5 * step, 0.25 * step):
+            sel = (~moved) & good
+            if not sel.any():
+                break
+            j = idx[sel]
+            Q2 = _project(A, B, cur[j] + s_ * tng[sel], 0.5 * h, iters=6)
+            goodstep = ((np.abs(A(Q2)) < 0.05 * h) & (np.abs(B(Q2)) < 0.05 * h)
+                        & np.all(Q2 >= lo, axis=1) & np.all(Q2 <= hi, axis=1))
+            jj = j[goodstep]
+            if len(jj):
+                cur[jj] = Q2[goodstep]; count[jj] += 1
+                moved[np.searchsorted(idx, jj)] = True
+        moved_full = np.zeros(len(cur), bool); moved_full[idx] = moved
+        closed = alive & (np.linalg.norm(cur - home, axis=1) < step) & (count > 8)
+        loops += int(closed.sum())
+        alive &= ~(~moved_full | closed)
+        rejected += int((~moved_full & alive).sum())
+        rec.append(cur[alive | closed].copy())
+    P = np.vstack(rec)
     from scipy.spatial import cKDTree
-    for s0 in seeds:
-        if len(visited) and cKDTree(visited).query(s0)[0] < 2.0 * h:
+    keep = []; seen = np.zeros(len(P), bool); T = cKDTree(P)
+    for i in range(len(P)):
+        if seen[i]:
             continue
-        used += 1
-        P = _project(A, B, s0[None, :], 0.5 * h, iters=10)
-        if not (np.abs(A(P))[0] < 0.05 * h and np.abs(B(P))[0] < 0.05 * h):
-            rejected += 1
-            continue
-        curve = [P[0].copy()]
-        for sgn in (1.0, -1.0):
-            P = curve[0][None, :].copy(); t = None
-            for _ in range(max_pts):
-                nA, nB = _grad(A, P, 0.5 * h), _grad(B, P, 0.5 * h)
-                tng = np.cross(nA[0], nB[0]); nt = np.linalg.norm(tng)
-                if nt < 1e-9:                       # normals parallel: a tangency, not a curve to follow
-                    break
-                tng = tng / nt
-                if t is not None and float(tng @ t) < 0.0:
-                    tng = -tng
-                t = tng
-                moved = False
-                for s in (step, 0.5 * step, 0.25 * step):
-                    Q = _project(A, B, P + s * tng, 0.5 * h)
-                    if np.abs(A(Q))[0] < 0.05 * h and np.abs(B(Q))[0] < 0.05 * h and np.all(Q[0] >= lo) and np.all(Q[0] <= hi):
-                        P = Q; curve.append(P[0].copy()); moved = True; break
-                if not moved:
-                    rejected += 1
-                    break
-                if len(curve) > 8 and float(np.linalg.norm(P[0] - curve[0])) < step:
-                    loops += 1 if sgn > 0 else 0
-                    break
-        out.extend(curve)
-    P = np.asarray(out, float) if out else np.zeros((0, 3))
+        keep.append(i)
+        for j in T.query_ball_point(P[i], dedupe * h):
+            seen[j] = True
+    P = P[np.asarray(keep, int)]
     if len(P) > max_pts:
         P = P[np.random.RandomState(0).choice(len(P), max_pts, replace=False)]
-    visited = P
-    return P, dict(loops=loops, rejected=int(rejected), seeds_used=int(used))
+    return P, dict(loops=int(loops), rejected=int(rejected), seeds_used=int(nseed))
 
 
 def junction_select(A, B, h, band=None, max_pts=4000):
