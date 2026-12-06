@@ -556,3 +556,35 @@ Two lines for whoever lands the converter (main, 07:35): the same tool asked two
 against the junction lattice's 4,880 points/s, and that comparison is what decides which way the gate asks for a field. The
 converter peaks at 1849 MB and is SIGKILLed at 1993 MB on the top plate with the shipped chunk of 8192 points, reproducibly, and
 peaks at 703-707 MB at the same rate with chunk 2048, whole window 901 MB - so chunk 2048 with that reason beside it.
+
+## 07:37 the aggregation, measured against every tie we know: it does NOT resolve the rim case, and the dimension rule is the fix
+
+sdf1 v5 installed (chunk 2048 default, both memory numbers and the reason beside the constant; the full gate window is 15 min 43 s
+at 23,307 cells/s and 901 MB with it). On top of it, `sign_aggregate`: the sign at a tie from the angle-weighted sum of every
+triangle within `tol` of the minimum distance, `tol` derived as the mesh's own weld tolerance (WTOL_REL x max |V| = 2.100e-04 mm on
+this body), a near-zero sum reported as undefined rather than as a side. `SIGN_AGGREGATE` ships OFF; the field path is unchanged.
+
+Measured on every tie we know about, h 0.34, load 0.17-0.32, one core (`core/measure_sign_aggregate.py`):
+
+| point | converter (shipped path) | plain vote | near tris | angle-weighted sum | aggregate sign | expected |
+| --- | --- | --- | --- | --- | --- | --- |
+| hollow i=576 | -8.689824 | 2 | 4 | -0.0002 | -1 | inside |
+| hollow i=1297 | -24.375942 | 3 | 9 | 0.0000 | +1 | inside |
+| hollow i=1383 | -10.480906 | 2 | 8 | -0.0000 | -1 | inside |
+| hollow i=1763 | -1.555200 | 0 | 2 | 0.0000 | undefined | inside |
+| rim i=466 | +1.592840 | 0 | 2 | 0.0000 | undefined | outside |
+
+**It fails the case main named as the test.** At i=466 the two faces are opposite and their solid-angle-weighted normals cancel to
+0.0000 exactly, so the aggregate reports undefined; the edge pseudonormal there gives +1.551426, outside, which is the right
+answer and the one 232 of 232 rays give. And at i=1297 the aggregate returns +1 where the field is inside, so it is not merely
+incomplete, it is wrong somewhere the vote was right.
+
+**The conclusion is main's rule 2, not this aggregation:** at an exact tie between features of different dimension the
+lower-dimensional feature wins, because that is the feature the point is closest to. A 0.5 degree sliver's face normal must not
+outvote the edge it shares. So the fix to implement is the tie-break by dimension, taking the EDGE pseudonormal when a face
+candidate and an edge candidate are equidistant - and the aggregation stays as the second opinion that shows a tie rather than
+guessing it.
+
+One more measurement worth carrying: at i=466 this lane's field reads **+1.592840** where main's converter reads **-1.592840**.
+The magnitudes agree to 1e-6, so it is the same point at the same distance and the two lanes disagree about the SIGN there. That
+is the defect itself, caught from both sides at one coordinate.

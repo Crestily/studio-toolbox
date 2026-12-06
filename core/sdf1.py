@@ -288,7 +288,12 @@ class MeshField(object):
         ln = np.where(ln == 0.0, 1.0, ln)
         self.fn = n / ln[:, None]
         self._build_pseudonormals()
-        self.chunk = 8192
+        # 2048, not 8192: on the gate's window (325x325x207 on the post-bore shade) a batch's frontier grows toward
+        # points x tree nodes wherever points do NOT exit the band, which is most of the top plate. Measured on that
+        # window on 1 vCPU / 1993 MB: 8192 peaks at 1849 MB and the z 159..169 slice is SIGKILLed at the ceiling;
+        # 2048 peaks at 901 MB and the same slice costs nothing in rate (60.9 s, 17,356 cells/s against 17,614).
+        # Raising this number raises that peak.
+        self.chunk = 2048
         self.ball_candidates = 0   # instrumentation: triangle-distance evaluations, for the cost pins
         self.far_points = 0        # instrumentation: points whose band short-circuit fired
         self.k_seed = 4            # seed triangles evaluated before the tree search starts
@@ -567,6 +572,66 @@ class MeshField(object):
         s = np.where(dot < 0.0, -1.0, 1.0)
         s[dot == 0.0] = 0.0
         return s
+
+    # -- the sign at a distance tie -------------------------------------------------------------------------------
+    SIGN_AGGREGATE = False   # OFF until the controls are measured: the rule is approved, the numbers are not in yet.
+
+    def mesh_tol(self):
+        """The distance below which two triangles are the same surface to this mesh: the builder's weld tolerance relative to the
+        body's own coordinate scale. Derived, not picked - it is the tolerance the mesh was welded at, so a tie inside it is a tie
+        the body itself cannot separate."""
+        import bool1 as _B
+        return float(_B.WTOL_REL) * float(np.abs(self.V).max())
+
+    def _solid_angle(self, P, ti):
+        """Solid angle each triangle subtends at P (Van Oosterom-Strackee), signed by the triangle's winding."""
+        a = self.tri[ti, 0] - P; b = self.tri[ti, 1] - P; c = self.tri[ti, 2] - P
+        la = np.linalg.norm(a, axis=1); lb = np.linalg.norm(b, axis=1); lc = np.linalg.norm(c, axis=1)
+        num = np.einsum('ij,ij->i', a, np.cross(b, c))
+        den = (la * lb * lc + np.einsum('ij,ij->i', a, b) * lc + np.einsum('ij,ij->i', a, c) * lb
+               + np.einsum('ij,ij->i', b, c) * la)
+        return 2.0 * np.arctan2(num, den)
+
+    def sign_aggregate(self, P, tol=None):
+        """The sign at a distance tie, from the ANGLE-WEIGHTED sum of every triangle within `tol` of the minimum distance.
+
+        Why: a tie decided by candidate order is decided by nothing. The nearest triangle is not always the one that says which
+        side is out - at an edge two triangles are equidistant and their normals disagree, and the converter took whichever the
+        tree handed it first. The aggregate asks the surface as a whole: each near triangle's normal times the solid angle it
+        subtends at P, summed. A real surface sums to one answer; a tie between two opposite faces sums to nothing, and nothing is
+        reported as undefined (NaN) rather than guessed.
+
+        THE RULE IT MUST SATISFY, stated so the aggregation does not replace it (main, 07:36, the rim case i=466): at an exact tie
+        between features of different dimension the LOWER-dimensional feature wins, because that is the feature the point is
+        actually closest to. A 0.5 degree sliver's face normal must not outvote the edge it shares.
+
+        `tol` defaults to mesh_tol(), the distance the mesh was welded at. Returns (sign, sum, n_near, vote); `vote` is the plain
+        majority of the near triangles' signs, so a LOG can say which instrument produced which number.
+        """
+        tol = self.mesh_tol() if tol is None else float(tol)
+        n = len(P)
+        sign = np.zeros(n); tot = np.zeros(n); ntri = np.zeros(n, int); vote = np.zeros(n)
+        for i in range(n):
+            d0, i0 = self.tree.query(P[i])
+            r = float(d0) + tol + self.rad
+            cand = np.asarray(self.tree.query_ball_point(P[i], r), dtype=np.int64)
+            if len(cand) == 0:
+                sign[i] = np.nan; continue
+            tri = self.tri[cand]
+            Q = _closest_on_tri(np.repeat(P[i][None, :], len(cand), 0), tri[:, 0], tri[:, 1], tri[:, 2])
+            dd = np.linalg.norm(P[i][None, :] - Q, axis=1)
+            m = dd <= dd.min() + tol
+            near, Qn = cand[m], Q[m]
+            if len(near) == 0:
+                sign[i] = np.nan; continue
+            om = self._solid_angle(P[i][None, :], near)[0]
+            s = np.einsum('ij,ij->i', self.fn[near], P[i][None, :] - Qn)
+            tot[i] = float(np.sum(om * np.where(s < 0.0, -1.0, 1.0)))
+            ntri[i] = len(near)
+            vote[i] = float(np.sum(np.where(s < 0.0, -1.0, 1.0)))
+            scale = float(np.abs(om).sum())
+            sign[i] = 0.0 if abs(tot[i]) <= 1e-6 * max(scale, 1e-30) else (1.0 if tot[i] > 0 else -1.0)
+        return sign, tot, ntri, vote
 
     # -- the caller-controlled march -----------------------------------------------------------------------------
     def grid(self, bmin, bmax, h=None, slab=16, far_tol=None, band=None, k_seeds=32):
