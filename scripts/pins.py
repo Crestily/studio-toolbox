@@ -892,7 +892,8 @@ def _run_once(rel, extra_env=None):
                             'unexecuted checks' % len(guards))
     if unstated:
         problems.append('ARM UNSTATED in a verdict line: %s' % unstated[0][:140])
-    return dict(status=status_for(rc, unstated), last=(('ARM UNSTATED: ' + unstated[0][:120]) if unstated else last[:160]),
+    return dict(status=status_for(rc, unstated), notrun=notrun_reason(out),
+                last=(('ARM UNSTATED: ' + unstated[0][:120]) if unstated else last[:160]),
                 seconds=round(time.time() - t0, 2), got=sorted(got),
                 n=n, parsed=sum(1 for _i, _l, k in parsed if k == 'check'), sites=len(got & {i for i, _l, k in parsed if k == 'check'}),
                 guards=len([1 for _i, _l, k in parsed if k == 'guard']), problems=problems, load=_l0, reads=reads)
@@ -982,8 +983,48 @@ def unstated_in(out):
 
 
 def status_for(rc, unstated):
-    """Green only when the file passed AND every verdict line it printed named its arm."""
+    """Green only when the file passed AND every verdict line it printed named its arm.
+
+    EXIT 6 IS 'NOT RUN', AND IT IS NOT GREEN. A pin that cannot run on this box - no renderer, no scipy, no browser - is a pin whose
+    evidence does not exist. It is a third status, not a shade of the other two: reading it as green lets uninstalling a package
+    pass a gate, and reading it as red makes a full-scope run impossible on any box that is short one thing, which is how a red
+    that everybody expects becomes a gate everybody pushes through. 6 and not 7: 7 is the harness's killed bound, which is
+    recorded as a FLOOR and would poison the plan with a price the box invented.
+    """
+    if rc == 6:
+        return 'not_run'
     return 'green' if (rc == 0 and not unstated) else 'red'
+
+
+def notrun_reason(out):
+    """The reason a pin gave for not running, taken from its own output verbatim. The pin prints a line starting 'NOT RUN:'; the
+    gate carries that text to the verdict rather than inventing one, because the reason is the only thing that tells a reader
+    tomorrow whether the box was short a renderer or short a decision."""
+    for ln in (out or '').splitlines():
+        t = ln.strip()
+        if t.startswith('NOT RUN:'):
+            return t[len('NOT RUN:'):].strip()[:300]
+    return ''
+
+
+def box_id():
+    """WHICH MACHINE PRODUCED THIS VERDICT. A verdict is a property of the box as well as of the tree - the same pin is green on a
+    box with a renderer and NOT RUN on one without - and a number whose machine is unrecorded gets read later as a property of the
+    code. hostname, core count and the CPU model are the three that actually differ between the boxes this gate runs on."""
+    import socket, platform
+    try:
+        n = len(os.sched_getaffinity(0))
+    except Exception:
+        n = os.cpu_count() or 0
+    model = ''
+    try:
+        for ln in open('/proc/cpuinfo'):
+            if ln.lower().startswith('model name'):
+                model = ln.split(':', 1)[1].strip()[:40]
+                break
+    except Exception:
+        pass
+    return '%s nproc %d %s %s py%s' % (socket.gethostname(), n, platform.machine(), model, platform.python_version())
 
 
 def run(item):
@@ -1356,6 +1397,7 @@ def main(argv):
     state = load_state()
     results = {}
     regressions = []
+    not_runs = []
     expected_hits, rot, broken, timeouts = [], [], [], []
     for rel in pins:
         _base = rel.split('::', 1)[0]
@@ -1405,6 +1447,11 @@ def main(argv):
             timeouts.append(rel)
             print('%-34s %-7s %6.2fs  TIMEOUT - UNOBSERVED, NOT WRONG (no result in %ds, load %.2f). Re-run this file alone.'
                   % (rel, r['status'], r['seconds'], PER_PIN_TIMEOUT, _la), flush=True)
+            continue
+        if r['status'] == 'not_run':
+            not_runs.append(rel)
+            print('%-34s %-7s %6.2fs  NOT RUN: %s' % (rel, 'not_run', r['seconds'],
+                                                      (r.get('notrun') or 'the pin printed no NOT RUN: reason')[:200]), flush=True)
             continue
         if r['status'] != 'green':
             regressions.append(rel)
@@ -1475,7 +1522,10 @@ def main(argv):
             _m = re.match(r'^(\d+) of (\d+) check site\(s\) NEVER RAN', _q)
             if _m:
                 _nrv = max(_nrv, int(_m.group(1)))
-        _verdict = _r['status'] if (_r.get('n') or 0) else 'NO ASSERTIONS EXECUTED'
+        # A NOT RUN PIN DID NOT EXECUTE ZERO ASSERTIONS, IT EXECUTED NOTHING ON PURPOSE. The zero-site wording is a refusal about a
+        # file the counter cannot see; saying it about a pin that declared itself not run turns "this box cannot run it" into "this
+        # file is broken", which is the confusion the third status exists to remove.
+        _verdict = 'NOT RUN' if _r['status'] == 'not_run' else (_r['status'] if (_r.get('n') or 0) else 'NO ASSERTIONS EXECUTED')
         print('CHECK %s: %d of %s check site(s) NEVER RAN; %s assertion(s) executed; %s'
               % (_k, _nrv, (_m.group(2) if _nrv and _m else (_r.get('n') or 0)), (_r.get('n') or 0), _verdict))
     warned = [k for k, r in results.items() if r['status'] != 'green' and k not in reg]
@@ -1492,6 +1542,19 @@ def main(argv):
     if _cached:
         _tail += '; %d pin(s) SERVED FROM CACHE, NOT RUN NOW (%d assertions from their green runs, every input byte-identical: %s)' % (
             len(_cached), _cached_n, ', '.join(_cached))
+    if not_runs:
+        print('BOX %s' % box_id())
+        print('PASS ON WHAT RAN, %d NOT RUN: %s' % (len(not_runs), ', '.join(not_runs)))
+        for _k in not_runs:
+            print('  NOT RUN %s: %s' % (_k, results[_k].get('notrun') or 'the pin printed no NOT RUN: reason'))
+        print('NOT RUN is neither green nor red: nothing about those pins was measured on this box, so nothing about them is proven '
+              'and nothing about them is broken. They are named here and counted above; the gate does not pass them.')
+        if base:
+            print('SCOPE: %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED%s' % (len(pins), scope_skipped, len(expected_hits), _tail))
+        else:
+            print('SET: %d FILES, %d EXPECTED RED%s' % (len(pins), len(expected_hits), _tail))
+        return 0
+    print('BOX %s' % box_id())
     if base:
         print('ALL OK, %d FILES IN SCOPE, %d SKIPPED BY SCOPE, %d EXPECTED RED%s'
               % (len(pins), scope_skipped, len(expected_hits), _tail))

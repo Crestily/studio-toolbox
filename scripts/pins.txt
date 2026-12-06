@@ -202,3 +202,4 @@ tools/studio_inspect/test_selfcontained.py  # 19 s at load 2.45 (a quiet box wil
                                        # generic viewer). Seen failing both ways: SameFileError with the guard removed, the
                                        # 128 string with the old caption restored. Split out of test_jointpin.py, which was
                                        # 43 s, so each pin keeps its own budget.
+core/test_pin_notrun.py  # 0.4 s: the gate's THIRD status, asserted through the gate's own runner - exit 6 is not_run, 7 stays red, the reason is the pin's own words, and the verdict over a set with one NOT RUN reads PASS ON WHAT RAN, 1 NOT RUN and never ALL OK

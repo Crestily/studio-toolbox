@@ -569,3 +569,27 @@ worktree. That is why the branch was moved into the real clone at /tmp/studio-to
 rebase.
 Also corrected here: I reported core/test_quad_analytic.py as "missing" while measuring. It was my typo - the pin is
 scripts/test_quad_analytic.py and it is registered there.
+
+### NOT RUN is a third status, and the box is part of the verdict
+test_jointpin.py needs a renderer. On a box without one it died inside run.py with a missing-package error, which the gate read as
+RED - so a full-scope run could not complete on any box short one package, and a red everybody expects is a gate everybody pushes
+through. Reading it as green instead would be worse: uninstalling a package would pass a gate.
+So exit 6 now means NOT RUN. scripts/pins.py: status_for() maps 6 to 'not_run'; the run collects those pins separately from
+regressions; the verdict over a set containing one reads PASS ON WHAT RAN, N NOT RUN, names each pin and prints its reason in full,
+and the word ALL OK is never printed over a set that contains one. 6 and not 7 because 7 is the harness's killed bound, which is
+recorded as a FLOOR and would poison the plan with a price the box invented.
+The pin side: test_jointpin.py asks sheets.renderer_missing() before it builds anything, prints the reason verbatim as a
+'NOT RUN:' line and exits 6; if the renderer IS present and the body does not render it still exits 1, because that is a run that
+was wrong rather than a box that could not run. STUDIO_PIN_FORCE_NORENDER=1 forces the not-run branch on a box that renders, by
+making find_spec lie about playwright and nothing else.
+Observed, one core: renderer present, rc 0, ALL OK, 15 s at load 0.46; forced no-renderer, rc 6 with the verbatim reason, 0 s at
+load 0.46; through the gate's own run_pin, status not_run with the reason carried; the verdict over a one-pin set containing it,
+'PASS ON WHAT RAN, 1 NOT RUN: tools/studio_inspect/test_jointpin.py' with the reason and the box, rc 0. Requirement three observed
+by giving the pin a renderer that exists and cannot render (STUDIO_CHROME=/bin/false): rc 1 and status red, not_run empty - the
+distinction holds.
+Plants: with the exit-6 branch removed, 8 of the pin's assertions fail; with the not_run verdict block removed, the PASS ON WHAT
+RAN checks fail and ALL OK comes back.
+And the verdict now names the box: 'BOX modal nproc 1 x86_64 AMD EPYC 9655 96-Core Processor py3.10.12'. A verdict is a property
+of the machine as well as of the tree - this pin is green here and NOT RUN on the kernel lane's box - and a number whose machine is
+unrecorded gets read later as a property of the code. Same gap as the cost store, which records the moment and never the machine.
+Pinned by core/test_pin_notrun.py (14 assertions), including the end-to-end chain through run_pin and the verdict word itself.

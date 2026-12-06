@@ -126,11 +126,36 @@ def cam_probe(out):
     return res, errs
 
 
+def _renderer_missing():
+    """Why this box cannot draw, or None if it can. THE PIN ASKS BEFORE IT BUILDS: without a renderer there is no page to drive and
+    no evidence at all, so it says NOT RUN and exits 6 (the gate's NOT RUN code) instead of dying inside run.py with a message about
+    a missing package. STUDIO_PIN_FORCE_NORENDER=1 forces that branch on a box that renders, by making find_spec lie about
+    playwright and nothing else - a branch nobody has ever taken is a sentence, and this one is the difference between a green here
+    and a red on the kernel lane's box."""
+    import sheets
+    miss = sheets.renderer_missing()
+    if miss is None and os.environ.get('STUDIO_PIN_FORCE_NORENDER'):
+        import importlib.util as _iu
+        _real = _iu.find_spec
+        _iu.find_spec = lambda n, *a: None if n == 'playwright' else _real(n, *a)
+        try:
+            miss = sheets.renderer_missing()
+        finally:
+            _iu.find_spec = _real
+    return miss
+
+
 def main():
+    miss = _renderer_missing()
+    if miss:
+        print('NOT RUN: %s' % miss)
+        print('NOT RUN: this pin drives the real viewer page, so on a box with no renderer none of its evidence exists. Nothing here '
+              'was measured, so nothing here is proven and nothing here is broken.')
+        return 6
     out = tempfile.mkdtemp()
     rc = build(out)
     if rc != 0:
-        print('FAIL the joint pin body did not render (rc %s)' % rc); return 1
+        print('FAIL the joint pin body did not render (rc %s) even though this box has a renderer' % rc); return 1
     poses = [('slide j2 by 0.100 m along z', (0.0, 0.100, 0.0)),
              ('turn j3 90 deg about the 72-degree caster axis', (0.0, 0.0, 90.0)),
              ('turn j1 40 deg about y (the old letter path)', (40.0, 0.0, 0.0))]
