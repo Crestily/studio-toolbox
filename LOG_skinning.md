@@ -4133,3 +4133,8 @@ THE GENERAL FORM, so the next lane that maps this band does not spend an hour re
 quantity: a sampled maximum is a lower bound on a maximum nobody knows, and it is written "at least 45.5 mm, sampled here, on this body".
 It is not "the maximum is 38" and it is not "the maximum is 45.5". Two station sets finding two maxima is not a disagreement to reconcile;
 it is a reason to publish the sampling beside the number.
+REBASED ONTO 39f7bb3 (21 commits since 710d9ff, all the inspect lane's own: test_jointpin.py and test_selfcontained.py registered in pins.txt,
+the viewer and sheet fixes, LOG_inspect, and commit.sh's stamp now excluding the gate's own outputs with the patch-id carried on a rebased
+push). One conflict, scripts/pins.txt, resolved by union - both sides kept, HEAD first - and checked afterwards for duplicate pin names: none.
+This lane's three pins are green on the new base (test_skin1_false_centre.py, test_fillet_centre.py, hub_curvature_scaling.py, all rc=0,
+no FAIL line), and the plan keeps its shape: twelve units, the largest 84 s (test_kinem1.py::a alone, admitted), zero refusals.
