@@ -4109,3 +4109,23 @@ this rule. A partial fix shows as partial in the table rather than reading as gr
 CORRECTION TO EARLIER WORDING IN THIS LOG: "half a millimetre" and "the last half millimetre of the arc" understate the band - it runs
 from about s = 0.90, roughly 0.9 mm of arc length at R = 10, about 5 degrees. And "28 mm" is an ISOLATED station, not the typical error;
 the typical error in that band is 4-5 mm. Both phrases came from the main agent and both are withdrawn here.
+
+## 2026-12-05 17:58 - WHERE THE TWO-START RULE FIRES, AND WHETHER EACH REFUSAL WAS EARNED
+The question worth asking about a rule that doubles a solve: does it fire on ordinary points, or only on false roots? Measured, and the
+answer is that it fires almost entirely on false roots, and not at all away from the crease.
+hub+arm, R = 10, 120 points per region, three offsets beyond the arc (0.005, 0.05, 0.2 mm):
+  hub side, s 0.05-0.50       false_centre_points   0 of  99 solve points   (0.0 per cent)
+  middle,   s 0.50-0.88       false_centre_points  12 of 119 solve points   (10.1 per cent)
+  tangency, s 0.88-0.9995     false_centre_points  90 of 112 solve points   (80.4 per cent)
+plane pairs, 400 points in the band each: 0 of 400 at 90 degrees, 0 of 400 at 60, 0 of 400 at 30. The answer away from a tangency is
+zero, and on the plane control it is zero, which is what the rule should look like when there is nothing to catch.
+WERE THE REFUSALS EARNED? At each refused point I compared the value the PRE-RULE skin1 would have returned against the exact reference:
+  middle:   12 refusals replaced a value wrong by more than 0.5 mm, worst 6.241 mm;  1 replaced a value that was right to 0.5 mm
+  tangency: 89 refusals replaced a value wrong by more than 0.5 mm, worst 45.514 mm; 13 replaced a value that was right to 0.5 mm
+So 101 of 115 refusals in those two regions replaced a genuinely wrong value, and 14 were unnecessary. The unnecessary ones cost at most
+0.08 mm, because what they fall back to is min(a, b) and that is the number measured at 17:43 - so the rule's own error is two orders of
+magnitude below the smallest error it removes.
+AND THE WORST PRE-RULE ERROR HERE IS 45.514 mm, not the 38.02 the chair lane reported as its maximum: its map went to 0.5 mm beyond the
+arc at R = 6 / 10 / 14, mine samples 0.005 to 0.2 mm at R = 10 and still finds a station at 45.5. Two instruments, two maxima, the same
+defect - recorded rather than reconciled, because the exact maximum is a function of which stations are sampled and neither of us claims to
+have found it.
