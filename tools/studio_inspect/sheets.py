@@ -63,6 +63,18 @@ def nice(x):
     return e
 def fmtlen(v): return ('%.3f m' % v) if v >= 0.1 else ('%.1f mm' % (v * 1000))
 
+
+def joint_range_text(row, v):
+    """A joint's range in the unit that joint is measured in. A slide's limits are distances, so a degree sign on
+    them is a wrong number and not a formatting preference: column_travel's cell reads 0.0 to 0.1 in metres and used
+    to print '0.0 to 0.1 deg'. The kind comes off the row (run.joints_for decides it from the declaration's motion or
+    its unit), never off the magnitude, because a small rotation and a small slide look the same as numbers."""
+    if not v:
+        return ''
+    if (row.get('kind') or 'revolute') == 'prismatic':
+        return '%.1f to %.1f mm' % (v[0] * 1000.0, v[1] * 1000.0)
+    return '%.1f to %.1f deg' % (v[0], v[1])
+
 def refusal_lines(P, W):
     """the header's refusal lines: every value of every entry, wrapped to the sheet width (a refusal clipped at the
     sheet edge is a refusal not printed)"""
@@ -457,12 +469,13 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
         rows = []
         for r in jr:
             rows.append((r['joint'],
-                         '%.1f to %.1f deg' % tuple(r['declared']),
-                         ('%.1f to %.1f deg' % tuple(r['mapped'])) + ('  via "%s"' % r['formula'] if r['formula'] else ''),
-                         ('%.1f to %.1f deg' % tuple(r['sweep'])) if r['sweep'] else 'no animation channel',
+                         joint_range_text(r, r['declared']),
+                         joint_range_text(r, r['mapped']) + ('  via "%s"' % r['formula'] if r['formula'] else ''),
+                         joint_range_text(r, r['sweep']) if r['sweep'] else 'no animation channel',
                          r['verdict']))
-        blocks.append(table(rows, ('joint', 'declared range (theta)', 'declared in node degrees (formula applied)',
-                                   'sweep in the file (node rotation)', 'verdict'),
+        blocks.append(table(rows, ('joint', 'declared range (theta, or travel in mm)',
+                                   'declared in node units (formula applied)',
+                                   'sweep in the file (node rotation or translation)', 'verdict'),
                             (130, 200, 360, 270, 640),
                             '13  EVERY JOINT: THE DECLARED RANGE, THE SWEEP IN THE FILE, AND WHETHER THEY ARE THE SAME MOTION',
                             fs=14))

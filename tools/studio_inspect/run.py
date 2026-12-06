@@ -462,6 +462,9 @@ def joint_reconciliation(P, scene, J):
         f = _rot_expr(d.get('node_rotation_deg'))
         mapped = sorted([f(lo), f(hi)]) if f else [lo, hi]
         row = {'joint': nm, 'declared': [lo, hi], 'declared_src': j.get('range_source'),
+               # the KIND travels with the row so the sheet can print the unit the joint is actually measured in:
+               # a slide's range is a distance and a degree sign on it is a wrong number, not a formatting choice.
+               'kind': j.get('kind') or 'revolute', 'unit': j.get('unit') or 'deg',
                'mapped': [round(mapped[0], 2), round(mapped[1], 2)],
                'formula': d.get('node_rotation_deg'), 'positive': d.get('positive'),
                'sweep': [round(min(ang), 2), round(max(ang), 2)] if ang else None,
