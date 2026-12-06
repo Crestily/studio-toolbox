@@ -53,12 +53,14 @@ def main():
     ap.add_argument('--polish-step', type=float, default=2.0)
     ap.add_argument('--seeds-only', default=None, help='b,e,h in degrees: minimiser self-check from one pose, no box sweep')
     ap.add_argument('--reset', action='store_true')
+    ap.add_argument('--links', default='/tmp/lamp_links.pkl', help='which body: the current one, or an archived one for a positive case')
     a = ap.parse_args()
 
     print('contact finder %s  box base 0-115, elbow 0-135, head -30-90 deg  coarse %g deg  load %s'
           % (datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'), COARSE,
              open('/proc/loadavg').read().split()[0]), flush=True)
-    links = pickle.load(open('/tmp/lamp_links.pkl', 'rb'))
+    links = pickle.load(open(a.links, 'rb'))
+    print('body: %s' % a.links, flush=True)
     asm, rm = G.setup(links)
     V = {n: np.asarray(links[n][0], float) for n in links}
     edge = {n: max_edge(V[n], links[n][1]) for n in links}
@@ -124,7 +126,7 @@ def main():
         if a.seeds_only:
             break
 
-    if all(o['done'] for o in out):
+    if all(o['done'] for o in out) and not a.seeds_only:
         path = os.path.join(HERE, '..', 'data', 'lamp_contacts.json')
         json.dump(dict(when=datetime.datetime.now().isoformat(timespec='seconds'), coarse_deg=COARSE,
                        box=dict(base=[0.0, 115.0], elbow=[0.0, 135.0], head=[-30.0, 90.0]),

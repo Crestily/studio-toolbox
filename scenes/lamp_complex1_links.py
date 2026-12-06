@@ -34,8 +34,17 @@ def base_body(lug_yaw_deg):
     out = B.union(disc, boss)
     for a, L in zip(lug_yaw_deg, lugs):
         out = B.union(out, rot_z(L, a, (17 * np.cos(np.radians(a)), 17 * np.sin(np.radians(a)))))
+    # MOUNT (design, 05:15): the disc on its own read as a bare disc with the post standing on nothing. A desk lamp base
+    # needs something that holds the post: a raised collar the boss foot is seated in, and a set screw through the boss
+    # wall clamping the post in its bore. Nothing decorative; both are the parts that make it stay put.
+    collar = cyl((0, 0, DISC_H - 2.0), (0, 0, DISC_H + 4.0), 27.0)
+    out = B.union(out, collar)
+    screw = cyl((19.0, 0, 30.0), (26.5, 0, 30.0), 3.2)
+    out = B.union(out, screw)
     bore = cyl((0, 0, Z_BOSS_TOP - BORE_DEPTH), (0, 0, Z_BOSS_TOP + 1), BORE_R)
-    return B.subtract(out, bore)
+    out = B.subtract(out, bore)
+    slot = B.box(center=(26.5, 0, 30.0), size=(1.2, 1.4, 5.0))     # the screwdriver slot in the set screw head
+    return B.subtract(out, slot)
 
 
 def rot_z(M, deg, about):
@@ -67,12 +76,17 @@ PIN_Y0, PIN_Y1 = 31.5, 55.5
 
 def arm2_body():
     """Local frame: elbow axis y through the origin, arm2 axis +z, neck then rise to the head pin (SPEC offsets)."""
-    pin = cyl((0, -17, 0), (0, ARM2_Y, 0), TUBE_R)                               # the pin in the elbow bore, y -17..24
-    web = B.box(center=(0, 24, 5), size=(20, 16, 30))                            # y 16..32, z -10..20
-    tube = cyl((0, ARM2_Y, 5), (0, ARM2_Y, ARM2_L + NECK), TUBE_R)
+    # KNUCKLE (design, 05:15): was a 20x16x30 box at the elbow, which reads as a cube with an arm through it. A barrel on
+    # the hinge axis, 0.6 mm clear of arm1's hub so the joint line is real, with the shaft visible through the gap.
+    pin = cyl((0, -17, 0), (0, HUB_L / 2 + 1.0, 0), TUBE_R)                      # the shaft in the elbow bore, y -17..16
+    knuckle = cyl((0, HUB_L / 2 + 0.6, 0), (0, HUB_L / 2 + 19.0, 0), HUB_R)      # y 15.6..34, same radius as arm1's hub
+    tube = cyl((0, ARM2_Y, 0), (0, ARM2_Y, ARM2_L + NECK), TUBE_R)
+    # the head bar stays the 45x17x17 box for now: swapping it for a round bar makes bool1.union fail at the head pin's
+    # exit through the bar's curved surface (OutputError: 3 boundary edges, first bad edge at [28.02, 32.28, 216.48],
+    # the pin facets tangent to the bar facets). A round head needs a pin boss designed for it, not a swap.
     rise = B.box(center=((-7.5 + 37.5) / 2, ARM2_Y, ARM2_L + NECK), size=(45, 17, 17))
-    hp = cyl((RISE, ARM2_Y, ARM2_L + NECK), (RISE, PIN_Y1, ARM2_L + NECK), HEAD_PIN_R)   # head pin along y out of the rise bar
-    out = B.union(pin, web)
+    hp = cyl((RISE, ARM2_Y, ARM2_L + NECK), (RISE, PIN_Y1, ARM2_L + NECK), HEAD_PIN_R)   # head pin along y out of the bar
+    out = B.union(pin, knuckle)
     out = B.union(out, tube)
     out = B.union(out, rise)
     out = B.union(out, hp)

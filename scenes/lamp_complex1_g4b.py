@@ -7,7 +7,7 @@ distance instead of subdividing on a loose bound. State checkpoints every 20 nod
 resumes, so one pair can be split across calls.
 Usage: python3 scenes/lamp_complex1_g4b.py <pair> [node_budget]
 """
-import os, sys, pickle, numpy as np
+import os, sys, json, pickle, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 for d in ('core', 'scenes'):
     sys.path.insert(0, os.path.join(HERE, '..', d))
@@ -23,6 +23,29 @@ PAIRS = {('base', 'arm2'): ['j_base', 'j_elbow'],
          ('arm1', 'shade'): ['j_elbow', 'j_head']}
 SUB = {'j_base': ['arm1', 'arm2', 'shade'], 'j_elbow': ['arm2', 'shade'], 'j_head': ['shade']}
 MINW = R(0.05)   # overridable: python3 ... <pair> <budget> <minw_deg>
+
+
+def body_tag(links):
+    """A short hash of the geometry this checkpoint was computed on. A checkpoint carries it so a verdict line can read
+    the body off its own evidence instead of restating which body someone believed it was."""
+    import hashlib
+    h = hashlib.sha256()
+    for name in sorted(links):
+        V = np.asarray(links[name][0], float); F = np.asarray(links[name][1], int)
+        h.update(name.encode()); h.update(np.round(V, 6).tobytes()); h.update(F.astype(np.int64).tobytes())
+    return h.hexdigest()[:12]
+
+
+def mirror(st, ckpt, tag, k):
+    """Write the data/ copy the gate reads, stamped with the body it was computed on."""
+    import datetime
+    jp = ckpt.replace('.pkl', '.json').replace('/tmp/', os.path.join(HERE, '..', 'data') + '/')
+    json.dump(dict(nodes=st['nodes'], bound_pruned=st['bound_pruned'], leaves=st['leaves'],
+                   worst=[st['worst'][0], st['worst'][1]], fails=st['fails'],
+                   stack=[[list(x) for x in node] for node in st['stack']],
+                   body=tag, pair=k, disc_r=float(getattr(L, 'DISC_R', float('nan'))),
+                   saved_at=datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')),
+              open(jp, 'w'))
 
 
 def setup(links):
@@ -70,6 +93,7 @@ def run(links, pair, budget=80, ckpt=None, minw=None):
         st['fails'] = []
         st['leaves'] = 0
     a, b = pair
+    tag = body_tag(links)
     V = {n: np.asarray(links[n][0], float) for n in links}
     done = 0
     while st['stack'] and done < budget:
@@ -95,7 +119,9 @@ def run(links, pair, budget=80, ckpt=None, minw=None):
         st['stack'].append(tuple(n1)); st['stack'].append(tuple(n2))
         if st['nodes'] % 20 == 0:
             pickle.dump(st, open(ckpt, 'wb'))
+            mirror(st, ckpt, tag, k)
     pickle.dump(st, open(ckpt, 'wb'))
+    mirror(st, ckpt, tag, k)
     left = len(st['stack'])
     print('%s nodes %d  bound-pruned %d  unresolved leaves %d  queue %d  worst margin %.3f mm at %s  %s' % (
         k, st['nodes'], st['bound_pruned'], st['leaves'], left, st['worst'][0], st['worst'][1],

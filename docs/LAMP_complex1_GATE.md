@@ -393,11 +393,43 @@ bound sweep's claim over the whole declared box, and it is the different and lar
 | 71.5 | 0.323880 mm | base 60.00 / head 59.950 |
 | 71.0 (after) | 0.673387 mm | base 61.00 / head 60.000 |
 
-On the rebuilt body the old contact pose base 60 / elbow 135 / head 59.74 reads 0.944579 mm, and base-arm2 at the old 13:32
-pose reads 98.916267 mm (98.258541 on R72). The R72 checkpoint is archived to data/archive/g4ckpt_base-shade_R72body.*,
+On the DISC_R 71 body before the design change of 05:16 (body 3a5ce7c73d18) the old contact pose base 60 / elbow 135 /
+head 59.74 reads 0.944579 mm, and base-arm2 at the old 13:32 pose reads 98.916267 mm (98.258541 on R72); on the body
+with the knuckle and mount (102123a2dfd0) base-arm2 reads 12.276658 mm. The R72 checkpoint is archived to data/archive/g4ckpt_base-shade_R72body.*,
 because a checkpoint belongs to the body it was computed on.
 
 **Coverage record.** A uniform grid cannot cover this box at any affordable spacing, so the coverage record is the
 certificate's own subdivision, printed beside its result: axis order base, elbow, head; split on the axis with the largest
 motion contribution; minimum cell width 0.05 deg; node count, bound-pruned count, unresolved leaves. A uniform scan may be
 printed beside it only when labelled explicitly non-covering, and it is never the number a reader should take as the check.
+
+## The body changed for design reasons at 05:16, and every number here was re-derived on the new one
+
+Two design faults were visible in the render: standard cubes in the joints, and nothing at the base to mount the lamp with.
+The joints were reworked into cylindrical knuckles (hub with a bore, barrel on the other link, a real 0.6 mm joint line),
+and the base got a boss with a stepped collar and a set screw through its wall. The head bar is still a box: a round bar
+makes the union fail where the head pin exits through the curved surface (3 boundary edges, a hole near
+[28.020, 32.282, 216.484]), so a round head needs a pin boss designed for it rather than a swap, and a body with a hole in
+it is not shippable.
+
+Every number in this document was re-derived on the new body, hash 102123a2dfd0. The previous body's checkpoints are
+archived to data/archive/g4ckpt_*_preknuckle.json (body 3a5ce7c73d18) and are not evidence for this one.
+
+**A test result belongs to the body it was computed on.** Each G4b checkpoint now carries the hash of the geometry it was
+computed on, and the gate's G4b line prints that hash rather than restating which body someone believed it was. Until this
+change the line carried the fixed sentence "all three from scratch on the DISC_R 71 body", which went on looking true
+after the body changed. That is the defect, and the rule it produces is that **a verdict line reads its own evidence
+rather than restating it.** The G4b row now goes RED when the three stamped bodies disagree with the body loaded in that
+run.
+
+**Why base-shade reads exactly the same as before, and why that is a measurement and not a resumed checkpoint.** It comes
+out at 12,867 nodes, 6,434 bound-pruned, 0 unresolved leaves and the same worst certified margin 0.000089 mm at base
+44.248 / elbow 134.934 / head 60.586, because the binding pair is the disc rim against the shade lip, which the knuckle,
+the collar and the screw do not touch. The stamps differ (102123a2dfd0 against 3a5ce7c73d18), so the identical numbers were
+computed on the new body. What did move is G4a arm1-arm2, which now binds at 108.0 deg (0.48351 mm) instead of 27 deg
+because arm2's shape changed, and base-arm2 clearance, which went from 0.848333 mm to 12.276658 mm.
+
+**The 91-pose window, re-measured on the new body:** minimum 0.673387 mm at base 61.00 / head 60.000 over 91 poses. It agrees with the
+0.673387 mm measured on the previous body for the same reason base-shade does: the disc rim to shade lip pair is unchanged.
+Both remain window measurements. The certificate is the bound sweep over the whole box, whose margin on this body is
+0.000089 mm, and that is the claim a reader should take as the check.

@@ -1,18 +1,1 @@
-{
- "nodes": 21,
- "bound_pruned": 11,
- "leaves": 0,
- "worst": [
-  1.164961282389477,
-  {
-   "j_base": 57.5,
-   "j_elbow": 130.78125,
-   "j_head": 75.0
-  }
- ],
- "stack": [],
- "fails": [],
- "body": "DISC_R 71",
- "when": "2026-12-06T05:06:00-08:00",
- "minw_deg": 0.05
-}
+{"nodes": 21, "bound_pruned": 11, "leaves": 0, "worst": [1.164961282389477, {"j_base": 57.5, "j_elbow": 130.78125, "j_head": 75.0}], "fails": [], "stack": [], "body": "102123a2dfd0", "pair": "arm1-shade", "disc_r": 71.0, "saved_at": "2026-12-06 05:25:39"}

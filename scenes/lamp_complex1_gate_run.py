@@ -10,6 +10,7 @@ for d in ('core', 'scenes'):
     sys.path.insert(0, os.path.join(HERE, '..', d))
 import bool1 as B, kinem1 as K
 import lamp_complex1_links as L
+from lamp_complex1_g4b import body_tag
 
 ROWS = []
 def row(g, verdict, text):
@@ -64,16 +65,20 @@ def main():
         pth = os.path.join(HERE, '..', 'data', 'g4ckpt_%s.json' % name)
         return json.load(open(pth)) if os.path.exists(pth) else None
     bs, a1, ba = _ck('base-shade'), _ck('arm1-shade'), _ck('base-arm2')
+    cur = body_tag(links)
     def _st(d):
         if d is None:
             return 'NOT RUN'
         closed = (len(d['stack']) == 0 and not d['fails'])
-        return '%s (%d nodes, %d bound-pruned, queue %d, %d unresolved leaves, worst certified margin %.6f mm)' % (
-            'CERTIFIED' if closed else 'IN PROGRESS', d['nodes'], d['bound_pruned'], len(d['stack']), len(d['fails']), d['worst'][0])
+        return '%s (%d nodes, %d bound-pruned, queue %d, %d unresolved leaves, worst certified margin %.6f mm, computed on body %s)' % (
+            'CERTIFIED' if closed else 'IN PROGRESS', d['nodes'], d['bound_pruned'], len(d['stack']), len(d['fails']),
+            d['worst'][0], d.get('body', 'UNSTAMPED'))
     _closed = [d is not None and len(d['stack']) == 0 and not d['fails'] for d in (bs, a1, ba)]
-    row('G4b', 'PASS' if all(_closed) else 'OPEN',
-        'non-adjacent pairs, all three from scratch on the DISC_R 71 body: base-arm2 ' + _st(ba) + '; arm1-shade '
-        + _st(a1) + '; base-shade ' + _st(bs))
+    _same = all(d is not None and d.get('body') == cur for d in (bs, a1, ba))
+    row('G4b', 'PASS' if (all(_closed) and _same) else ('RED' if not _same else 'OPEN'),
+        'non-adjacent pairs; each checkpoint names the body it was computed on and this run loaded body %s: base-arm2 '
+        % cur + _st(ba) + '; arm1-shade ' + _st(a1) + '; base-shade ' + _st(bs)
+        + ('' if _same else '; THE STAMPED BODIES DO NOT ALL MATCH THE BODY LOADED HERE, so at least one number above belongs to a different body'))
     import blend1 as BL
     ns = {}
     exec(open('/tmp/g5.py').read().split('A = shade_field()')[0], ns)

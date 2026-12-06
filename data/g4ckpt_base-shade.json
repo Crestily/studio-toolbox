@@ -1,18 +1,1 @@
-{
- "nodes": 12867,
- "bound_pruned": 6434,
- "leaves": 0,
- "worst": [
-  8.925985554175675e-05,
-  {
-   "j_base": 44.248046875,
-   "j_elbow": 134.93408203125,
-   "j_head": 60.5859375
-  }
- ],
- "stack": [],
- "fails": [],
- "body": "DISC_R 71",
- "when": "2026-12-06T05:06:00-08:00",
- "minw_deg": 0.05
-}
+{"nodes": 12867, "bound_pruned": 6434, "leaves": 0, "worst": [8.925985554175675e-05, {"j_base": 44.248046875, "j_elbow": 134.93408203125, "j_head": 60.5859375}], "fails": [], "stack": [], "body": "102123a2dfd0", "pair": "base-shade", "disc_r": 71.0, "saved_at": "2026-12-06 05:25:38"}
