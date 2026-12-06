@@ -53,7 +53,10 @@ HOW TO MEASURE WITH IT - TWO RULES, BOTH LEARNED THE HARD WAY.
     this is the centre solve degenerating as the two tangencies close on each other, and it is a defect under every
     fillet that reaches a tangency, not a boundary. The ZERO SET survives it - the crossing at that station is bracketed
     in 10.008 to 10.010 mm, i.e. +0.008 to +0.010 - but the DEPTH in the added material there is wrong by up to 28 mm,
-    and any depth, offset or shell measured within about 0.5 mm of a tangency is meaningless.
+    and any depth, offset or shell measured within about 0.5 mm of a tangency is meaningless. WHY IT WAS INVISIBLE: the
+    solve closed - to the wrong place - so the fallback counter saw a successful solve and named nothing; a convergence
+    test that checks that the fixed point stopped moving, rather than that the centre touches both operands, will always
+    be able to succeed wrongly.
   * NEAR THE TANGENCY THE OPERATOR'S FIELD IS A STEP, NOT A DISTANCE. At s = 0.96 it runs +0.0016 mm at r = 10.005 and
     -28.1 mm at r = 10.010, so no crossing there can be located to better than about 0.005 mm, and no claim finer than
     about 0.02 mm over the whole arc is supportable - whatever a fit says. A coarse cell holding two crossings (a negative dip at the arc and a
