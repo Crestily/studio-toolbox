@@ -103,6 +103,109 @@ def junction_points(A, B, h, band=None, max_pts=4000):
     return P
 
 
+JUNCTION_SELECT = 'scan'   # 'scan' = the pointwise lattice (junction_points), 'march' = curve following (junction_march).
+# The march ships OFF. A new selection step becomes the default only when it has been measured to find the same junction the
+# lattice finds, at an h where the lattice is affordable - which is the h=1.0 equivalence in core/measure_junction_march.py.
+
+
+def _project(A, B, P, e, iters=8):
+    """Minimum-norm Newton step onto A = B = 0, one point at a time, in place on a copy. Same algebra as refine_curve, with an
+    early exit so a march step does not pay 14 iterations when 3 already landed."""
+    P = np.array(P, float)
+    for _ in range(iters):
+        a, b = A(P), B(P)
+        if np.all(np.abs(a) < 1e-9) and np.all(np.abs(b) < 1e-9):
+            break
+        nA, nB = _grad(A, P, e), _grad(B, P, e)
+        g00 = np.einsum('ij,ij->i', nA, nA); g01 = np.einsum('ij,ij->i', nA, nB); g11 = np.einsum('ij,ij->i', nB, nB)
+        det = g00 * g11 - g01 ** 2
+        ok = det > 1e-6
+        l1 = np.where(ok, (g11 * a - g01 * b) / np.where(ok, det, 1), 0.0)
+        l2 = np.where(ok, (g00 * b - g01 * a) / np.where(ok, det, 1), 0.0)
+        P = P - l1[:, None] * nA - l2[:, None] * nB
+    return P
+
+
+def junction_march(A, B, h, band=None, max_pts=4000, step=None, seed_factor=4.0):
+    """Select junction points by MARCHING along the curve A = B = 0 instead of scanning the lattice.
+
+    A selection step and nothing else. Every point it returns is on the curve (projected, and checked to |A|,|B| < 0.05h), and
+    every value the blend carries - thickness, curvature, feature size, tangency - is still measured at those points. It cannot
+    promote a non-junction into a junction, because a step that will not project is dropped rather than accepted, and the drops
+    are counted and returned in `info`.
+
+    Seeding is the only place it looks at a box: a lattice at `seed_factor * h` is walked in order, the first point inside both
+    bands becomes a seed, and after each loop the seeds within 2h of the visited curve are consumed so a second loop is found
+    rather than missed. That is what makes the march cheap on a 21.8M-cell box: it costs O(curve length / step), not O(box).
+
+    Returns (points, info) with info['loops'], info['rejected'] (steps that would not project), info['seeds_used'].
+    """
+    band = 1.5 * h if band is None else band
+    step = 0.5 * h if step is None else step
+    lo = np.maximum(A.bmin, B.bmin) - band; hi = np.minimum(A.bmax, B.bmax) + band
+    if np.any(hi <= lo):
+        return np.zeros((0, 3)), dict(loops=0, rejected=0, seeds_used=0)
+    n = np.maximum(np.ceil((hi - lo) / (seed_factor * h)).astype(int) + 1, 2)
+    ax = [lo[i] + np.arange(n[i]) * seed_factor * h for i in range(3)]
+    grid = np.stack(np.meshgrid(*ax, indexing='ij'), -1).reshape(-1, 3)
+    inside = (np.abs(A(grid)) < band) & (np.abs(B(grid)) < band)
+    seeds = grid[inside]
+    out = []; rejected = 0; loops = 0; used = 0
+    visited = np.zeros((0, 3))
+    from scipy.spatial import cKDTree
+    for s0 in seeds:
+        if len(visited) and cKDTree(visited).query(s0)[0] < 2.0 * h:
+            continue
+        used += 1
+        P = _project(A, B, s0[None, :], 0.5 * h, iters=10)
+        if not (np.abs(A(P))[0] < 0.05 * h and np.abs(B(P))[0] < 0.05 * h):
+            rejected += 1
+            continue
+        curve = [P[0].copy()]
+        for sgn in (1.0, -1.0):
+            P = curve[0][None, :].copy(); t = None
+            for _ in range(max_pts):
+                nA, nB = _grad(A, P, 0.5 * h), _grad(B, P, 0.5 * h)
+                tng = np.cross(nA[0], nB[0]); nt = np.linalg.norm(tng)
+                if nt < 1e-9:                       # normals parallel: a tangency, not a curve to follow
+                    break
+                tng = tng / nt
+                if t is not None and float(tng @ t) < 0.0:
+                    tng = -tng
+                t = tng
+                moved = False
+                for s in (step, 0.5 * step, 0.25 * step):
+                    Q = _project(A, B, P + s * tng, 0.5 * h)
+                    if np.abs(A(Q))[0] < 0.05 * h and np.abs(B(Q))[0] < 0.05 * h and np.all(Q[0] >= lo) and np.all(Q[0] <= hi):
+                        P = Q; curve.append(P[0].copy()); moved = True; break
+                if not moved:
+                    rejected += 1
+                    break
+                if len(curve) > 8 and float(np.linalg.norm(P[0] - curve[0])) < step:
+                    loops += 1 if sgn > 0 else 0
+                    break
+        out.extend(curve)
+    P = np.asarray(out, float) if out else np.zeros((0, 3))
+    if len(P) > max_pts:
+        P = P[np.random.RandomState(0).choice(len(P), max_pts, replace=False)]
+    visited = P
+    return P, dict(loops=loops, rejected=int(rejected), seeds_used=int(used))
+
+
+def junction_select(A, B, h, band=None, max_pts=4000):
+    """The one place the blend asks for junction points, so the selection step is named per call rather than implied."""
+    if JUNCTION_SELECT == 'march':
+        P, info = junction_march(A, B, h, band=band, max_pts=max_pts)
+        LAST_SELECT.clear(); LAST_SELECT.update(dict(method='march', n=int(len(P)), **info))
+        return P
+    P = junction_points(A, B, h, band=band, max_pts=max_pts)
+    LAST_SELECT.clear(); LAST_SELECT.update(dict(method='scan', n=int(len(P))))
+    return P
+
+
+LAST_SELECT = {}
+
+
 def refine_curve(A, B, P, h, iters=14):
     """Newton-project junction points onto the intersection curve (A = B = 0) by the minimum-norm step."""
     P = P.copy(); e = 0.5 * h

@@ -503,3 +503,29 @@ bound sweep and has not been run.
 
 Sheet: `renders/lamp_rim_raised_sheet.png` (four views at the pose the gate was red at, a close-up of the rim above the disc,
 and the numbers), from `scenes/lamp_complex1_sheet.py`.
+
+## 07:33 the march, and the h = 1.0 equivalence main asked for: EQUIVALENT at 1.0, and not yet a win
+
+`core/blend1.py` gains `junction_march` (curve following: seed from a 4h lattice, step 0.5h along nA x nB, project every step
+onto A = B = 0 by the minimum-norm Newton step, drop and count a step that will not project) and `junction_select`, the one place
+the blend asks for junction points so the selection is named per call. `JUNCTION_SELECT = 'scan'` - the march ships OFF until it
+is measured, which is what `core/measure_junction_march.py` does. Fixture: the analytic shade/collar pair, box printed in the run.
+
+**h = 1.0, tol 0.25h = 0.25:** lattice 10,433 raw points refined on the curve in 0.2 s; march 2,457 points in 6.9 s (18 seeds, 18
+loops, 0 rejected steps). Every lattice point has a march partner within 0.1112 and every march point a lattice partner within
+0.2074; median 0.0204 and 0.0047; **0 unmatched in either direction. EQUIVALENT.**
+
+**Two planted controls, both seen to fail before the match was trusted.** Disjoint pair of boxes: lattice 0, march 0, both empty
+as required. The same march with a 4h step: 3,236 lattice points with no partner, max gap 0.767 - the match goes RED, so it is a
+test and not a formality.
+
+**What the h = 1.0 numbers also say, and it is not flattering to the march:** 6.9 s for 2,457 points is 2.8 ms per point against
+the lattice's 19 us per point, so at the h where the lattice is affordable the march is 35 times slower. Its advantage can only
+appear where the lattice's cost explodes with 1/h^3 and the march's grows with curve length; that comparison has not been made.
+
+**At h = 0.34 the run is not evidence either way.** The march was capped at max_pts 4000 (the default), so it was subsampled after
+selection, and the match then reports 125 of 30,729 lattice points unmatched - a property of the cap, not of the selection. The
+uncapped run needs ~10 to 20k points at 16 ms each, i.e. minutes, because the projection is done one point at a time and is
+overhead-bound. Next step is to march the seeds as one batch (the same vectorised Newton step `refine_curve` already uses), then
+re-run the h = 0.34 match uncapped and report the cost ratio at the gate's own h. Until then no junction number from the march is
+trusted, and the blend still selects with the lattice.
