@@ -413,3 +413,26 @@ three unmeasured pins in it can be refused while its real cost is a third of the
 - I appended this log WHILE the gate was running. The edit moved the tree stamp, the gate reset its unit records, and fifteen
   units went from "ran" to "never ran". Correct behaviour by the gate; wrong sequencing by me. Tracked-file edits belong before
   the gate starts, never during it.
+
+### Defect 10: panel 4b's second row was drawn 20 px outside the panel, on every sheet ever shipped
+  sections_panel() sized its canvas (size, size) and then laid two rows of cells at 40 + k*(cw+10) with cw = (720-30)//2 = 345.
+  The second row therefore ended at 40 + 2*355 = 750 on a 720-tall canvas: the third section (plane x) had its bottom edge,
+  and the frame around it, drawn outside the image. Seen on the cube_hole sheet and the cube sheet - the tall rectangles of the
+  plane x section had no bottom edge. The height is now computed from the layout (40 + 2*(cw+10) + 10 = 760) instead of assumed
+  to be square, and the plane x frames close. Pre-existing: not caused by the panel 13 work, and the chair sheet carries it too.
+
+### Correction to my own report of the control: two different numbers
+I wrote "2 boundary loops and both are the through-hole's two ends" for the holed block. That was wrong twice over: the panel 7
+line reads "holes in the skin (boundary loops) 0", which is the correct value for a closed mesh, and "through-holes (genus) 1".
+The 2 I quoted is the LOOPS PER SECTION count from panel 4b ("loops per section: z 2, y 2, x 2" - two loops in a plane that
+crosses the bore means a wall around a void, not two boundary loops). A count of loops in a section and a count of boundary
+loops in the mesh are different measurements of different things, and I read one off the other's row.
+
+### The control declares only what it built
+The holed block carried an unresolved blk.chamfer cell and the cylinder an unresolved cyl.fillet cell, so both control bodies
+shipped GATE CLOSED - PROVISIONAL and the cylinder drew a red proxy box for a rim fillet it does not have. A control body is
+there to be trivially checkable; an unresolved cell for a feature that was never built invites the reader to hunt for it. Both
+cells are gone, the cylinder's caps are declared (flat discs, built as declared) instead of assumed, and all three control
+bodies now read GATE OPEN. The unresolved-cell path has its own pins and does not need a control body to carry one.
+The holed block is cube_hole everywhere now - directory, region ids (cube_hole.form, cube_hole.wall), GLB name and spec id -
+because a name that differs between directory, sheets and provenance is a drift waiting to happen.
