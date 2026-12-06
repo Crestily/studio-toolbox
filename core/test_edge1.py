@@ -75,6 +75,16 @@ _r = run('one ulp inside', ULP_INSIDE)
 chk('ONE ULP INSIDE PASSES', _r == 'PASS', _r)
 chk('...and it is not marked at_edge', P._MEASURED.get('one ulp inside', {}).get('at_edge') is False)
 
+# 3b. THE TWO ULP FIXTURES ARE LOAD-BEARING, which is the only thing that makes them checks rather than sentences: each one sits
+# close enough to a decision that a tolerance a billionth looser or tighter takes it the other way. So each can go red under a check
+# that is off by a relative 1e-12, and neither would pass anything.
+LOOSE = float(E.delta(DECL, ULP_OUTSIDE)) * (1.0 + 1e-12)
+TIGHT = float(E.delta(DECL, ULP_INSIDE)) * (1.0 - 1e-12)
+chk('...a tolerance 1e-12 relative LOOSER accepts the one-ulp-outside input, so that fixture can fail',
+    old_decision(DECL, ULP_OUTSIDE, LOOSE) == 'PASS', 'delta %.17g against a loose %.17g' % (float(E.delta(DECL, ULP_OUTSIDE)), LOOSE))
+chk('...a tolerance 1e-12 relative TIGHTER refuses the one-ulp-inside input, so that fixture can fail too',
+    old_decision(DECL, ULP_INSIDE, TIGHT) == 'REFUSED', 'delta %.17g against a tight %.17g' % (float(E.delta(DECL, ULP_INSIDE)), TIGHT))
+
 # 4. DEGENERATE INPUTS. nan > tol is False, so a nan used to read as PASS; the guard against it predates this pin and is asserted here
 # so that a later edit cannot remove it while the boundary work is being read.
 _r = run('nan measured', float('nan'))

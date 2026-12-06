@@ -108,6 +108,17 @@ ONE_ULP_OUT = W.compare('one ulp out', A, np.nextafter(ON, 0.0), TOL)
 chk('ONE ULP OUTSIDE the tolerance is a DISAGREEMENT', ONE_ULP_OUT['verdict'] == 'DISAGREE', ONE_ULP_OUT['refused'][:80])
 ONE_ULP_IN = W.compare('one ulp in', A, np.nextafter(ON, 1.0), TOL)
 chk('ONE ULP INSIDE the tolerance is AGREEMENT', ONE_ULP_IN['verdict'] == 'AGREE', ONE_ULP_IN['refused'][:80] if 'refused' in ONE_ULP_IN else '')
+# 4b. EACH OF THE TWO ULP FIXTURES CAN GO RED: a tolerance 1e-9 relative looser takes the one-ulp-outside input inside it, and one
+# 1e-9 relative tighter takes the one-ulp-inside input outside. Without this arm the two fixtures would be sentences about a check
+# nobody had seen disagree with itself.
+_LOOSE = TOL['value'] * (1.0 + 1e-9)
+_TIGHT = TOL['value'] * (1.0 - 1e-9)
+_loose = W.derive_tolerance('conditioning', _LOOSE, [_LOOSE], 'the same comparison with a tolerance deliberately 1e-9 relative looser, to show the fixture can fail')
+_tight = W.derive_tolerance('conditioning', _TIGHT, [_TIGHT], 'the same comparison with a tolerance deliberately 1e-9 relative tighter, to show the fixture can fail')
+chk('...and a tolerance 1e-9 looser ACCEPTS the one-ulp-outside input, so that fixture is load-bearing',
+    W.compare('loose', A, np.nextafter(ON, 0.0), _loose)['verdict'] == 'AGREE')
+chk('...and a tolerance 1e-9 tighter REFUSES the one-ulp-inside input, so that fixture is load-bearing too',
+    W.compare('tight', A, np.nextafter(ON, 1.0), _tight)['verdict'] == 'DISAGREE')
 
 # 5. DEGENERATE AND UNDERIVED. No gradient is no measurement; a tolerance without a derivation is a fudge factor with a number on it.
 try:
