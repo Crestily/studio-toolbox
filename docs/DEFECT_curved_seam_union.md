@@ -69,6 +69,32 @@ Two changes, both about not claiming work that cannot be done:
 Regression check: the full gate on the body of record (102123a2dfd0) is unchanged, every row identical, verdict CLOSED. A
 clean union never enters either branch, which is why the numbers cannot move.
 
+## The seam is TWO MISSING PATCHES, not a T-junction, and the 1.43e-12 vertex is a bystander
+
+Measured 05:42, in this order.
+
+**The split margin does not localize anything.** `split_margins` returns the minimum over every result vertex in the whole
+mesh, and the vertex it names sits at (6.74515665, 10.38886026, 25.95407477), which is in the knuckle at z=26, about 190 mm
+from the seam at z=211.6. The nearest operand vertex to it is 8.882e-16 m away and not bit-identical, so it is a real
+1-ULP duplicate, but it is not the seam.
+
+**Snapping that class away does not close the seam.** A pass that snaps every result vertex onto the operand vertex it
+coincides with (within 1e-9 x scale, 0.3 um here) snapped 2844 vertices and the result still had the same 9 boundary edges
+at the same coordinates. The pass was reverted; it changed the sliver and not the defect.
+
+**Each open edge has no partner at all.** For every one of the 9 open edges, a search for another result edge lying on the
+same line within 1e-6 m and overlapping it finds exactly one hit: the edge itself. A T-junction would show a shorter edge
+lying along it. So the two sides of the seam are not the same curve cut differently: the surface is simply absent there.
+
+The open edges form two small loops, one near y=25.11 and one near y=22.89, both at the bar's cap on the tube's surface:
+
+    -7.5000 25.1095 211.5727 -> -7.4273 25.1095 211.5727 -> -7.4099 25.1095 211.5727 -> -7.4094 25.1117 211.5732 -> -7.2449 25.9391 211.7377 -> back
+
+That is a hole where faces were dropped or refused, and the stderr says which rule: `LOST A FACE AT PASS END ... refused
+['dupe_directed_edge']` and `UNRECORDED SURFACE CHANGE`. The `dupe_directed_edge` clause exists to stop a doubled face; here
+the face it refuses is the one that would close the hole. That clause, not the split margin and not the T-junction pass, is
+where the next attempt belongs.
+
 ## A dead end, recorded so the next attempt does not repeat it
 
 The obvious fix is to snap a crossing that lands within a tolerance of an edge endpoint onto that endpoint, so a tangency
