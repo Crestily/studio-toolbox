@@ -187,3 +187,10 @@ core/test_bool1_reweld_gate.py  # 0.3 s: THE RE-WELD LADDER'S ACCEPT PATH, OBSER
                                 # that has never occurred naturally; it is now observed. Neither condition is re-implemented here.
 core/test_gate_state.py  # 2.1 s, 11 checks: the done-record is keyed by the unit file-set fingerprint (scripts/gate_state.sh), a 0-assertion unit with files is not done, the old name-only rule is executed as the control
 core/test_pin_worktree.py  # 18 s (n=1): the pins gate runs from a linked worktree and records a cost for a pin it cannot cache. Plants a real worktree; control 1 reverts both fixes (NotADirectoryError, rc!=0, no cost row), control 2 reverts the path only (store failure printed, cost still recorded). Covers pin_cache path + the store-failure handler; does not cover commit.sh in a worktree.
+tools/studio_inspect/test_jointpin.py  # 22 s: the joint KIND and the joint AXIS driven in the real viewer page, one render, three poses
+                                       # - a slide 0.100 m along z, a turn about a 72-degree axis that no letter can name, and the old
+                                       # y path - each compared with independent forward kinematics in numpy (max vertex error
+                                       # 0.00003 mm), the sliders reading mm for the slide and degrees for the turns, and THE CAMERA
+                                       # HELD STILL: az, el, dist and tgt unchanged across a joint move driven through the real
+                                       # slider event, seen failing at 0.109 (dist 1.5949 -> 1.7042 m) with fitPosed() restored in
+                                       # the handler. The reduced form of test_jointkind.py (66 s, four bodies, eight poses, by hand).
