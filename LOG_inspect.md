@@ -541,3 +541,31 @@ The conversion is mechanical - the house chk() call, one per comparison, and for
 branch, one site with the branch inside the condition. My own files: test_jointpin.py 3 sites / 5 assertions, test_selfcontained.py
 2 sites / 2 assertions, test_contract.py 70 sites / 97 assertions, all executed, each seen failing under a plant before it was
 called done.
+
+### The gate refused four units that I then measured at a quarter of their estimate
+The gate on stack-rb (20 commits over fb66b703) refused before running: units 1, 2, 3 and 8 came back priced at 96 s against a
+94 s inner window, the plan was already at its re-cut cap of 12 units, and the window guard refuses a unit that cannot report its
+own verdict inside the window that runs it. That is the guard doing its job on the number it was given. The number was wrong.
+I measured the four units by hand through pins.py's own _run_cached, one core, load beside each:
+  unit 1  25.8 s real against the 96 s estimate  (kinem1::d 22.3 s, the other five 0.3-1.0 s)   load 0.70-0.92
+  unit 2  46.6 s real against the 96 s estimate  (kinem1::a 37.3 s, env_audit 2.5 s, rest under 1.5 s)   load 0.92
+  unit 3  36.0 s real against the 96 s estimate  (kinem1::c 28.7 s, multires3 3.4 s, rest under 1.1 s)   load 0.94
+  unit 8  25.6 s real against the 96 s estimate  (slab1_seam::a 17.3 s, aniso_ratio 3.5 s, rest under 1.4 s)   load 0.94
+Every pin in all four is green. All four are inside the 82 s admission limit on measurement, and three of them are inside it by a
+factor of two or more.
+The refusal came from 16 unmeasured pins priced at the 30 s measure bound and explicitly "not counted". Running them does not
+replace the placeholder: a pin that starts a child process comes back UNCACHEABLE ("its reads are outside the observer"), and an
+uncacheable pin gets no cost row at all - .git/pin_costs.json still held 28 entries after I had run 25 pins. So cacheability and
+cost are being treated as one fact when they are two, and a unit holding eight or nine uncacheable pins is priced at 96 s forever
+and can never be repriced by the only act that would price it. That is a placeholder refusing the run that would replace it, and
+it is the toolbox lane's file, not a red in this work.
+What I did NOT do, and it matters more than the rest: I did not raise the window, I did not use STUDIO_ALLOW_OVERSIZE=1, and I
+did not add anything to expected_red.txt. An allow flag on the record is how a guard stops meaning anything. The gate refused, the
+refusal was reported with the measurement that contradicts it, and the push waits for the file that produces the placeholder.
+Second toolbox file, found on the way: the first gate attempt ran from a git worktree and died with
+NotADirectoryError: [Errno 20] Not a directory: '<clone>/.git/pin_cache.json.tmp'. commit.sh already resolves a worktree with
+--absolute-git-dir, but scripts/pin_cache.py still builds its temp path from "$ROOT/.git", so no gate can complete from a linked
+worktree. That is why the branch was moved into the real clone at /tmp/studio-toolbox, and the worktree is now only a place to
+rebase.
+Also corrected here: I reported core/test_quad_analytic.py as "missing" while measuring. It was my typo - the pin is
+scripts/test_quad_analytic.py and it is registered there.
