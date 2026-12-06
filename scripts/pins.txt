@@ -264,3 +264,11 @@ core/test_sdf1.py  # 26 s with the v4 converter (1 vCPU, loadavg 0.65), SELF-BUD
                    # everywhere, and the cost pin holding the PER-BAND floor (8.3e4 points/s at +-0.34 mm against 5e4)
                    # with the far-field rate printed rather than asserted, because the spec's global floor was
                    # withdrawn when the arithmetic showed no exact converter can meet it over a body-scale box.
+
+core/test_route_registry.py  # 0.1 s: EVERY DECLARING SITE IS IN scripts/route_registry.txt, and a row claiming two routes is backed by source
+                             # that passes a field. REPLACES AN ASSERTION ABOUT AN ABSENCE: the field-route pin could only say the chain
+                             # prints NOT RUN when a scene passes no field, which stops watching the day the gap closes. This reads the
+                             # scenes. Shown red four ways: field= stripped from the leaf scene while its row says two-routes; a new
+                             # declared_vs_measured site with no row; a row claiming one route after the second arrived; a one-route
+                             # row with no reason. Prints REGISTRY COUNTS on every run (routes per verdict number, and how many of the
+                             # two-route rows read the field the fault class lives on). The universe is not enumerated, only registered.

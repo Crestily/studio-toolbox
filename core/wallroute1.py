@@ -179,3 +179,34 @@ def wall_two_routes(field, P, offset, d, name='wall'):
         # THE LINE FIRST, so a caller that truncates the message keeps the two numbers and the route names, which are the evidence.
         raise WallRouteRefused(out['line'] + ' | ' + out['refused'], out)
     return out
+
+
+def wall_two_routes_many(field, points, offset, d, name='wall', max_points=64):
+    """The two routes at many points: EVERY point must agree, and the first disagreement refuses, naming the point it came from.
+
+    Subsampled evenly to `max_points`, because one point costs six field evaluations and a scene's surface carries tens of thousands
+    of them. The counts travel with the verdict and with the refusal, so 64 sampled points is never read as a statement about every
+    point on the body. Returns dict(verdict='AGREE', n_points, n_supplied, grad_min, grad_max, worst, line)."""
+    P = np.atleast_2d(np.asarray(points, float))
+    if P.size == 0:
+        raise WallRouteRefused('%s: no point was supplied, so the declared offset was checked nowhere. Silence here would read as '
+                               'agreement' % name)
+    n_supplied = len(P)
+    if n_supplied > max_points:
+        idx = np.linspace(0.0, n_supplied - 1.0, int(max_points)).round().astype(int)
+        P = P[np.unique(idx)]
+    recs = []
+    for i, p in enumerate(P):
+        try:
+            recs.append(wall_two_routes(field, p, offset, d, name='%s at %s' % (name, np.round(p, 4).tolist())))
+        except WallRouteRefused as e:
+            raise WallRouteRefused('%s (point %d of %d sampled from %d): %s' % (name, i + 1, len(P), n_supplied, e), e.record)
+    ratios = [r['ratio'] for r in recs]
+    worst = recs[int(np.argmax(ratios))]
+    grads = [r['grad'] for r in recs]
+    return dict(verdict='AGREE', n_points=len(recs), n_supplied=n_supplied, grad_min=min(grads), grad_max=max(grads),
+                worst=worst, worst_ratio=worst['ratio'],
+                line=('%s: route A (the field\'s claim) %.3f mm and route B (|offset| / |grad f|) %.3f mm AGREE at %d of %d point(s) '
+                      'sampled from %d, |grad f| %.4f to %.4f, worst difference %.2e mm against its derived tolerance %.2e mm'
+                      % (name, 1000.0 * worst['a'], 1000.0 * worst['b'], len(recs), len(P), n_supplied,
+                         min(grads), max(grads), 1000.0 * worst['delta'], 1000.0 * worst['tol'])))

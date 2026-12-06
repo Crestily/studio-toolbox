@@ -78,3 +78,57 @@ optional.
 Load-bearing, proved on one body twice (core/test_declared_wall_field.py): a 12 mm slab whose declared wall is an offset of the
 chair's cove field is REFUSED, and the same call without the field PASSES. Route A 12.000 mm, route B 3.755 mm at |grad f| = 3.1954,
 against a derived tolerance of 5.4e-6 m.
+
+## 2026-12-06 field route at the declaring sites: what wired, what did not, and why
+
+Wired: scripts/leaf_scene_check.py passes field=base (the leaf field, RAW, not redistanced) with 64 surface vertices, step 1 mm. It is the F33
+shape itself. Refused at the field route: route A 10.000 mm, route B 9.126 mm (|grad f| 1.0958), 249x the derived bound. Across 64 vertices
+|grad f| is 0.9999 to 4.65 at 0.5 mm, 13 of 64 more than 10 per cent off at 1 mm (B from 3.0 mm to 10.7 mm). The same script ran its ray
+refusal (8.34 mm) before; the field route now refuses first, so the ray never runs. The path fix (33299dca) is its own commit.
+
+NOT wired, scripts/form1_offset.py (and, by the same construction, form1_panels groove depth): the field there is g_env, the REDISTANCE,
+interpolated from a grid with a stated accuracy of h_surface/4 = 1 mm. Measured on the envelope scene at 128 points (outer skin and cavity sheet):
+  raw f   |grad| 0.92 to 1.38 at every step from 1 to 8 mm (a stable property of the field: 26 of 128 points more than 10 per cent off)
+  g_env   |grad| 0.71 to 1.85 at 1 mm (interpolation noise), 0.99 to 1.10 at 4 mm (the redistance's own cell), 1 of 128 more than 10 per cent off
+The route works at step = h_surface. But its tolerance is derived from finite-difference error alone, so a field that is a distance only to
+within its grid refuses a wall the declaration's own tolerance accepts: at h = 6 mm it refuses (B 9.869 mm against 10.000, bound 0.068 mm)
+a wall whose measured minimum is 9.61 mm against a 1.0 mm tolerance. At h = 10 mm it refuses at B 9.138 mm and the measurement also refuses
+(8.91 mm), which is two instruments agreeing. Wired as is, the script would refuse sound walls. A yardstick that includes the field's stated
+accuracy would make the bound about 4 mm on a 10 mm wall, which is a green that says almost nothing. That is a decision, not an edit, so the
+site is registered one-route with the reason. The 33-line prototype is kept here so it is not rebuilt:
+
+```diff
+diff --git a/scripts/form1_offset.py b/scripts/form1_offset.py
+index 3add3e5a..5d5f56a0 100644
+--- a/scripts/form1_offset.py
++++ b/scripts/form1_offset.py
+@@ -68,6 +68,17 @@ d, _ = cKDTree(outer).query(cv)
+ print('wall achieved: requested %.2f mm = %.2f cells; measured from %d cavity vertices to the outer surface: min %.2f mm, '
+       'median %.2f mm, p95 %.2f mm' % (1000 * WALL, WALL / H, len(cv), 1000 * d.min(), 1000 * np.median(d), 1000 * np.percentile(d, 95)))
+ 
++# THE SECOND ROUTE, read from the FIELD the wall was declared in (core/wallroute1.py through declared_wall_check.field_route): the
++# cavity sheet is the level set g_env = -WALL, so the declaration means WALL metres only where |grad g_env| = 1. Points are the outer
++# skin and the cavity sheet, 64 of each sampled evenly; the step is the redistance's own cell, because below it the interpolated
++# field's gradient is noise (measured: |grad| 0.71 to 1.85 at 1 mm, 0.99 to 1.10 at 4 mm on this scene).
++# WHAT THIS ROUTE IS NOT: g_env is the REDISTANCE, so this checks whether the redistance held its own claim, not the raw field `f`
++# where F33 failed. That is the right check for this construction and it is recorded as such in scripts/route_registry.txt.
++import declared_wall_check as DW
++_sub = lambda A: np.asarray(A, float)[np.linspace(0, len(A) - 1, min(64, len(A))).round().astype(int)]
++FIELD_ROUTE = DW.field_route('wall thickness', g_env, np.vstack([_sub(outer), _sub(cv)]), WALL, HS)
++print('field route:', FIELD_ROUTE)
++
+ # the declared dimension is a claim, and this is where it is checked against the measurement
+ try:
+     P1.declared_vs_measured('wall thickness', WALL, float(d.min()), tol_m=0.001, h_m=H)
+@@ -79,6 +90,10 @@ try:
+     DECLARED = 'PASS: declared %.2f mm, measured min %.2f mm' % (1000 * WALL, 1000 * d.min())
+ except P1.PreconditionError as e:
+     DECLARED = 'REFUSED: ' + str(e)
++# EITHER ROUTE REFUSING REFUSES THE WALL, and the line says which: the measured wall and the field route are different instruments.
++if FIELD_ROUTE.startswith('REFUSED'):
++    DECLARED = 'REFUSED at the FIELD ROUTE (' + FIELD_ROUTE + ')' + (' | the measurement ALSO refused' if DECLARED.startswith('REFUSED') else
++               ' | the measurement alone: ' + DECLARED)
+ print(DECLARED)
+ 
+ ME = K.Mesh(V, Fc).edge_median
+```

@@ -1,0 +1,18 @@
+# ROUTE REGISTRY: every number that enters a wall verdict, the routes that compute it, and whether the second route reads the field
+# the fault class lives on. Checked by core/test_route_registry.py (in the gate): a declaring site in scripts/ or scenes/ with no row
+# here fails by file name, a row whose status claims two routes while its source does not pass a field fails, and a row that says
+# one route must say WHY in the last column. "Two routes" counts only a route that is WIRED AND RUN in the script; a prototype is one route.
+#
+# columns, separated by ' | ':
+#   file | number | route A | route B | field route reads | is that the field the fault class lives on (YES/NO/N-A) | status | reason
+# status: two-routes | one-route | none-named
+#
+# HOW TO READ THE 'field the fault class lives on' COLUMN: F33 failed in the RAW field (a normal offset on a field nobody
+# checked was a distance). A route that reads a REDISTANCED field checks whether the redistance held its own claim, which is a
+# different and weaker statement; a green there is not a green for F33. NO means exactly that.
+scripts/leaf_scene_check.py | leaf wall, declared 10 mm | ray p5 and vertex pairing (declared_wall_check chain) | field route: |offset|/|grad f| at 64 surface vertices, step 1 mm | capital.leaf('lower'), the RAW field, not redistanced | YES | two-routes | the F33 shape itself; refused at the field route at HEAD (route A 10.000 mm, route B 9.126 mm, 249x the derived bound)
+scripts/form1_offset.py | hollow wall thickness, declared 10 mm | min distance from cavity vertices to the outer surface (KD-tree) | none wired. Prototype in LOG_precision.md: field route on g_env | g_env, the REDISTANCE of the envelope field | NO | one-route | prototyped, not wired. At h = 6 mm it refuses (B 9.869 mm vs 10.000, bound 0.068 mm) a wall the measurement accepts (min 9.61 mm against tolerance 1.0 mm), so wired as is it would refuse sound walls. The yardstick for a grid-sampled field is an open decision.
+scripts/form1_panels.py | groove depth, declared 9 mm | median depth below the surface of the groove-floor vertices | none wired | g_env, the REDISTANCE (groove = max(d - tube, -(g_env + DEPTH))) | NO | one-route | not wired and not exercised: same open yardstick decision as form1_offset, and the script runs for minutes.
+scripts/form1_panels.py | panel gap, declared 18 mm | per-seam median width between the two groove lips | none: no field to read | N-A | N-A | one-route | GAP is the separation of two tube axes (a distance to a seam curve), not a level-set offset of any field. No field exists to pass, and none is invented.
+scripts/form1_plate.py | plate thickness, declared 12 mm | max |z - z0| of the plate-bottom vertices | none: no field to read | N-A | N-A | one-route | T is a z-extent from a half-space cut, max(g_env, (z0 - WELD) - z), not an offset in g_env. No field exists to pass, and none is invented.
+- | closed volume | signed volume from face winding | none: dropped | N-A | N-A | none-named | a second route that recomputes the divergence sum in exact rationals or integrates cross-sections still reads the face winding, so both flip together on a flipped face: it catches drift, not geometry. The geometry-catching route has an error bound near 18 per cent at a pin-affordable grid.

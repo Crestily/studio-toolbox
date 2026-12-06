@@ -109,5 +109,23 @@ o_nopts = D.check('pin field without points', V, F, T, 0.0005, 0.0045, field=sla
 chk('A FIELD WITH NO POINTS IS REFUSED rather than read as agreement', o_nopts['declared_vs_measured'].startswith('REFUSED'),
     o_nopts['field_route'][:100])
 
+# 6. MANY POINTS: every sampled point must agree, the counts travel with the verdict, and one bad point among good ones refuses.
+def half_cove(P):
+    """A true distance field except on the bottom face, where it is the cove (3.2x a distance): ONE bad region among good points."""
+    P = np.atleast_2d(np.asarray(P, float))
+    return np.where(P[:, 2] < -T / 4.0, cove_sdf(P), slab_sdf(P))
+
+
+TOPS = [[x, 0.0, T / 2.0] for x in np.linspace(-0.015, 0.015, 200)]      # 200 points on the top face, where half_cove is a distance
+o_many = D.check('pin many good points', V, F, T, 0.0005, 0.0045, field=half_cove, field_points=TOPS)
+chk('200 GOOD POINTS PASS and the line says 64 were sampled from 200', o_many['field_route'].startswith('PASS')
+    and 'sampled from 200' in o_many['field_route'] and '64 point(s)' in o_many['field_route'], o_many['field_route'][:150])
+o_first = D.check('pin many, bad first', V, F, T, 0.0005, 0.0045, field=half_cove, field_points=BOTTOM + TOPS)
+chk('...a bad point FIRST in 201 is refused, naming the sample size', o_first['field_route'].startswith('REFUSED')
+    and 'sampled from 201' in o_first['field_route'], o_first['field_route'][:140])
+o_last = D.check('pin many, bad last', V, F, T, 0.0005, 0.0045, field=half_cove, field_points=TOPS + BOTTOM)
+chk('...a bad point LAST in 201 is refused (the even sample keeps both ends)', o_last['field_route'].startswith('REFUSED')
+    and 'sampled from 201' in o_last['field_route'], o_last['field_route'][:140])
+
 print('ALL OK' if ok else 'FAIL')
 sys.exit(0 if ok else 1)

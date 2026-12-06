@@ -40,15 +40,22 @@ def _field_route(name, field, points, declared_m, step_m):
         return ('REFUSED: a field was supplied with no point to evaluate it at, so the declared %.2f mm was checked nowhere. Silence '
                 'here would read as agreement' % (declared_m * 1e3))
     pts = np.atleast_2d(np.asarray(points, float))
-    grads = []
-    for p in pts:
-        try:
-            r = WR.wall_two_routes(field, p, declared_m, step_m, name='%s at %s' % (name, np.round(p, 4).tolist()))
-        except WR.WallRouteRefused as e:
-            return 'REFUSED: ' + str(e)[:400]
-        grads.append(r['grad'])
-    return ('PASS: the declared %.2f mm agrees with the field at %d point(s), |grad f| %.4f to %.4f, central-difference step %.2f mm'
-            % (declared_m * 1e3, len(pts), min(grads), max(grads), step_m * 1e3))
+    # A field built on a grid may refuse a batch of one (the envelope's does), so every evaluation is padded to two copies of the
+    # same point and the first row is kept: the value is the field's own value at the point, never an interpolation between points.
+    def fld(Q):
+        Q = np.atleast_2d(np.asarray(Q, float))
+        return np.asarray(field(np.vstack([Q, Q])), float)[:len(Q)]
+    try:
+        r = WR.wall_two_routes_many(fld, pts, declared_m, step_m, name=name)
+    except WR.WallRouteRefused as e:
+        return 'REFUSED: ' + str(e)[:400]
+    return ('PASS: the declared %.2f mm agrees with the field at %d point(s) sampled from %d, |grad f| %.4f to %.4f, central-difference '
+            'step %.2f mm, worst route difference %.2e mm against its derived bound %.2e mm'
+            % (declared_m * 1e3, r['n_points'], r['n_supplied'], r['grad_min'], r['grad_max'], step_m * 1e3,
+               1e3 * r['worst']['delta'], 1e3 * r['worst']['tol']))
+
+
+field_route = _field_route      # the public name: scenes that declare a wall call this at the point they declare it
 
 
 def check(name, V, F, declared_m, tol_m, h_m, reach=None, disagree_frac=0.20, min_ray_frac=0.10,
