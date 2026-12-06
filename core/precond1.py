@@ -58,6 +58,7 @@ degenerate declaration without being told, in one place, by name.
 """
 import warnings
 import numpy as np
+import edge1
 
 
 class PreconditionError(ValueError):
@@ -223,6 +224,13 @@ def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=N
     Refuses when |achieved - declared| > tol_m, printing both in mm and in cells (cell = h when h is given).
     Returns the signed difference (achieved - declared) in metres when it passes.
 
+    THE BOUNDARY IS DECIDED BY THIS CONVENTION AND NOT BY THE SUBTRACTION (2026-12-05). The comparison runs on the decimals the
+    caller wrote, through core/edge1.py, so a wall sitting EXACTLY on its tolerance is INSIDE as this docstring says, rather than
+    OUTSIDE because 0.010 - 0.0005 lands one ulp past 0.0005 in binary. Measured before the change: declared 10.000 mm against a
+    measured 9.500 mm at a 0.500 mm tolerance REFUSED, at a difference of 5.000000000000004e-4. A pass AT the edge is recorded in
+    _MEASURED[name]['at_edge'] and printed, so a wall that cleared its tolerance by nothing cannot read like one that cleared it by
+    a mile. Pinned by core/test_edge1.py.
+
     flatness=True marks the measurement as a FLATNESS measurement, whose tolerance is floored at EXTRACTOR_FLATNESS_FLOOR cells:
     a perfectly flat plane measures 0.14 cells through this extractor and cannot measure zero at any cell size, so a tolerance
     below the floor is a zero the build cannot reach. The refusal message then says the floor is what it is measuring against,
@@ -250,7 +258,8 @@ def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=N
                           % (1000 * tol_m, 1000 * floored, EXTRACTOR_FLATNESS_FLOOR, EXTRACTOR_FLATNESS_FLOOR))
         tol_m = floored
     cells = (lambda v: ('%.2f cells' % (v / c)) if c > 0 else 'cells: h not given')
-    if abs(diff) > float(tol_m):
+    _edge = edge1.verdict(achieved_m, declared_m, tol_m)
+    if _edge == 'OUTSIDE':
         raise PreconditionError(
             '%s: DECLARED %.3f mm (%s) but MEASURED %.3f mm (%s), a difference of %+.3f mm (%s) against a tolerance of '
             '%.3f mm. The declared dimension is a claim about the build and this build does not support it: either the '
@@ -261,5 +270,12 @@ def declared_vs_measured(name, declared_m, achieved_m, tol_m, h_m=None, cell_m=N
     _MEASURED[name] = dict(declared_m=float(declared_m), achieved_m=float(achieved_m), tol_m=float(tol_m),
                            h_m=None if h_m is None else float(h_m), cell_m=None if cell_m is None else float(cell_m),
                            flatness=bool(flatness),
-                           floor_m=(EXTRACTOR_FLATNESS_FLOOR * c) if flatness else None)
+                           floor_m=(EXTRACTOR_FLATNESS_FLOOR * c) if flatness else None,
+                           at_edge=(_edge == 'AT_THE_EDGE'),
+                           edge_line=edge1.line(name, declared_m, achieved_m, tol_m) if _edge == 'AT_THE_EDGE' else None)
+    if _edge == 'AT_THE_EDGE':
+        # A PASS AT THE EDGE IS THE LEAST A CHECK CAN SAY, so it is printed rather than left for whoever reads _MEASURED.
+        print('precond1 AT THE EDGE: ' + edge1.line(name, declared_m, achieved_m, tol_m)
+              + '. This passes the stated convention and it is the boundary of what the comparison can resolve: it is not evidence of'
+                ' margin.', file=__import__('sys').stderr)
     return diff

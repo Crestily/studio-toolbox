@@ -231,3 +231,18 @@ core/test_skin1_false_centre.py  # 0.5 s: THE CENTRE SOLVE THAT CLOSES TO THE WR
                                  # and 15.2 mm from a point 10.01 mm off the true arc: centres that touch neither operand. The control at
                                  # s = 0.90 passes (1.9e-10), so the test can pass and does pass where the operator is right. The third check
                                  # is the invisibility itself: fallback_points and domain_refusals are both 0 after three false centres.
+
+core/test_edge1.py  # 0.2 s: A NUMERIC BOUNDARY IS DECIDED BY THE CONVENTION, NOT BY THE REPRESENTATION, and a pass AT the edge says
+                    # so. THE HISTORICAL RED IS ASSERTED IN THE PIN: precond1.declared_vs_measured('wall', 0.010, 0.0095, 0.0005)
+                    # REFUSED a wall exactly on its tolerance, because 0.010 - 0.0005 is not representable and lands one ulp past
+                    # 0.0005. The pin keeps the old float line as `old_decision` and asserts it refuses that input, then asserts the
+                    # exact comparison passes it and records at_edge. Plus one ulp either side and the degenerate nan / inf / no-cell.
+                    # F13's family in docs/FAULTS.md: a value landing exactly on the boundary of what the arithmetic can produce.
+core/test_wallroute1.py  # 0.5 s: THE REDUNDANT ROUTE FOR THE WALL NUMBER, and the detector docs/FAULTS.md F33 says does not exist
+                         # ("no detector for 'this field is not a distance'"). Route A = the field's claim, |offset|; route B =
+                         # |offset| / |grad f| from central differences at two step sizes, so the routes share the offset and nothing
+                         # else - asserted by scaling the field by 2, which leaves A at 12.000 mm and halves B. The tolerance is a
+                         # RECORD (kind, terms, statement) whose value must be the exact sum of its own terms, so a bare number is
+                         # refused. F33 reconstructed: a field 3.2x a distance at a cove reads 12.000 mm by route A and 3.750 mm by
+                         # route B, inside the 2.6-4.6 mm band the chair measured, and is REFUSED. The pin also asserts that today's
+                         # declared-vs-measured chain PASSES that same fault, so the "not caught today" half is a check and not a claim.
