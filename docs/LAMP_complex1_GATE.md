@@ -282,3 +282,53 @@ unchanged at 0.0148 mm. So the sweep is in a stable regime: roughly half of each
 Cost note for whoever picks this up: a node whose two bounding boxes overlap makes `kinem1.mesh_distance`
 consider every triangle pair, and that is where a unit's seconds go. Cells near the base/shade contact are the
 expensive ones; that is inherent to the exact-distance engine and is not a defect introduced here.
+
+## 02:57 - base-shade will not certify by refinement, and the reason is measured
+
+Stopped the overnight grind at 11,826 nodes, 0 unresolved leaves, queue 21, worst certified margin 0.0148 mm.
+It was not stalled and it was not failing. It was descending a recursion that cannot reach the bottom, and here
+is the arithmetic.
+
+**The body has a 0.13 mm clearance along a whole ring.** Measured on the built R72 body with `kinem1.mesh_distance`:
+
+- At elbow 135 deg / head 60 deg, sweeping base 0 -> 115 deg: gap stays between 0.12 and 0.14 mm the whole way.
+- At base 60 / elbow 135, sweeping head: 37.2 mm at 30, 20.7 at 45, 6.78 at 55, **0.122 at 60**, 5.95 at 65,
+  20.6 at 75, 19.6 at 90.
+- At base 60 / head 60, sweeping elbow: 113.4 mm at 110, 44.7 at 125, 13.2 at 132, 4.20 at 134, **0.122 at 135**.
+
+So the near-contact set is a curve: the whole base rotation, crossed with a narrow band in (elbow, head) about
+a degree wide.
+
+**What the certificate needs.** A cell certifies only when sum_j R_max(j) * half_width(j) < gap. With
+R_max = 105.84 / 329.89 / 110.97 mm per radian (sum 546.71 mm/rad):
+
+| cell width | motion bound | clears a 0.13 mm gap |
+|---|---|---|
+| 0.44 deg | 2.10 mm | no |
+| 0.22 deg (smallest cell reached) | 1.05 mm | no |
+| 0.11 deg | 0.525 mm | no |
+| 0.054 deg | 0.258 mm | no |
+| **0.027 deg** | 0.130 mm | yes |
+
+**The count.** At 0.027 deg cells, the base sweep alone is 115 / 0.027 = 4,260 slices, and each slice must cover
+the (elbow, head) band with roughly 185 cells, so the order of magnitude is 10^6 cells. The measured rate is
+0.66 nodes/s on this box, which is **about 17 days**. Not a window, not a night, and not a different night.
+
+**Why the earlier projection was wrong.** I said at 02:05 that a 0.085 deg cell would do, from the single pose
+that held the margin record (gap 0.407 mm). That pose is not the minimum: the ring is at 0.12-0.13 mm, three
+times tighter, and the tighter gap moves the required cell size from 0.085 deg to 0.027 deg and the cell count
+up by an order of magnitude on its own. The lesson is the same one this gate keeps teaching: one pose is not the
+body.
+
+**The structural point, stated plainly.** The certificate is sound and the bound is honest, but its cost is a
+property of the body's clearance, not of the engine's speed. A body with 2 mm there certifies at 0.44 deg cells
+in a few hundred nodes. This body has 0.13 mm across a ring, so the same certificate costs 10^6 cells. No amount
+of box time changes that, and no range cut is allowed to hide it.
+
+Options, for whoever decides (not decided here):
+1. Report G4b base-shade as open with this reason, and the gate as 8 of 9 items.
+2. Move the body so the folded clearance is millimetres rather than tenths (raise the shade rim, or shrink the
+   base disc further). That is a body change inside the timed interval, which the interval definition permits,
+   but it is a design decision and it restarts G4a and G4b on the new body.
+3. Engine work: a tighter per-body motion bound (sphere-tree bound rather than the subtree R_max), which is the
+   proposal already rejected once for a different reason, or a certificate that does not pay 546.71 mm/rad.
