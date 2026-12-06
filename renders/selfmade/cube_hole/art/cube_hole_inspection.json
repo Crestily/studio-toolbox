@@ -1,0 +1,364 @@
+{
+ "bbox": [
+  [
+   -0.5,
+   -0.5,
+   -0.5
+  ],
+  [
+   0.5,
+   0.5,
+   0.5
+  ]
+ ],
+ "tris": 512,
+ "verts": 256,
+ "edges": 768,
+ "boundary_edges": 0,
+ "nonmanifold_edges": 0,
+ "inconsistent_edges": 0,
+ "boundary_loops": 0,
+ "n_sharp": 260,
+ "volume": 0.8039658276839964,
+ "area": 7.178096800055586,
+ "comps": [
+  {
+   "id": 0,
+   "tris": 512,
+   "verts": 256,
+   "edges": 768,
+   "euler": 0,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 1.0,
+   "volume": 0.8039658276839964,
+   "area": 7.178096800055586,
+   "bbox": [
+    [
+     -0.5,
+     -0.5,
+     -0.5
+    ],
+    [
+     0.5,
+     0.5,
+     0.5
+    ]
+   ],
+   "cavity": false
+  }
+ ],
+ "regions": {
+  "cube_hole.form": {
+   "tris": 384,
+   "verts": 256,
+   "area": 5.6079316553680005,
+   "bbox": [
+    [
+     -0.5,
+     -0.5,
+     -0.5
+    ],
+    [
+     0.5,
+     0.5,
+     0.5
+    ]
+   ],
+   "components": [
+    0
+   ],
+   "boundary_edges": 128,
+   "nonmanifold_edges": 0,
+   "closed": false
+  },
+  "cube_hole.wall": {
+   "tris": 128,
+   "verts": 128,
+   "area": 1.5701651446875853,
+   "bbox": [
+    [
+     -0.25,
+     -0.25,
+     -0.5
+    ],
+    [
+     0.25,
+     0.25,
+     0.5
+    ]
+   ],
+   "components": [
+    0
+   ],
+   "boundary_edges": 128,
+   "nonmanifold_edges": 0,
+   "closed": false
+  }
+ },
+ "build": {
+  "commit": "f2295055bbca64853273ff74976e58536e30d306",
+  "tree_clean": false,
+  "mesh": "cube_hole.glb",
+  "mesh_sha256": "2fd44d24b512ec9a39212f255ca4a0c4bc307ca9e9a0865f4b5630158d4955f0",
+  "spec_table": "sample-spec/cube-hole-v1#C5-C7",
+  "gate": "open",
+  "gate_refusal": []
+ },
+ "notes": [
+  "SPEC TABLE: build.spec_table 'sample-spec/cube-hole-v1#C5-C7' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
+ ],
+ "refusals": [],
+ "joints": [],
+ "corrections": [],
+ "joint_reconciliation": [],
+ "joint_classification": [
+  {
+   "node": "cube_hole.form",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "cube_hole.wall",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  }
+ ],
+ "transform_nodes": [],
+ "wall": {
+  "interior": "cube_hole.wall",
+  "outer": "cube_hole.form",
+  "axis": "z",
+  "perp": "x",
+  "inner_bbox": [
+   [
+    -0.25,
+    -0.25,
+    -0.5
+   ],
+   [
+    0.25,
+    0.25,
+    0.5
+   ]
+  ],
+  "stations": [
+   {
+    "frac": 0.25,
+    "pos": -0.25,
+    "axis": "z",
+    "perp": "x",
+    "n_hits": 8,
+    "n_crossings": 4,
+    "intervals": [
+     {
+      "mm": 250.0,
+      "from_region": "cube_hole.form",
+      "to_region": "cube_hole.wall",
+      "from_surfaces": [
+       "cube_hole.form"
+      ],
+      "to_surfaces": [
+       "cube_hole.wall"
+      ],
+      "a": [
+       -0.5,
+       0.0,
+       -0.25
+      ],
+      "b": [
+       -0.25,
+       0.0,
+       -0.25
+      ]
+     },
+     {
+      "mm": 249.99999999999824,
+      "from_region": "cube_hole.wall",
+      "to_region": "cube_hole.form",
+      "from_surfaces": [
+       "cube_hole.wall"
+      ],
+      "to_surfaces": [
+       "cube_hole.form"
+      ],
+      "a": [
+       0.25,
+       0.0,
+       -0.25
+      ],
+      "b": [
+       0.4999999999999982,
+       0.0,
+       -0.25
+      ]
+     }
+    ],
+    "wall_mm": 249.99999999999824,
+    "normal_mm": 249.99990000000003,
+    "coincident": 0,
+    "ray": [
+     [
+      -0.5,
+      0.0,
+      -0.25
+     ],
+     [
+      0.4999999999999982,
+      0.0,
+      -0.25
+     ]
+    ]
+   },
+   {
+    "frac": 0.5,
+    "pos": 0.0,
+    "axis": "z",
+    "perp": "x",
+    "n_hits": 8,
+    "n_crossings": 4,
+    "intervals": [
+     {
+      "mm": 250.0,
+      "from_region": "cube_hole.form",
+      "to_region": "cube_hole.wall",
+      "from_surfaces": [
+       "cube_hole.form"
+      ],
+      "to_surfaces": [
+       "cube_hole.wall"
+      ],
+      "a": [
+       -0.5,
+       0.0,
+       0.0
+      ],
+      "b": [
+       -0.25,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "mm": 249.99999999999824,
+      "from_region": "cube_hole.wall",
+      "to_region": "cube_hole.form",
+      "from_surfaces": [
+       "cube_hole.wall"
+      ],
+      "to_surfaces": [
+       "cube_hole.form"
+      ],
+      "a": [
+       0.25,
+       0.0,
+       0.0
+      ],
+      "b": [
+       0.4999999999999982,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "wall_mm": 249.99999999999824,
+    "normal_mm": 249.99990000000003,
+    "coincident": 0,
+    "ray": [
+     [
+      -0.5,
+      0.0,
+      0.0
+     ],
+     [
+      0.4999999999999982,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "frac": 0.75,
+    "pos": 0.25,
+    "axis": "z",
+    "perp": "x",
+    "n_hits": 8,
+    "n_crossings": 4,
+    "intervals": [
+     {
+      "mm": 250.0,
+      "from_region": "cube_hole.form",
+      "to_region": "cube_hole.wall",
+      "from_surfaces": [
+       "cube_hole.form"
+      ],
+      "to_surfaces": [
+       "cube_hole.wall"
+      ],
+      "a": [
+       -0.5,
+       0.0,
+       0.25
+      ],
+      "b": [
+       -0.25,
+       0.0,
+       0.25
+      ]
+     },
+     {
+      "mm": 249.99999999999824,
+      "from_region": "cube_hole.wall",
+      "to_region": "cube_hole.form",
+      "from_surfaces": [
+       "cube_hole.wall"
+      ],
+      "to_surfaces": [
+       "cube_hole.form"
+      ],
+      "a": [
+       0.25,
+       0.0,
+       0.25
+      ],
+      "b": [
+       0.4999999999999982,
+       0.0,
+       0.25
+      ]
+     }
+    ],
+    "wall_mm": 249.99999999999824,
+    "normal_mm": 249.99990000000003,
+    "coincident": 0,
+    "ray": [
+     [
+      -0.5,
+      0.0,
+      0.25
+     ],
+     [
+      0.4999999999999982,
+      0.0,
+      0.25
+     ]
+    ]
+   }
+  ],
+  "coincident_surfaces": [],
+  "min_mm": 249.99999999999824,
+  "max_mm": 249.99999999999824,
+  "mean_mm": 249.99999999999827,
+  "normal_min": 249.99990000000003,
+  "normal_mean": 249.99990000000003,
+  "normal_max": 249.99990000000003
+ },
+ "tool_commit": "f2295055bbca64853273ff74976e58536e30d306-dirty"
+}

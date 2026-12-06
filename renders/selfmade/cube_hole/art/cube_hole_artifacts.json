@@ -1,0 +1,45 @@
+{
+ "build": {
+  "commit": "f2295055bbca64853273ff74976e58536e30d306",
+  "tree_clean": false,
+  "mesh": "cube_hole.glb",
+  "mesh_sha256": "2fd44d24b512ec9a39212f255ca4a0c4bc307ca9e9a0865f4b5630158d4955f0",
+  "spec_table": "sample-spec/cube-hole-v1#C5-C7",
+  "gate": "open",
+  "gate_refusal": []
+ },
+ "notes": [
+  "SPEC TABLE: build.spec_table 'sample-spec/cube-hole-v1#C5-C7' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
+ ],
+ "tool_commit": "f2295055bbca64853273ff74976e58536e30d306-dirty",
+ "artifacts": {
+  "block_hole.glb": {
+   "sha256": "791a341ce88283eae422e668a6d78d43dabb739f12daff88de32ce37ac8ef76d",
+   "bytes": 11872
+  },
+  "cube_hole.glb": {
+   "sha256": "2fd44d24b512ec9a39212f255ca4a0c4bc307ca9e9a0865f4b5630158d4955f0",
+   "bytes": 11908
+  },
+  "cube_hole_clay_sheet.png": {
+   "sha256": "60859369305e87daf9aff1f967734ad605c5d868b3ea79d39e56957341ea6750",
+   "bytes": 88998
+  },
+  "cube_hole_inspection.json": {
+   "sha256": "ca159d8e6af4b03c0ef052f6eb742636272d8ee319d8e629ff1afa425d437738",
+   "bytes": 6062
+  },
+  "cube_hole_inspection_sheet.png": {
+   "sha256": "c1ddc3f7f0075528e0fe67b9191a7b843da216918838cc569198cccdd4789c74",
+   "bytes": 370976
+  },
+  "cube_hole_viewer.html": {
+   "sha256": "6db57a19476ebd69156a269f22392ef05c7680374742059b001ea58a8e679dd7",
+   "bytes": 47389
+  },
+  "provenance.json": {
+   "sha256": "fa24be5df48c83661b25e06d235b132843944d6073c9d977b510e9d5e394ae61",
+   "bytes": 913
+  }
+ }
+}

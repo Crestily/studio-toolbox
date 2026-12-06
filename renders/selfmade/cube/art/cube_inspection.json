@@ -1,0 +1,107 @@
+{
+ "bbox": [
+  [
+   -0.5,
+   -0.5,
+   -0.5
+  ],
+  [
+   0.5,
+   0.5,
+   0.5
+  ]
+ ],
+ "tris": 12,
+ "verts": 8,
+ "edges": 18,
+ "boundary_edges": 0,
+ "nonmanifold_edges": 0,
+ "inconsistent_edges": 0,
+ "boundary_loops": 0,
+ "n_sharp": 12,
+ "volume": 1.0,
+ "area": 6.0,
+ "comps": [
+  {
+   "id": 0,
+   "tris": 12,
+   "verts": 8,
+   "edges": 18,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 1.0,
+   "area": 6.0,
+   "bbox": [
+    [
+     -0.5,
+     -0.5,
+     -0.5
+    ],
+    [
+     0.5,
+     0.5,
+     0.5
+    ]
+   ],
+   "cavity": false
+  }
+ ],
+ "regions": {
+  "cube.form": {
+   "tris": 12,
+   "verts": 8,
+   "area": 6.0,
+   "bbox": [
+    [
+     -0.5,
+     -0.5,
+     -0.5
+    ],
+    [
+     0.5,
+     0.5,
+     0.5
+    ]
+   ],
+   "components": [
+    0
+   ],
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "closed": true
+  }
+ },
+ "build": {
+  "commit": "f2295055bbca64853273ff74976e58536e30d306",
+  "tree_clean": false,
+  "mesh": "cube.glb",
+  "mesh_sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
+  "spec_table": "sample-spec/cube-v1#C1",
+  "gate": "open",
+  "gate_refusal": []
+ },
+ "notes": [
+  "SPEC TABLE: build.spec_table 'sample-spec/cube-v1#C1' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
+ ],
+ "refusals": [],
+ "joints": [],
+ "corrections": [],
+ "joint_reconciliation": [],
+ "joint_classification": [
+  {
+   "node": "cube.form",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  }
+ ],
+ "transform_nodes": [],
+ "wall": null,
+ "tool_commit": "f2295055bbca64853273ff74976e58536e30d306-dirty"
+}

@@ -78,7 +78,7 @@ Rules the validator enforces:
 
 ## Bodies in `out/`
 
-`cube`, `cylinder`, `block_hole`, `shade` — four self-built bodies used to prove the
+`cube`, `cylinder`, `cube_hole`, `shade` — four self-built bodies used to prove the
 pipeline end to end, not models from any scene. `shade` is a lamp-shade stand-in: open at
 the bottom, closed at the top, 5 mm wall, one unresolved region, one real cavity you can
 look into with the cutaway and the Cut slider.

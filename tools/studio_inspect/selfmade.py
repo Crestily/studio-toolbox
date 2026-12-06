@@ -18,7 +18,7 @@ import run as R
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-RENAME = {'block_hole': 'cube_hole'}       # samples.py's name for the holed block, this control's name for it
+RENAME = {}                                # samples.py now names the holed block cube_hole itself; no renaming here
 
 
 def main(out):

@@ -1,0 +1,41 @@
+{
+ "schema": "studio.provenance/0",
+ "build": {
+  "commit": "f2295055bbca64853273ff74976e58536e30d306",
+  "tree_clean": false,
+  "mesh": "cube_hole.glb",
+  "mesh_sha256": "2fd44d24b512ec9a39212f255ca4a0c4bc307ca9e9a0865f4b5630158d4955f0",
+  "spec_table": "sample-spec/cube-hole-v1#C5-C7",
+  "gate": "open",
+  "gate_refusal": []
+ },
+ "parts": [
+  {
+   "name": "cube_hole",
+   "region_ids": [
+    "cube_hole.form",
+    "cube_hole.wall"
+   ]
+  }
+ ],
+ "regions": [
+  {
+   "id": "cube_hole.form",
+   "part": "cube_hole",
+   "state": "user",
+   "rule": null,
+   "confidence": 1.0,
+   "note": "1.00 m block with flat top and bottom, per the spec",
+   "location": null
+  },
+  {
+   "id": "cube_hole.wall",
+   "part": "cube_hole",
+   "state": "rule",
+   "rule": "R-through-hole",
+   "confidence": 0.9,
+   "note": "through-hole 0.50 m diameter along z, centred; wall derived from the hole rule",
+   "location": null
+  }
+ ]
+}

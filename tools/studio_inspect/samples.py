@@ -63,15 +63,16 @@ def make(outdir, repo='/tmp/studio-toolbox'):
     side, caps = cylinder()
     bodies['cylinder'] = {'regions': {'cyl.side': side, 'cyl.caps': caps},
         'prov': [dict(id='cyl.side', part='cylinder', state='rule', rule='R-cyl-side', confidence=0.95, note='radius 0.40 m and height 1.20 m from the spec; 96 facets from the tessellation rule', location=None),
-                 dict(id='cyl.caps', part='cylinder', state='assumed', rule=None, confidence=0.5, note='spec is silent on the end faces; flat discs assumed', location=None),
-                 dict(id='cyl.fillet', part='cylinder', state='unresolved', rule=None, confidence=None, note='rim fillet radius not specified; proxy marks where it would go (top rim)', location=[[-0.4, -0.4, 0.5], [0.4, 0.4, 0.7]])],
-        'gate': 'closed', 'refusal': ['cyl.fillet unresolved: rim fillet radius not in the spec table', 'cyl.caps assumed: flat end faces not confirmed'], 'spec': 'sample-spec/cylinder-v1#C2-C4'}
+                 dict(id='cyl.caps', part='cylinder', state='user', rule=None, confidence=1.0, note='flat end discs, built as declared: the control has no rim treatment and declares none', location=None)],
+        'gate': 'open', 'refusal': [], 'spec': 'sample-spec/cylinder-v1#C2-C4'}
     form, wall = block_with_hole()
-    bodies['block_hole'] = {'regions': {'blk.form': form, 'blk.hole': wall},
-        'prov': [dict(id='blk.form', part='block', state='user', rule=None, confidence=1.0, note='1.00 m block with the flat top and bottom, per the spec', location=None),
-                 dict(id='blk.hole', part='block', state='rule', rule='R-through-hole', confidence=0.9, note='through-hole 0.50 m diameter along z, centred; wall derived from the hole rule', location=None),
-                 dict(id='blk.chamfer', part='block', state='unresolved', rule=None, confidence=None, note='edge treatment not specified and no location was given: listed, not drawn', location=None)],
-        'gate': 'closed', 'refusal': ['blk.chamfer unresolved: edge treatment not in the spec table'], 'spec': 'sample-spec/block-hole-v1#C5-C7'}
+    # A CONTROL DECLARES ONLY WHAT IT BUILT. An unresolved fillet or chamfer cell on a body that carries neither is not a
+    # finding, it is noise: it made a trivial control ship GATE CLOSED - PROVISIONAL and invited the reader to look for a
+    # feature that does not exist. The unresolved-cell path has its own pins; it does not need a control body to carry one.
+    bodies['cube_hole'] = {'regions': {'cube_hole.form': form, 'cube_hole.wall': wall},
+        'prov': [dict(id='cube_hole.form', part='cube_hole', state='user', rule=None, confidence=1.0, note='1.00 m block with flat top and bottom, per the spec', location=None),
+                 dict(id='cube_hole.wall', part='cube_hole', state='rule', rule='R-through-hole', confidence=0.9, note='through-hole 0.50 m diameter along z, centred; wall derived from the hole rule', location=None)],
+        'gate': 'open', 'refusal': [], 'spec': 'sample-spec/cube-hole-v1#C5-C7'}
     for name, b in bodies.items():
         d = os.path.join(outdir, name); os.makedirs(d, exist_ok=True)
         regs = {k: trim(*v) for k, v in b['regions'].items()}

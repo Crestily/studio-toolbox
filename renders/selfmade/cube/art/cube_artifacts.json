@@ -1,0 +1,41 @@
+{
+ "build": {
+  "commit": "f2295055bbca64853273ff74976e58536e30d306",
+  "tree_clean": false,
+  "mesh": "cube.glb",
+  "mesh_sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
+  "spec_table": "sample-spec/cube-v1#C1",
+  "gate": "open",
+  "gate_refusal": []
+ },
+ "notes": [
+  "SPEC TABLE: build.spec_table 'sample-spec/cube-v1#C1' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
+ ],
+ "tool_commit": "f2295055bbca64853273ff74976e58536e30d306-dirty",
+ "artifacts": {
+  "cube.glb": {
+   "sha256": "4979987f32222a3b609b7c9c9ba050ca49dccea35461af0dbd6d3094e55066c5",
+   "bytes": 924
+  },
+  "cube_clay_sheet.png": {
+   "sha256": "894bb23abdb45914d8e98c35fdfb5d2cb966d1efdbdc0b38d1ae0f000f4b9772",
+   "bytes": 84015
+  },
+  "cube_inspection.json": {
+   "sha256": "29492d1a25464268e3f184806c058a5089f4f774f21a686ae5800a4b400ffafd",
+   "bytes": 1812
+  },
+  "cube_inspection_sheet.png": {
+   "sha256": "3c4aecbcb5354c8c1d05a4d7b3bd2cbabd6fc5138a3d37be69073b41b1f8aec1",
+   "bytes": 260132
+  },
+  "cube_viewer.html": {
+   "sha256": "14bf4aa39125614b513fd44e08e7d2448409d23836d28e7cc88e1fe97d2c3e11",
+   "bytes": 43025
+  },
+  "provenance.json": {
+   "sha256": "4a3ed0b2e85bff4a6b8b8395322e9ae9dad739f4181e0bf7e855f0ac48ee0b5f",
+   "bytes": 613
+  }
+ }
+}

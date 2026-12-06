@@ -1,0 +1,301 @@
+{
+ "bbox": [
+  [
+   -0.4,
+   -0.4,
+   -0.6
+  ],
+  [
+   0.4,
+   0.4,
+   0.6
+  ]
+ ],
+ "tris": 384,
+ "verts": 194,
+ "edges": 576,
+ "boundary_edges": 0,
+ "nonmanifold_edges": 0,
+ "inconsistent_edges": 0,
+ "boundary_loops": 0,
+ "n_sharp": 192,
+ "volume": 0.6027551839056008,
+ "area": 4.0199825084341905,
+ "comps": [
+  {
+   "id": 0,
+   "tris": 384,
+   "verts": 194,
+   "edges": 576,
+   "euler": 2,
+   "closed": true,
+   "manifold": true,
+   "boundary_edges": 0,
+   "nonmanifold_edges": 0,
+   "inconsistent_edges": 0,
+   "genus": 0.0,
+   "volume": 0.6027551839056008,
+   "area": 4.0199825084341905,
+   "bbox": [
+    [
+     -0.4,
+     -0.4,
+     -0.6
+    ],
+    [
+     0.4,
+     0.4,
+     0.6
+    ]
+   ],
+   "cavity": false
+  }
+ ],
+ "regions": {
+  "cyl.side": {
+   "tris": 192,
+   "verts": 192,
+   "area": 3.0153905352581925,
+   "bbox": [
+    [
+     -0.4,
+     -0.4,
+     -0.6
+    ],
+    [
+     0.4,
+     0.4,
+     0.6
+    ]
+   ],
+   "components": [
+    0
+   ],
+   "boundary_edges": 192,
+   "nonmanifold_edges": 0,
+   "closed": false
+  },
+  "cyl.caps": {
+   "tris": 192,
+   "verts": 194,
+   "area": 1.0045919731760002,
+   "bbox": [
+    [
+     -0.4,
+     -0.4,
+     -0.6
+    ],
+    [
+     0.4,
+     0.4,
+     0.6
+    ]
+   ],
+   "components": [
+    0
+   ],
+   "boundary_edges": 192,
+   "nonmanifold_edges": 0,
+   "closed": false
+  }
+ },
+ "build": {
+  "commit": "f2295055bbca64853273ff74976e58536e30d306",
+  "tree_clean": false,
+  "mesh": "cylinder.glb",
+  "mesh_sha256": "b193ed00219b7d11de3b61a94c420c3e5ca4fe0796e8e20d08d1ec79154b762c",
+  "spec_table": "sample-spec/cylinder-v1#C2-C4",
+  "gate": "open",
+  "gate_refusal": []
+ },
+ "notes": [
+  "SPEC TABLE: build.spec_table 'sample-spec/cylinder-v1#C2-C4' is not a file next to the manifest, so it was read as EMPTY: no joint range, joint axis or cell state was read, and no slider can exist on this body"
+ ],
+ "refusals": [],
+ "joints": [],
+ "corrections": [],
+ "joint_reconciliation": [],
+ "joint_classification": [
+  {
+   "node": "cyl.side",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  },
+  {
+   "node": "cyl.caps",
+   "kind": "part",
+   "mesh": true,
+   "children": false,
+   "why": "part: it carries geometry and no children"
+  }
+ ],
+ "transform_nodes": [],
+ "wall": {
+  "interior": "cyl.side",
+  "outer": "cyl.caps",
+  "axis": "z",
+  "perp": "x",
+  "inner_bbox": [
+   [
+    -0.4,
+    -0.4,
+    -0.6
+   ],
+   [
+    0.4,
+    0.4,
+    0.6
+   ]
+  ],
+  "stations": [
+   {
+    "frac": 0.25,
+    "pos": -0.3,
+    "axis": "z",
+    "perp": "x",
+    "n_hits": 4,
+    "n_crossings": 2,
+    "intervals": [
+     {
+      "mm": 800.0000000000025,
+      "from_region": "cyl.side",
+      "to_region": "cyl.side",
+      "from_surfaces": [
+       "cyl.side"
+      ],
+      "to_surfaces": [
+       "cyl.side"
+      ],
+      "a": [
+       -0.40000000000000213,
+       0.0,
+       -0.3
+      ],
+      "b": [
+       0.40000000000000036,
+       0.0,
+       -0.3
+      ]
+     }
+    ],
+    "wall_mm": 800.0000000000025,
+    "normal_mm": 799.5719921201679,
+    "coincident": 0,
+    "ray": [
+     [
+      -0.40000000000000213,
+      0.0,
+      -0.3
+     ],
+     [
+      0.40000000000000036,
+      0.0,
+      -0.3
+     ]
+    ]
+   },
+   {
+    "frac": 0.5,
+    "pos": 0.0,
+    "axis": "z",
+    "perp": "x",
+    "n_hits": 4,
+    "n_crossings": 2,
+    "intervals": [
+     {
+      "mm": 800.0000000000025,
+      "from_region": "cyl.side",
+      "to_region": "cyl.side",
+      "from_surfaces": [
+       "cyl.side"
+      ],
+      "to_surfaces": [
+       "cyl.side"
+      ],
+      "a": [
+       -0.40000000000000213,
+       0.0,
+       0.0
+      ],
+      "b": [
+       0.40000000000000036,
+       0.0,
+       0.0
+      ]
+     }
+    ],
+    "wall_mm": 800.0000000000025,
+    "normal_mm": 799.5719921201679,
+    "coincident": 0,
+    "ray": [
+     [
+      -0.40000000000000213,
+      0.0,
+      0.0
+     ],
+     [
+      0.40000000000000036,
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "frac": 0.75,
+    "pos": 0.29999999999999993,
+    "axis": "z",
+    "perp": "x",
+    "n_hits": 4,
+    "n_crossings": 2,
+    "intervals": [
+     {
+      "mm": 800.0000000000025,
+      "from_region": "cyl.side",
+      "to_region": "cyl.side",
+      "from_surfaces": [
+       "cyl.side"
+      ],
+      "to_surfaces": [
+       "cyl.side"
+      ],
+      "a": [
+       -0.40000000000000213,
+       0.0,
+       0.29999999999999993
+      ],
+      "b": [
+       0.40000000000000036,
+       0.0,
+       0.29999999999999993
+      ]
+     }
+    ],
+    "wall_mm": 800.0000000000025,
+    "normal_mm": 799.5719921201679,
+    "coincident": 0,
+    "ray": [
+     [
+      -0.40000000000000213,
+      0.0,
+      0.29999999999999993
+     ],
+     [
+      0.40000000000000036,
+      0.0,
+      0.29999999999999993
+     ]
+    ]
+   }
+  ],
+  "coincident_surfaces": [],
+  "min_mm": 800.0000000000025,
+  "max_mm": 800.0000000000025,
+  "mean_mm": 800.0000000000024,
+  "normal_min": 799.5719921201679,
+  "normal_mean": 799.5719921201679,
+  "normal_max": 799.5719921201679
+ },
+ "tool_commit": "f2295055bbca64853273ff74976e58536e30d306-dirty"
+}
