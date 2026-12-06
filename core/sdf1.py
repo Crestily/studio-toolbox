@@ -583,6 +583,11 @@ class MeshField(object):
         bu = 1.0 - bv - bw
         eps = 1e-12
         interior = (bu >= -eps) & (bv >= -eps) & (bw >= -eps)
+        # Every other candidate is valid for the feature it represents: _closest_on_seg clamps t to [0, 1], so an
+        # edge candidate is always a point of that edge (and coincides with a vertex candidate when clamped, which
+        # the vertex-first tie rule resolves), and the vertex candidates are the vertices themselves. The interior
+        # candidate was the only one that could vote while being outside its own feature, and it is masked above.
+        # That closes this class of defect in this function.
         d0 = np.einsum('ij,ij->i', P - Qf, P - Qf)
         d = [np.where(interior, d0, np.inf)]
         for (X, Y) in ((A, B), (B, C), (C, A)):
