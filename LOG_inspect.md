@@ -477,3 +477,13 @@ THE CHAIR, read only, nothing written to renders/desk_chair:
    solid'; rim_start is in rho, grid_nu in samples, pieces in solids, corner_collapse is text. Nothing is flagged and nothing is
    silently skipped - which is the answer: on the chair this check currently has no instrument, and it says so eleven times
    rather than passing quietly.
+
+### Which GLB my chair probe actually read, so the finding is scoped correctly
+One line, as asked: renders/desk_chair/inspect/desk_chair_911878e5.glb, sha256 041ab9db21d4d03e3d8cb9f064486b8f476a5a8593b8a09e0a354837662149a2, 22 nodes, and not one of them is a joint
+node - they are the parts (hub, arm0-4, sleeve, column_inner, mech, spine, back, seat, fork0-4, wheel0-4).
+So finding (b) is about THAT file: it is the flat export sitting in the artifact tree, not the articulated GLB the chair lane
+ships (8c1fd19b, twelve joint nodes), and the chair lane's check passes with their GLB. The refusal I reported says nothing
+about their GLB and I was wrong to leave the impression it might: what it says is that the flat export in the artifact directory
+and the real spec table do not describe the same body, which is consistent with the lane's own finding that the table is not
+shipped beside the manifest. The eight joint cells in the table (column_travel, seat_swivel, swivel0-4, roll0) name nodes that
+this export does not have.
