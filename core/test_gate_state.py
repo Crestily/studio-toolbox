@@ -45,6 +45,18 @@ chk('0 files in scope (all skipped by scope) is done', new_done(st0, 'pin9', fp8
 chk('3 files and 12 assertions is done', new_done(st0, 'pin7', fp8))
 chk('mesh has no counts and is done by name and its fixed fingerprint', new_done(st0, 'mesh', 'mesh'))
 
+# A CACHE-SERVED UNIT EXECUTED NOTHING AND LOOKED AT EVERYTHING. All its pins byte-identical to their green runs, it records
+# "7 files, 0 assertions executed, 72 served from cache"; without the served field the gate re-ran it forever and said only
+# GATES INCOMPLETE. Control: the same record with 0 served is still not done, so the field cannot be used to launder a unit that
+# looked at nothing.
+stc = state(['pin5 7 0 ' + fp8 + ' 72'])
+chk('a cache-served unit (0 executed, 72 served) IS done', new_done(stc, 'pin5', fp8))
+stz = state(['pin5 7 0 ' + fp8 + ' 0'])
+chk('CONTROL: 0 executed and 0 served is still NOT done', not new_done(stz, 'pin5', fp8))
+stq = state(['pin5 7 0 ' + fp8])
+chk('an old 4-field record with 0 assertions is still NOT done', not new_done(stq, 'pin5', fp8))
+for f in (stc, stz, stq): os.unlink(f)
+
 # the planner reads the frozen snapshot when given one: a snapshot that prices things differently changes the plan, and the
 # live file is not what it read
 import json

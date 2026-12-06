@@ -394,7 +394,7 @@ _done_p() { gs_done "$1" "$2" "$(gs_fp "$1" "$_fp_plan")"; }
 # (re)started for a tree; every plan in this gate reads it (STUDIO_PIN_COSTS_PLAN), so units keep the file sets they were named
 # with while the live file keeps being rewritten by measurement.
 _fp_plan="$(cd "$ROOT" && STUDIO_WINDOW="$_window" timeout 20 python3 scripts/pins.py --plan $_pin_scope_arg --of "$_units" 2>&1)"
-_did_p()  { awk -v u="$1" 'NR>1 && $1==u {printf "%s files, %s assertions", $2, $3}' "$2"; }
+_did_p()  { awk -v u="$1" 'NR>1 && $1==u {printf "%s files, %s assertions", $2, $3; if (($5+0)>0) printf ", %s of them SERVED FROM CACHE", $5}' "$2"; }
 _sum_pin(){ awk -v c="$1" 'NR>1 && $1 ~ /^pin/ {s+=$c} END{print s+0}' "$2"; }
 
 if [ "$MODE" = "push" ]; then
@@ -493,12 +493,20 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
     # itself: the anchor has to be the words next to the number, not the number's usual neighbour.
     _a="$(printf '%s\n' "$_o" | sed -n 's/.*, \([0-9]*\) ASSERTIONS EXECUTED.*/\1/p' | tail -1)"
     [ -z "$_f" ] && _f=0; [ -z "$_a" ] && _a=0
+    # A CACHE-SERVED UNIT EXECUTED NOTHING AND LOOKED AT EVERYTHING. Its pins are byte-identical to their green runs, so pins.py
+    # executes 0 assertions and prints "N pin(s) SERVED FROM CACHE, NOT RUN NOW (M assertions from their green runs)". Without M the
+    # record read "7 files, 0 assertions", gs_done refused it forever, and the gate ran the same unit twice in 7 s and reported
+    # GATES INCOMPLETE naming it, with nothing in the output saying the cache was why. M is recorded in its own field and counted.
+    _sv="$(printf '%s\n' "$_o" | sed -n 's/.*NOT RUN NOW (\([0-9]*\) assertions.*/\1/p' | tail -1)"
+    [ -z "$_sv" ] && _sv=0
     # THE COUNTS ARE PART OF A VERDICT, SO ONLY A UNIT THAT RETURNED ONE GETS THEM. A killed unit has no count: printing
     # "0 files, 0 assertions executed" for it reads as a measured zero, which is the same false-green as a gate that reports its
     # own silence. A killed unit says so and says nothing about what it looked at.
-    case "$_u" in pin*) [ "$_rc" = "0" ] && _rep "unit ${_u}: ${_f} files, ${_a} assertions executed" ;; esac
+    _svnote=""
+    [ "$_sv" -gt 0 ] && _svnote=", ${_sv} assertions SERVED FROM CACHE (counted: those are the pins' own green runs, and every input byte was identical)"
+    case "$_u" in pin*) [ "$_rc" = "0" ] && _rep "unit ${_u}: ${_f} files, ${_a} assertions executed${_svnote}" ;; esac
     if [ "$_rc" = "0" ]; then
-      printf '%s %s %s %s\n' "$_u" "$_f" "$_a" "$(gs_fp "$_u" "$_fp_plan")" >> "$_state"
+      printf '%s %s %s %s %s\n' "$_u" "$_f" "$_a" "$(gs_fp "$_u" "$_fp_plan")" "$_sv" >> "$_state"
       [ "$_u" = "mesh" ] && printf '%s\n' "$_took" > "$_mesh_cost_file"
     else
       _failed="$_u"; break
@@ -543,9 +551,11 @@ echo "GATE UNITS:${_estline} (budget ${_budget}s, window ${_window}s, estimates 
     echo "GATES INCOMPLETE: unit(s)${_missing} have not run on this tree - they did not run at all, which is not the same as red. Run --gates again and it resumes at the first of them; --push refuses until every unit has run, because the stamp is only written on a complete set." >&2
     exit 0
   fi
-  _files_all="$(_sum_pin 2 "$_state")"; _ass_all="$(_sum_pin 3 "$_state")"
+  _files_all="$(_sum_pin 2 "$_state")"; _ass_all="$(_sum_pin 3 "$_state")"; _sv_all="$(_sum_pin 5 "$_state")"
+  _sv_sentence=""
+  [ "${_sv_all:-0}" -gt 0 ] && _sv_sentence=" and counted ${_sv_all} more assertions from pins SERVED FROM CACHE (not executed now: their byte-identical green runs are the record, and the unit lines name them)"
   [ -n "$_gate_out" ] && printf '%s\n' "$_gate_out" | tail -2
-  echo "GATES COMPLETE on tree $(printf '%s' "$_ts" | cut -c1-8): units ${_seq} all green; the pin units covered ${_files_all} files (pins served from cache are named in the unit lines above, not run now) and executed ${_ass_all} assertions now, across every invocation on this tree."
+  echo "GATES COMPLETE on tree $(printf '%s' "$_ts" | cut -c1-8): units ${_seq} all green; the pin units covered ${_files_all} files (pins served from cache are named in the unit lines above, not run now) and executed ${_ass_all} assertions now${_sv_sentence}, across every invocation on this tree."
   if [ "$_files_all" = "0" ]; then
     echo "GATES COMPLETE (SCOPE EMPTY): every pin was out of scope for this diff, so the pins looked at nothing. That is a fact about the diff, not a pass - STUDIO_PINS_SCOPE=all runs the whole set." >&2
   fi

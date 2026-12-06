@@ -2589,3 +2589,33 @@ fired; every unit's worst case is its estimate times the box swing. Fixing it by
 parent gave (it encodes a busy box as the pin's spread, the fault that inflated this table 1.9-2.9x before), and the fix needs data
 this file does not store: the cost row keeps `min`/`max` and the load of the LAST sample only, so a load-filtered spread cannot be
 computed retroactively. The fix has to record (seconds, load) per sample first.
+
+## A cache-served unit can finish, and a pin that stopped testing what it names (2026-12-05 18:55)
+
+**A unit whose pins are all served from cache executed nothing and looked at everything.** gs_done accepted a unit with 0 files or
+assertions > 0. A fully cached unit records "7 files, 0 assertions", so its record was never valid: the gate ran the same unit again
+and again (twice in 7 s), wrote the same record, ended GATES INCOMPLETE naming it, and never said the cache was why. The record now
+carries a fifth field, the assertions SERVED FROM CACHE (pins.py already printed the number: "N pin(s) SERVED FROM CACHE, NOT RUN NOW
+(M assertions from their green runs)"), gs_done accepts a unit when that field is above zero, and the unit line and the completion
+line both say which assertions were served rather than executed. Control in core/test_gate_state.py: the same record with 0 executed
+and 0 served is still NOT done, so the field cannot launder a unit that looked at nothing. Measured on the next gate: pin3 6 files, 46
+executed, 77 served; pin4 8 files, 23 executed, 424 served; pin5 10 files, 17 executed, 175 served.
+
+**I broke my own pin and it was green on my box, which is the lesson rather than the defence.** core/test_pin_worktree.py plants a
+worktree with one pin and no cost file, and asserts four things about the cache path in it. My MEASURE-unit change made an unpriced
+pin bypass the cache by design (a cached pin writes no cost row, so the unknown would never end) - so the planted pin stopped going
+through pin_cache.lookup/store at all, and all four assertions became assertions about a path the run no longer took. It passed on my
+box at 51a3f4c9 because that run had a cost row for the planted pin; on a plain clone it was red on both controls, and it stopped
+every lane's stamp. The pin now prices the planted pin with an explicit "@cost 1s" claim, which is what makes the scenario exercise
+the cache, and it asserts that the pin is priced ("MEASURE unit" absent from the plan) so the same drift fails loudly instead of
+quietly passing. Nine checks, all green. The parent's hypothesis was that the git-dir resolution was the fault; it was not - CONTROL 1
+still dies with NotADirectoryError on rc=1 and the fixed path still lands the cache state in the worktree git dir. The cause was one
+step upstream: the scenario had stopped reaching that code.
+
+**Two things for the spread work, both from other lanes' runs.** An estimate that assumes a cache hit is not an estimate of the work
+(a unit estimated 11 s took 66 s cold, six times low, because its cost row was measured under a different input condition - the pin's
+reference was absent then and present now). And the swing may be load-dependent rather than a fixed box factor: that lane's walls ran
+ABOVE their estimates on every priced unit at load 1.0 (31/27, 30/25, 29/23, 22/17, 20/15, 21/11) while mine at load 0.58-1.07 ran
+1.05-1.13x. One lane's data is not a conclusion, and it cannot be checked retroactively: the cost row keeps min/max and the load of
+the LAST sample only, so a per-band swing has no data to compute from. A sample has to record (seconds, load, box, input fingerprint)
+before either question can be answered - which is the same change the 'box' field already needs.
