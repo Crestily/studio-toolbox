@@ -232,3 +232,21 @@ My sentence "the real clearance is 0.03 mm" was wrong and is retracted here.
 
 The gate's G4b line now reads both checkpoints live instead of printing a hardcoded NOT RUN and a carried minimum
 from the R80 body. Gate pass at 21:39:46-21:40:30 (44 s): G4b OPEN with arm1-shade CERTIFIED, base-shade IN PROGRESS.
+
+## Overnight grind, 21:42-00:53: steady sweep, no certificate yet
+
+Box `modal`, 1 core, load 0.0-1.08 through the night, never above 1.2, nothing else running.
+
+base-shade went 1840 -> 8620 nodes. Zero unresolved leaves the whole way. The queue holds between 15 and 25,
+median queued cell width stays at 7.5 deg, and the worst certified margin record fell from 0.028 mm to
+0.015 mm at base 98.098 / elbow 134.967 / head 60.293. Node rate is 0.63-0.65 nodes/s.
+
+Two diagnostics worth recording:
+
+- The 0.028 mm margin pose had a measured gap of 255.4 mm. So the tight margins are NOT near-contact poses;
+  they are coarse cells where the motion bound is nearly as large as the gap. Any future reading of "margin"
+  as "clearance" is wrong, and this is the number that proves it.
+- The frontier is not deepening yet: the smallest queued cell was 0.2246 deg at 8200 nodes, and cells as wide
+  as 120 deg are still queued. That is a steady sweep over the box, not the endgame.
+
+So the certificate needs hours of box time, not a body change, and the 07:00 stop is likely to arrive first.
