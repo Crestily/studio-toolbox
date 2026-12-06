@@ -607,3 +607,23 @@ its closest feature is its own face interior, with nothing to break a tie agains
 So the tie-break stays in, it costs nothing when no tie exists, and it is not yet measured against a control: the sphere, the cube,
 the 40-face in/out control and the six bore-cap ties have not been run with it on. Until they are, this is a rule in the code and
 not a fix in the field.
+
+## 07:39 the cache: one blend invocation scans the same junction three times, and every invocation scans it again
+
+Instrumented `junction_points` during one `blend` at h = 0.3 on the analytic fixture, 1 core, load 0.20-0.45:
+
+| call | caller | points | time |
+| --- | --- | --- | --- |
+| 1 | tangency | 4,000 | 4.20 s |
+| 2 | feature_size | 4,000 | 4.30 s |
+| 3 | curve_check -> curve_radii | 6,000 | 4.45 s |
+
+13.0 s of a 22.8 s blend, 57 percent, and all three on the SAME (A, B, h, band): one distinct key. A content-keyed cache
+(body hash, h, band) removes 2 of the 3 scans inside a single invocation. The gate's G5 row makes two blend calls on the same body
+at the same h, so one gate run pays five scans for one curve. At the measured 1,911 s per scan on the real body at h = 0.34 that
+is 9,555 s of one gate run for one curve, and the gate needs about two dozen invocations: 23 of 24 are pure recompute, which is
+the 24x-for-1x-of-information main named, measured rather than argued.
+
+A probe note, so nobody chases it: my first instrumented run printed "refused: tuple indices must be integers or slices, not str".
+That was the probe unpacking `blend`'s return as a dict. `blend` returns (V, F, info), the h = 0.3 case completes in 22.8 s, and
+nothing in blend1 changed.
