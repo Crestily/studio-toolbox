@@ -287,7 +287,9 @@ class MeshField(object):
         self.fn = n / ln[:, None]
         self._build_pseudonormals()
         self.chunk = 8192
-        self.ball_candidates = 0   # instrumentation: triangles refined, for the cost pins
+        self.ball_candidates = 0   # instrumentation: candidate triangles, for the cost pins
+        self.far_points = 0        # instrumentation: points that took the band short-circuit
+        self.band = BAND_MM        # the band, in mm, inside which __call__ is exact
 
     # -- pseudonormals -------------------------------------------------------------------------------------------
     def _build_pseudonormals(self):
@@ -338,23 +340,50 @@ class MeshField(object):
         return out
 
     def _eval(self, P):
-        """Exact distance to the polyhedron, then the sign from the nearest feature.
+        """Exact distance inside the band, a carried distance outside it, then the sign from the nearest feature.
 
-        The candidate set is certified, not guessed. With c1 the nearest centroid at distance d1 and rad the largest
-        centroid-to-vertex distance, every point of every triangle lies within rad of its own centroid, so the true
-        distance is at most d1 + rad and a triangle that could beat it must have its centroid within d1 + 2*rad. One
-        ball query at that radius therefore returns a provable superset of the triangles that can win, and evaluating
-        exactly those gives the exact answer - no clamp, no iteration, no approximation.
+        THE BAND SHORT-CIRCUIT. d1 is the distance to the nearest triangle CENTROID and rad is the largest
+        centroid-to-vertex distance in the mesh, so no point of the surface is nearer than d1 - rad. A point with
+        d1 - rad > band is therefore certainly outside the band, and it gets no ball query at all: the value carried
+        for it is the exact distance to the nearest centroid's triangle, and the sign comes from the nearest FEATURE
+        of that triangle, the same pseudonormal rule the exact path uses. Exact work stays where it is needed, inside
+        BAND_MM of the surface, and the far field stays a bound whose error is measured, never a guess.
 
-        The pairs are processed under a fixed budget so that a point far from the surface, whose ball holds the whole
-        mesh, cannot allocate the mesh once per point: that is what killed the first version of this file on 1e4
-        interior points of a 5120-face sphere.
+        THE ALLOCATION ORDER. The old code built the candidate list first and consulted the pair budget afterwards:
+        on the lamp's trimmed shade a far point asks for a ball of radius d1 + 2*rad = d1 + 26.9 mm, which holds
+        4819 triangles on average and all 22322 at worst, as a Python list, per point - 8192 points is 1.4 GB, and
+        the process was SIGKILLed before any budget was checked. The count is now asked for WITHOUT materialising
+        the lists (return_length), the budget is applied to those counts, and only then are the lists built for a
+        group small enough to fit it.
         """
         n = len(P)
-        d1, _ = self.tree.query(P, k=1)
+        d1, i1 = self.tree.query(P, k=1)
+        lb = d1 - self.rad
+        far = lb > self.band
+        out = np.empty(n, dtype=np.float64)
+        if far.any():
+            Pf = P[far]
+            ti = i1[far]
+            tri = self.tri[ti]
+            Q = _closest_on_tri(Pf, tri[:, 0], tri[:, 1], tri[:, 2])
+            val = np.sqrt(np.einsum('ij,ij->i', Pf - Q, Pf - Q))
+            out[far] = self._feature_sign(Pf, ti, Q) * val
+            self.far_points += int(far.sum())
+        if not far.all():
+            out[~far] = self._eval_band(P[~far], d1[~far])
+        return out
+
+    def _eval_band(self, P, d1):
+        """The exact route, for points that are inside the band or cannot be certified outside it.
+
+        The candidate set is certified exactly as before: every point of every triangle lies within rad of its own
+        centroid, so a triangle that could beat the nearest centroid's distance d1 has its centroid within
+        d1 + 2*rad, and one ball query at that radius returns a provable superset of the winners. What changed is
+        only the order of operations: counts first, budget second, lists third.
+        """
+        n = len(P)
         R = d1 + 2.0 * self.rad + 1e-9
-        cand = self.tree.query_ball_point(P, R)
-        counts = np.fromiter((len(c) for c in cand), dtype=np.int64, count=n)
+        counts = np.asarray(self.tree.query_ball_point(P, R, return_length=True), dtype=np.int64)
         self.ball_candidates += int(counts.sum())
         out = np.empty(n, dtype=np.float64)
         budget = 400000
@@ -365,13 +394,13 @@ class MeshField(object):
             while e < n and (acc == 0 or acc + int(counts[e]) <= budget):
                 acc += int(counts[e])
                 e += 1
+            cand = self.tree.query_ball_point(P[s:e], R[s:e])
             c = counts[s:e]
             pi = np.repeat(np.arange(e - s, dtype=np.int64), c)
-            ti = np.concatenate([np.asarray(x, dtype=np.int64) for x in cand[s:e]])
+            ti = np.concatenate([np.asarray(x, dtype=np.int64) for x in cand])
             tri = self.tri[ti]
             Q = _closest_on_tri(P[s:e][pi], tri[:, 0], tri[:, 1], tri[:, 2])
             d2 = np.einsum('ij,ij->i', P[s:e][pi] - Q, P[s:e][pi] - Q)
-            # winner per point: the first of its candidates at the minimum squared distance
             order = np.lexsort((d2, pi))
             pi_s = pi[order]
             first = np.ones(len(order), dtype=bool)
