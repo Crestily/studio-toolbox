@@ -599,3 +599,46 @@ The first carrier that finishes REFUSES, and the two above it do not finish. A s
 115 s, so the L6 cut is UNOBSERVED - not refused, not passed. Extrapolating the two measured points (48 s at 27,648 triangles, >108 s
 at 110,592, four times the triangles per level) puts the L6 cut at ten-plus minutes; that is an extrapolation and it is labelled as
 one. The carrier is still a REPRESENTATION, not a body.
+
+## The transfer measurement, re-run on a quiet box: the predictions checked, the ordering pinned
+
+Script: `scripts/multires3_topo.py`, unchanged. Box `modal`, nproc 1, load 0.08 0.02 0.01 at the start and 0.69 0.21 0.08 at
+the end; whole run 64.50 s, wall 64.7 s. EVERY TIMING ROW BELOW IS ONE SAMPLE - a sample of unknown bias, not a cost.
+
+WHAT COUNTS AS DETAIL, in numbers, before the measurement: detail = (raw - geom), where raw is the transferred field as-is and
+geom is the SAME transfer run on the UNDETAILED old base. The difference is what remains once the surface's own displacement is
+removed, and it is compared with the authored band at the new carrier: detail rel = ||(raw - geom) - band|| / ||band||. The FLOOR
+is that same detail term with the topology held fixed, so the projection's own error is visible with no edit in it.
+
+    L  band   floor rel   detail rel  detail corr  amplitude   raw rel   geom max   t_floor s  t_total s
+    L2 broad   1.32e-02   2.19e-01       0.979      0.905   4.63e+00    0.3374      0.619     0.660
+    L2 0.25    2.25e-02   3.77e-01       0.930      1.019   1.74e+01    0.3374      0.577     0.620
+    L2 0.09    1.12e-02   6.15e-01       0.834      1.106   7.42e+01    0.3374      0.567     0.608
+    L3 broad   4.81e-03   2.18e-01       0.978      0.910   4.54e+00    0.3345      8.548     9.120
+    L3 0.25    1.77e-02   6.90e-01       0.826      1.225   1.73e+01    0.3345      8.285     8.850
+    L3 0.09    6.40e-03   9.36e-01       0.707      1.321   7.24e+01    0.3345      8.207     8.869
+
+THE PREDICTIONS, committed in 56c1aff before the script existed, checked one row at a time: broad floor below 1e-2 - MISSED at
+L2 by 32 per cent (1.32e-02), held at L3 (4.81e-03), so the prediction was level-dependent and was stated as if it were not; the
+0.09 floor above 0.5 - refuted by 45x at L2 and 78x at L3 (1.12e-02, 6.40e-03); the 0.25 floor of order 1e-1 - refuted by 4.4x
+and 5.6x in the same direction (2.25e-02, 1.77e-02). Two of three refuted, and every miss in the same direction: the projection
+loses far less than predicted, because it is not a resampling at a coarser rate.
+
+WHERE THE DETAIL DIES - inside the edited region, not in the projection. L2 affected 76 of 930 vertices, L3 294 of 3714:
+L2 broad 0.401 inside / 0.048 outside, 0.25: 1.874 / 0.039, 0.09: 1.809 / 0.267; L3 broad 0.402 / 0.057, 0.25: 2.473 / 0.099,
+0.09: 3.001 / 0.217. Every body with the transferred field is SOLID on both sides of the edit, so no topology check separates
+a body whose detail survived from one whose detail died in the edited region.
+
+RE-SYNTHESIS COST on the edited region: L2 all 930 vertices 0.00010 s, the 76 affected 0.000028 s (8.17 per cent of the
+vertices); L3 all 3714 vertices 0.00031 s, the 294 affected 0.000055 s (7.92 per cent). The cost tracks the affected vertex
+count, not the body - re-synthesising the whole field costs 3.6x and 5.6x more for the same result.
+
+THE VERTEX ORDERING IS FIXED, and the check is one that could fail: two FRESH processes at PYTHONHASHSEED=1 and 2, fingerprinting
+the cage vertices and quads, the L2 and L3 base vertices and faces, and the transferred field. All six arrays IDENTICAL under both
+seeds, so the projection lands on the same vertex set in every process. Comparing two calls inside ONE process would have been a
+test the construction decides, because extrude() is a pure function; that is why the seeds are separate processes.
+
+AND THE NUMBERS REPRODUCE THE COMMITTED ROWS TO THE DIGIT - floors 1.32e-02 / 2.25e-02 / 1.12e-02 at L2 and 4.81e-03 / 1.77e-02 /
+6.40e-03 at L3, timings 0.567-0.660 s at L2 and 8.207-9.120 s at L3 against the committed 0.58-0.68 s and 8.2-9.4 s. That is a
+reproduction across boxes, and it is also a caution: a claimed 1.45x difference between boxes does not show in this workload, so
+neither box's timing should be quoted as a cost without saying which box produced it.
