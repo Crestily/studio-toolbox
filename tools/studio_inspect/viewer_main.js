@@ -309,7 +309,7 @@ function jointBar(){
   inp.addEventListener('input',()=>{const i=+inp.dataset.j,j=J[i];const mm=(j.kind==='prismatic');const s=mm?1000:1;
    JOINT[j.node].val=(+inp.value)/s;
    document.getElementById('jv'+i).textContent=(+inp.value).toFixed(1)+(mm?' mm':'\u00b0');
-   computeWorld();poseReadout();fitPosed();draw();});});
+   computeWorld();poseReadout();draw();});});
  poseReadout();
 }
 function poseReadout(){
@@ -406,6 +406,6 @@ cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('resize',()=>{header();draw();});
 /* harness for the sheet renderer: fixed orthographic camera, one scale for every view */
 window.__render=function(o){S.clip=o.clip||{axis:-1,val:0,flip:false};S.mode=o.mode||null;S.ortho=o.ortho?{ppm:o.ppm}:null;az=o.az;el=o.el;draw();};
-window.__viewer={get az(){return az},get el(){return el},get dist(){return dist},S,vis,parts,draw,goTo,D};
+window.__viewer={get az(){return az},get el(){return el},get dist(){return dist},get tgt(){return tgt},S,vis,parts,draw,goTo,D};
 if(gl&&ext){try{jointState();computeWorld();buildParts();buildOverlays();if(D.overlays_by_region)buildOverlaysByRegion();else buildOverlays();buildProxies();}catch(e){fail('Could not decode the mesh: '+e.message);}
- header();legend();panel();info();jointBar();selfCheck();goTo('three4',true);}
+ header();legend();panel();info();jointBar();selfCheck();goTo('three4',true);fitPosed();draw();}
