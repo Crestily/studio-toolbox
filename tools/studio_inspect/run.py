@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """studio_inspect: GLB + provenance.json -> viewer.html, clay sheet, inspection sheet, inspection.json, artifacts.json.
-usage: python3 run.py <provenance.json> <outdir> [--name NAME]   (the GLB is build.mesh next to provenance.json)"""
+usage: python3 run.py <provenance.json> <outdir> [--name NAME] [--notes TEXT ...]
+       (the GLB is build.mesh next to provenance.json; --notes is the calling lane's qualifier, printed verbatim under the
+        caption of both sheets, repeatable, and absent from a sheet when it is not supplied)"""
 import sys, os, json, shutil, subprocess, math, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -585,7 +587,16 @@ def joint_classification(scene, J):
     return out
 
 
-def main(provp, outdir, name=None):
+def main(provp, outdir, name=None, lane_notes=None):
+    # THE LANE'S NOTES ARE CHECKED FIRST, before the manifest is read for geometry and before the renderer is looked
+    # for: a note too wide to print verbatim is the CALLER's error, not this box's limitation, so it refuses the same
+    # way on a box with no renderer rather than being reported as a pin that could not run here.
+    lane = list(lane_notes or [])
+    try:
+        sheets.lane_note_lines(lane, sheets.SHEET_W)
+    except sheets.LaneNoteTooWide as e:
+        print('ERROR', e); print('notes too wide: no artifacts written'); return 2
+    for t in lane: print('LANE NOTE  %s' % t)
     P = load(provp)
     pre = required_errors(P)
     if pre:
@@ -637,6 +648,7 @@ def main(provp, outdir, name=None):
         print(_l)
     W = wallmod.measure(A)
     P['_notes'] = notes
+    P['_lane_notes'] = lane
     P['_tool_commit'] = tool_commit()
     P['_refusals'] = [norm_refusal(e) for e in refusal_list(P['build'].get('gate_refusal'))]
     P['_transform_nodes'] = [t for t in tnodes if t]
@@ -677,6 +689,23 @@ def main(provp, outdir, name=None):
     print('viewer %d bytes; page errors: %s' % (sz, e1 + e2)); return 0
 
 
+def _argv(a):
+    """--name and --notes take a value; the two positionals are the manifest and the outdir. A flag placed before the
+    positionals must not be read AS one of them, which is what a[0], a[1] did to '--name' the moment a caller put a
+    flag first (the flag's value then became the manifest path)."""
+    pos, name, notes = [], None, []
+    i = 0
+    while i < len(a):
+        t = a[i]
+        if t == '--name' and i + 1 < len(a): name = a[i + 1]; i += 2; continue
+        if t == '--notes' and i + 1 < len(a): notes.append(a[i + 1]); i += 2; continue
+        if t.startswith('--'): i += 1; continue
+        pos.append(t); i += 1
+    return pos, name, notes
+
+
 if __name__ == '__main__':
-    a = sys.argv[1:]; nm = a[a.index('--name') + 1] if '--name' in a else None
-    sys.exit(main(a[0], a[1], nm))
+    pos, nm, nt = _argv(sys.argv[1:])
+    if len(pos) != 2:
+        print('usage: python3 run.py <provenance.json> <outdir> [--name NAME] [--notes TEXT ...]'); sys.exit(2)
+    sys.exit(main(pos[0], pos[1], nm, nt))

@@ -19,7 +19,14 @@ PI = math.pi
 VIEWS = [('FRONT', PI, .0), ('SIDE', PI / 2, .0), ('REAR', 0.0, .0), ('TOP', PI, PI / 2 - .001), ('THREE-QUARTER', PI - PI / 4, .4)]
 VIEW_NOTE = {'FRONT': 'camera on -y, x right, z up', 'SIDE': 'camera on +x, y right, z up', 'REAR': 'camera on +y', 'TOP': 'camera on +z, x right, y up', 'THREE-QUARTER': 'camera on +x -y, 45 deg, 23 deg up'}
 PW = 720
+SHEET_W = PW * 3 + 40     # both sheets are this wide, and it is the width a lane's note has to fit on one line
 STATEC = {'user': (107, 143, 184), 'rule': (115, 168, 110), 'assumed': (219, 163, 64), 'unresolved': (179, 38, 30)}
+NOTE_FS = 14              # the lane's note is drawn at one size, and the width check is made at that same size
+LANE_LABEL_H = 22
+LANE_LINE_H = 24
+LANE_LABEL = ("the calling lane's notes: supplied per invocation, printed verbatim on one line each, NOT checked against "
+              "the body")
+NOTE_COL = (20, 70, 120)
 
 def renderer_missing():
     """None when the renderer can run, else the reason. playwright and a Chrome binary are needed ONLY to draw the
@@ -91,24 +98,77 @@ def refusal_lines(P, W):
     return lines
 
 
+class LaneNoteTooWide(Exception):
+    """A note the sheet cannot print verbatim on one line. Raised instead of wrapping or clipping it."""
+
+
+def lane_note_lines(notes, W):
+    """THE CALLING LANE'S NOTES, as the lines this sheet will print, or a refusal that names the width it could not fit.
+
+    The lane that owns a body knows things about it that this tool cannot measure - a fillet exact to 0.02 mm, a depth
+    not certified over the last 5 degrees of an arc. Until now that qualifier had nowhere to go: the caption is composed
+    in here, the calling lane passes no string, and so the qualifier lived in the manifest and the log while the person
+    reading the numbers looked at a sheet that did not carry it.
+
+    TWO PROPERTIES, AND THE FIRST ONE IS WHY THIS REFUSES INSTEAD OF FITTING:
+    1. VERBATIM. A note is never wrapped, never truncated, never re-flowed into a column that eats a digit. A qualifier
+       mangled by the renderer is worse than one that is absent, because it still looks present - so a line wider than
+       the sheet is a LaneNoteTooWide naming its measured width, its font size and the width available. The caller
+       shortens it or splits it into more lines; the printer does not decide which words mattered.
+    2. A caller-supplied newline IS a line break, not a re-flow: splitting on it is the caller's own layout, and every
+       resulting line is measured and drawn exactly as given.
+
+    An empty or absent list returns [] and the sheet is then byte-for-byte the sheet this printer has always drawn
+    (test_lane_notes.py holds a frozen copy of the pre-slot printer and compares the bytes)."""
+    raw = list(notes or [])
+    if not raw:
+        return []
+    probe = ImageDraw.Draw(Image.new('RGB', (10, 10))); out = []
+    for t in raw:
+        for line in str(t).split('\n'):
+            w = probe.textlength(line, font=F(NOTE_FS, True))
+            if w > W - 24:
+                raise LaneNoteTooWide(
+                    'lane note %d is %.0f px wide at %d px font on a %d px sheet, so it cannot be printed verbatim on '
+                    'one line (%.0f px available). It is NOT wrapped and NOT truncated: shorten it, or split it into '
+                    'several --notes lines. The note reads: %s' % (len(out) + 1, w, NOTE_FS, W, W - 24, line))
+            out.append(line)
+    lw = probe.textlength(LANE_LABEL, font=F(12))
+    if lw > W - 24:
+        raise RuntimeError('the lane-note label is %.0f px on a %d px sheet: this is a bug in sheets.py, not in the '
+                           'caller' % (lw, W))
+    return out
+
+
 def stamp(img, P, title, A, extra=''):
-    """burn the build identity onto the image: gate, commit, sha256, spec table, refusals"""
+    """burn the build identity onto the image: gate, commit, sha256, spec table, refusals, the calling lane's notes"""
     B = P['build']; W = img.width; closed = B['gate'] == 'closed'
     lines = refusal_lines(P, W)
     notes = P.get('_notes') or []
-    hh = 78 + 20 * len(lines) + (22 * len(notes) if notes else 0)
+    lane = lane_note_lines(P.get('_lane_notes'), W)
+    lane_h = (LANE_LABEL_H + LANE_LINE_H * len(lane)) if lane else 0
+    hh = 78 + 20 * len(lines) + (22 * len(notes) if notes else 0) + lane_h
     out = Image.new('RGB', (W, img.height + hh + 34), (250, 250, 248)); out.paste(img, (0, hh))
     d = ImageDraw.Draw(out)
     chip = 'GATE CLOSED  PROVISIONAL' if closed else 'GATE OPEN'
     d.rounded_rectangle((12, 10, 12 + d.textlength(chip, F(22, True)) + 22, 46), 6, fill=(179, 38, 30) if closed else (46, 125, 50))
     d.text((23, 14), chip, font=F(22, True), fill='white')
     x = 40 + d.textlength(chip, F(22, True)); d.text((x, 12), title, font=F(24, True), fill=(40, 40, 38))
-    d.text((12, 50), 'commit %s%s   spec %s   mesh %s' % (B['commit'][:12], '' if B['tree_clean'] else ' (tree dirty)', B['spec_table'], B['mesh']), font=F(15, mono=True), fill=(50, 50, 48))
-    d.text((12, 66 - 2 + 0), '', font=F(10))
-    y = 66
+    if lane:
+        # THE LANE'S BAND SITS UNDER THE CAPTION, above the tool's own identity lines, and it is the only band on this
+        # sheet that was not measured here. The label says so in as many words: a qualifier that reads as a property of
+        # the body would be a claim this tool did not make and cannot stand behind.
+        d.text((12, 50), LANE_LABEL, font=F(12), fill=(120, 118, 112))
+        for i, t in enumerate(lane): d.text((12, 50 + LANE_LABEL_H + LANE_LINE_H * i), t, font=F(NOTE_FS, True), fill=NOTE_COL)
+    # EVERY LINE BELOW MOVES DOWN BY THE BAND AND BY NOTHING ELSE. With no notes lane_h is 0, so every coordinate here
+    # is the one this printer has always used - which is what makes an empty slot leave the sheet exactly as it was.
+    y0 = lane_h
+    d.text((12, 50 + y0), 'commit %s%s   spec %s   mesh %s' % (B['commit'][:12], '' if B['tree_clean'] else ' (tree dirty)', B['spec_table'], B['mesh']), font=F(15, mono=True), fill=(50, 50, 48))
+    d.text((12, 66 - 2 + 0 + y0), '', font=F(10))
+    y = 66 + y0
     d.text((12, y), 'sha256 ' + B['mesh_sha256'], font=F(13, mono=True), fill=(50, 50, 48))
-    for i, l in enumerate(lines): d.text((12, 86 + 20 * i - 6), l, font=F(14), fill=(179, 38, 30))
-    for i, l in enumerate(notes): d.text((12, 86 + 20 * len(lines) + 22 * i - 6), l, font=F(14, True), fill=(138, 90, 0))
+    for i, l in enumerate(lines): d.text((12, 86 + 20 * i - 6 + y0), l, font=F(14), fill=(179, 38, 30))
+    for i, l in enumerate(notes): d.text((12, 86 + 20 * len(lines) + 22 * i - 6 + y0), l, font=F(14, True), fill=(138, 90, 0))
     tc = str(P.get('_tool_commit') or '')
     bad = tc.startswith('UNVERSIONED')
     foot = 'studio_inspect/0   built from the engine mesh %s   %s' % (B['mesh'], extra)
@@ -118,6 +178,9 @@ def stamp(img, P, title, A, extra=''):
                'instrument drew it - the same defect class as a dirty tree', font=F(13, True), fill=(179, 38, 30))
     info = PngImagePlugin.PngInfo(); info.add_text('studio.commit', B['commit']); info.add_text('studio.mesh_sha256', B['mesh_sha256']); info.add_text('studio.spec_table', B['spec_table']); info.add_text('studio.gate', B['gate']); info.add_text('studio.tool_commit', str(P.get('_tool_commit') or ''))
     if notes: info.add_text('studio.manifest_notes', ' | '.join(notes))
+    # THE CHUNK CARRIES THE LINES EXACTLY, one per line, so a reader of the file (not the picture) can diff the note
+    # against what the lane passed. Absent when nothing was supplied: no chunk, no empty string, no band.
+    if lane: info.add_text('studio.lane_notes', '\n'.join(lane))
     out.info_png = info; return out
 
 def caption(img, text, sub=''):
@@ -185,7 +248,7 @@ def clay_sheet(html, P, A, name, outpath):
     for nm, az, el in VIEWS:
         im = rd.shot(az, el, ppm, 'clay'); caption(im, nm, VIEW_NOTE[nm]); scalebar(im, ppm); proxy_labels(im, P, c, az, el, ppm); panels.append(im)
     err = rd.errs; rd.close()
-    W = PW * 3 + 40; sheet = Image.new('RGB', (W, PW * 2 + 30), (250, 250, 248))
+    W = SHEET_W; sheet = Image.new('RGB', (W, PW * 2 + 30), (250, 250, 248))
     for i, im in enumerate(panels): sheet.paste(im, (10 + (i % 3) * (PW + 10), 10 + (i // 3) * (PW + 10)))
     # sixth cell: identical-settings note
     cell = Image.new('RGB', (PW, PW), (250, 250, 248)); d = ImageDraw.Draw(cell); d.rectangle((0, 0, PW - 1, PW - 1), outline=(185, 182, 176))
@@ -371,7 +434,7 @@ def inspection_sheet(html, P, A, name, outpath, Wm=None):
         xx = sx0 - 16; d.line((xx, sy0, xx, sy1), fill=(179, 38, 30), width=2); d.text((max(xx - 78, 2), (sy0 + sy1) / 2 - 8), fmtlen(ext_v), font=F(15, True), fill=(179, 38, 30))
         dim_imgs.append(im)
     rd.close()
-    W = PW * 3 + 40; grid = Image.new('RGB', (W, PW * 3 + 40), (250, 250, 248))
+    W = SHEET_W; grid = Image.new('RGB', (W, PW * 3 + 40), (250, 250, 248))
     order = [S[0], S[1], S[2], S[3], S[4], S[5], dim_imgs[0], dim_imgs[1], dim_imgs[2]]
     for i, im in enumerate(order): grid.paste(im, (10 + (i % 3) * (PW + 10), 10 + (i // 3) * (PW + 10)))
     # tables

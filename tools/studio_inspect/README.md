@@ -36,6 +36,27 @@ playwright is imported only when a sheet is drawn, and `run.py` checks for it an
 contract validation and before any artifact is written: a missing renderer exits 3 with a message naming what
 to install, and a manifest with a contract error still reports that error on a box with no renderer (exit 2).
 
+### The notes slot: a qualifier from the calling lane
+
+    python3 run.py <provenance.json> <outdir> [--name NAME] [--notes TEXT ...]
+
+A lane that owns a body knows things about it this tool cannot measure - a fillet exact to 0.02 mm, a depth not
+certified over the last 5 degrees of an arc. `--notes` is that lane's seam: the string is printed VERBATIM under
+the caption of both sheets, one line each, under a label that says whose note it is and that the tool did not
+check it against the body. Repeatable; a newline inside one occurrence is a line break, not a re-flow.
+
+Two rules, both deliberate:
+
+* VERBATIM. A line too wide for the sheet (2200 px, measured at the drawing font) is REFUSED with exit 2 and its
+  measured width, before anything is written. It is never wrapped, truncated or squeezed: a qualifier mangled by
+  the renderer still looks present, and a reader cannot then tell it from one that was never supplied.
+* SILENCE IS SILENCE. With no `--notes` the sheet carries no band, no empty line and no `studio.lane_notes` chunk,
+  and is byte-for-byte the sheet the tool drew before the slot existed. A blank band would read as "nothing to
+  qualify"; an absent one reads as "nothing was supplied", and those are different facts.
+
+The note is not a claim by this tool and is not counted as one: the manifest's own notes still print in amber
+under it, and `_inspection.json` is unchanged.
+
 ## Joints: a kind and an axis
 
 A joint is a node with a declared range. It also needs to say WHAT it does and WHICH line it does it about, and the

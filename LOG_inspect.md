@@ -629,3 +629,34 @@ NOT PINS, so they cannot break the gate, but they die red if run by hand on a bo
   tools/studio_inspect/test_articulation.py, tools/studio_inspect/test_jointkind.py (both drive a real browser; ~20 s and ~66 s).
 The count is 14 registered pins with a box dependency: 3 on the renderer axis (2 adopted or adopting, 1 with the other lane) and 11
 on the scipy axis, none of which ask the arm yet.
+### A probe that reports on another lane's files must name the tree it read
+I flagged renders/desk_chair/inspect/desk_chair_inspection_sheet.png as an untracked stray in the chair lane and said it was
+"not in my commit". It was not in my commit, and that is all my clone's `git status` could tell me: the file was there because
+my own probe wrote it (803,389 bytes, sha256 0732705c), and the chair lane's file at that path is a different one (912,686
+bytes, blob a634b1ce) from a commit that has not been pushed. Both statements were true and the way I made mine was wrong -
+"not in my commit" read as "not in the repo", and it nearly cost the chair lane a decision it did not need to make.
+The rule this buys: a probe that reports on files outside its own lane prints the tree it read them from and whether the file
+is tracked at HEAD there. A working directory is not a commit, and a path is not a file. Same defect as a verdict that does not
+name the box: the number is right and the reader still cannot tell what it is a number about.
+
+### The sheet's notes slot: the calling lane's qualifier, verbatim, or absent
+The chair lane had a qualifier that had to sit beside the hub+arm fillet numbers - surface exact to 0.02 mm, depth not
+certified in the last ~5 degrees of the arc, mesh unaffected - and nowhere to put it: the caption is composed inside
+tools/studio_inspect, the desk-chair path passes no string, so the qualifier lived in the manifest and the log while the reader
+looked at a sheet that did not carry it. That is the same class as tonight's other defects: the sheet printed what the tool knew,
+not what the lane knew.
+`run.py --notes TEXT` (repeatable) is now that seam. The note prints verbatim under the caption of both sheets, one line each,
+under a label that says it is the calling lane's and that this tool did not check it against the body - a qualifier that reads as
+a property of the body would be a claim the tool did not make. A line wider than the sheet is REFUSED (exit 2, measured width,
+before any artifact is written, before the renderer is even looked for) and never wrapped, truncated or squeezed; a supplied
+newline is the caller's own line break, not a re-flow.
+Seen failing first: on 4c7c704d the seam does not exist, so a supplied note is SILENTLY DROPPED - three runs of the old tool over
+the same body (no note, the real qualifier, a 500-character note) all returned 0 and all wrote the same sheet,
+sha 1c44ad08af8e5a14, with no chunk and no line in the log. That is the defect the slot closes, observed rather than argued.
+Silence, measured three ways: the new tool with no note writes sha 1c44ad08af8e5a14 - the SAME BYTES as the old tool over the
+same body and manifest, not merely the same layout - the printer is also checked against a frozen copy of itself from 4c7c704d
+over five P bodies, and there is no chunk and no band to find. With the qualifier supplied the sheet is e0171dbfe8bd4465, 46 px
+taller (one 22 px label and one 24 px line), and the body pixels are identical: the note is added above the body, never over it.
+Both sheets, one core: the render pin runs the real tool twice over renders/selfmade/cube in 15 s at load 0.32.
+Pinned by test_lane_notes.py (20 checks, 0.4 s, renderer-free) and test_lane_notes_render.py (12 checks, 15 s, NOT RUN on a box
+with no renderer).
