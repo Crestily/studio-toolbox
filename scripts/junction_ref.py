@@ -33,6 +33,22 @@ a known answer is not a reference. Two independent controls:
      returns must touch the hub at exactly R, touch the arm at exactly R, and cut neither operand (no point of either
      operand inside the ball). This is what makes the arc the right arc for the real geometry.
 
+HOW TO MEASURE WITH IT - TWO RULES, BOTH LEARNED THE HARD WAY.
+  * POINTWISE, AGAINST A COMMON TRUE CENTRE, NOT BY FITTING. A circle fitted to a 52 degree arc is badly conditioned
+    and cannot carry six significant figures: it will happily return 10.000000 on a mid-window and 10.0161 once the
+    points near the worst station are in it. Both numbers are about the fitting, not the surface. The number that
+    means something is the distance from the TRUE ball centre to each object's zero surface, station by station, with
+    the arc span named.
+  * A SCAN THAT CAN FIND A PEAK MUST REFINE AROUND THE MAXIMUM BEFORE IT REPORTS. A grid that steps over a peak
+    reports the peak as absent, and the finer the instrument, the more convincing the absence looks. The instance
+    here: 24 stations over s = 0.08 to 0.92 stepped over the centre form's worst station at s = 0.96. pointwise_span()
+    therefore scans, then refines around the maximum.
+  * NEAR THE TANGENCY THE OPERATOR'S FIELD IS A STEP, NOT A DISTANCE. At s = 0.96 it runs +0.0016 mm at r = 10.005 and
+    -28.1 mm at r = 10.010, so no crossing there can be located to better than about 0.005 mm, and no claim finer than
+    about 0.02 mm over the whole arc is supportable - whatever a fit says. A coarse cell holding two crossings (a negative dip at the arc and a
+    thin positive sliver beyond it) can put a bisection on the wrong one; _ray_cross() subdivides and takes the FIRST
+    crossing for that reason.
+
 UNITS: millimetres, the chair's own. Any number quoted from this module on a sheet must carry its form and its command.
 """
 import os
@@ -518,6 +534,103 @@ def operator_realised_radius(theta=np.pi / 2, R=R_DEFAULT, n_ang=24, n_ray=28):
             'centre': np.round(c[:2], 6).tolist(), 'centre_err_mm': float(np.hypot(*(c[:2] - C))), 'fit_resid_max_mm': res}
 
 
+def _ray_cross(fv, R=R_DEFAULT, n_grid=40, n_bis=30):
+    """the crossing of one ray with one field, bracketed on the sign at the inner end. The sense is NOT fixed: the
+    reference's field is negative OUTSIDE the ball (the fillet material is the region beyond it) and the operator's
+    field is negative inside its added material, so a fixed `if f < 0` walks the bracket to the far end of the coarse
+    cell and reports the cell's bound as the radius - which is how a +2.20 per cent reading once appeared on an arc
+    that is exactly R by construction."""
+    rs = np.linspace(0.15 * R, 2.6 * R, n_grid)
+    vals = [fv(r) for r in rs]
+    k = next((i for i in range(len(rs) - 1) if (vals[i] < 0) != (vals[i + 1] < 0)), None)
+    if k is None:
+        return None
+    r0, r1 = rs[k], rs[k + 1]
+    # THE COARSE CELL CAN HOLD TWO CROSSINGS. On a ray where the operator's field dips negative at the true arc and
+    # comes back positive in a thin sliver just beyond it, a bisection over the whole cell converges on whichever
+    # crossing the midpoints happen to favour: that is how a single station read +0.143 mm while its neighbours read
+    # 0.000000. Subdivide the cell first and take the FIRST crossing, then bisect inside that sub-cell.
+    sub = np.linspace(r0, r1, 17)
+    subv = [fv(r) for r in sub]
+    j = next((i for i in range(len(sub) - 1) if (subv[i] < 0) != (subv[i + 1] < 0)), None)
+    if j is None:
+        return None
+    r0, r1 = sub[j], sub[j + 1]
+    s0 = subv[j] < 0
+    for _ in range(n_bis):
+        m = 0.5 * (r0 + r1)
+        if (fv(m) < 0) == s0:
+            r0 = m
+        else:
+            r1 = m
+    return 0.5 * (r0 + r1)
+
+
+def _station_frame(theta=np.pi / 2, R=R_DEFAULT):
+    """the section, its ball centre C, and a direction(s) that sweeps the arc from TA (s = 0) to TB (s = 1)."""
+    sec = section(theta=theta, R=R)
+    C, TA, TB = sec['C'], sec['TA'], sec['TB']
+    u1 = (TA - C) / R
+    u2 = (TB - C) / R
+    ang12 = np.arctan2(u1[0] * u2[1] - u1[1] * u2[0], u1 @ u2)
+
+    def direction(s):
+        a_ = s * ang12
+        cs, sn = np.cos(a_), np.sin(a_)
+        return np.array([u1[0] * cs - u1[1] * sn, u1[0] * sn + u1[1] * cs])
+    return sec, C, ang12, direction
+
+
+def pointwise_span(theta=np.pi / 2, R=R_DEFAULT, n=17, refine=14, s_lo=0.02, s_hi=0.9995):
+    """THE number: the distance from the TRUE ball centre to each object's zero surface, station by station along the
+    arc, minus R. Not a fit. The station grid is scanned and then REFINED around each object's worst station, because
+    a grid that steps over a peak reports the peak as absent. s = 0 is the hub-side tangency, s = 1 the wall-side."""
+    import corner1
+    sec, C, ang12, direction = _station_frame(theta, R)
+    fa = lambda Q: hub_sdf(Q)
+    fb = lambda Q: arm_sdf(Q, theta)
+    fa.bmin = np.array([-HUB_A, -HUB_A, HUB_C[2] - HUB_HALF]); fa.bmax = np.array([HUB_A, HUB_A, HUB_C[2] + HUB_HALF])
+    fb.bmin = np.array([-140.0, -140.0, 60.0]); fb.bmax = np.array([140.0, 140.0, 180.0])
+    F = corner1.fillet_union_n([fa, fb], R)
+
+    def ref_dev(s):
+        v = direction(s)
+        r = _ray_cross(lambda rr: float(section_sdf((C + rr * v)[None, :], sec)[0]), R=R)
+        return None if r is None else r - R
+
+    def op_dev(s):
+        v = direction(s)
+        r = _ray_cross(lambda rr: float(F(np.array([[(C + rr * v)[0], (C + rr * v)[1], Z_MID]]))[0]), R=R)
+        return None if r is None else r - R
+
+    grid = np.linspace(s_lo, s_hi, n)
+    out = {}
+    for name, fn in (('ref', ref_dev), ('op', op_dev)):
+        vals = [(s, fn(s)) for s in grid]
+        vals = [(s, d) for s, d in vals if d is not None]
+        d = np.array([v for _, v in vals])
+        s_gp, v_gp = max(vals, key=lambda t: abs(t[1]))
+        step = (s_hi - s_lo) / (n - 1)
+        lo, hi = max(s_lo, s_gp - step), min(s_hi, s_gp + step)
+        for _ in range(refine):                      # ternary search on |deviation| around the worst station
+            m1 = lo + (hi - lo) / 3.0
+            m2 = hi - (hi - lo) / 3.0
+            d1, d2 = fn(m1), fn(m2)
+            if d1 is None or d2 is None:
+                break
+            if abs(d1) < abs(d2):
+                lo = m1
+            else:
+                hi = m2
+        s_pk = 0.5 * (lo + hi)
+        v_pk = fn(s_pk)
+        out[name] = {'n': len(d), 'min_mm': float(d.min()), 'max_mm': float(d.max()), 'mean_mm': float(d.mean()),
+                     'grid_peak_mm': float(v_gp), 'grid_peak_s': float(s_gp),
+                     'peak_mm': float(v_pk if v_pk is not None else v_gp), 'peak_s': float(s_pk),
+                     'arc_deg': float(np.degrees(ang12)), 'nominal_mm': R}
+    return out
+
+
 def operator_vs_reference(theta=np.pi / 2, R=R_DEFAULT, n=20000, seed=4):
     """the operator's field against the reference's, in the crease band. The truncation is what this shows: inside an
     operand the nearest boundary is the truncated surface, and min(a, b) uses the untruncated one."""
@@ -571,11 +684,20 @@ if __name__ == '__main__':
               'the sample, i.e. the sample is coarse): hub %.4f, arm %.4f on %d points, hub spacing %.2f mm, arm spacing %.1f mm'
               % (s['hub_max_field_minus_brute_mm'], s['arm_max_field_minus_brute_mm'], s['n'], s['hub_sample_spacing_mm'], s['arm_sample_spacing_mm']))
     if '--chair' in args:
+        pw = pointwise_span()
+        print('CHAIR hub + arm, POINTWISE distance from the TRUE ball centre, minus R, over the %.2f degree arc'
+              % pw['ref']['arc_deg'])
+        for nm, key in (('REFERENCE', 'ref'), ('OPERATOR  (corner1.fillet_union_n, centre form K=3)', 'op')):
+            q = pw[key]
+            print('  %-52s min %+.6f  max %+.6f  mean %+.6f  worst %+.6f at s = %.4f  (grid worst %+.6f at s = %.4f, n %d)'
+                  % (nm, q['min_mm'], q['max_mm'], q['mean_mm'], q['peak_mm'], q['peak_s'],
+                     q['grid_peak_mm'], q['grid_peak_s'], q['n']))
+        print('  s = 0 is the hub-side tangency, s = 1 the wall-side tangency; the grid is refined around the worst station.')
+        print('THE FITS BELOW ARE SUMMARIES, NOT THE HEADLINE: a circle fitted to a %.0f degree arc cannot carry six figures.'
+              % pw['ref']['arc_deg'])
         r = realised_radius()
-        print('CHAIR hub + arm, REFERENCE: %d arc points, realised radius %.4f mm (nominal %.1f, %+.4f per cent), centre '
-              'error %.2e mm, fit residual %.2e mm' % (r['n'], r['radius_mm'], r['nominal_mm'], r['pct'],
-                                                       r['centre_err_mm'], r['fit_resid_max_mm']))
+        print('  fit, REFERENCE: %d arc points, radius %.4f mm (nominal %.1f, %+.4f per cent), centre error %.2e mm, '
+              'fit residual %.2e mm' % (r['n'], r['radius_mm'], r['nominal_mm'], r['pct'], r['centre_err_mm'], r['fit_resid_max_mm']))
         o = operator_realised_radius()
-        print('CHAIR hub + arm, OPERATOR (corner1.fillet_union_n, centre form K=3), same instrument: %d arc points, '
-              'realised radius %.4f mm (nominal %.1f, %+.4f per cent), centre error %.3f mm, fit residual %.2e mm'
-              % (o['n'], o['radius_mm'], o['nominal_mm'], o['pct'], o['centre_err_mm'], o['fit_resid_max_mm']))
+        print('  fit, OPERATOR (centre form K=3): %d arc points, radius %.4f mm (nominal %.1f, %+.4f per cent), centre '
+              'error %.3f mm, fit residual %.2e mm' % (o['n'], o['radius_mm'], o['nominal_mm'], o['pct'], o['centre_err_mm'], o['fit_resid_max_mm']))
