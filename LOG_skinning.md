@@ -4129,3 +4129,7 @@ AND THE WORST PRE-RULE ERROR HERE IS 45.514 mm, not the 38.02 the chair lane rep
 arc at R = 6 / 10 / 14, mine samples 0.005 to 0.2 mm at R = 10 and still finds a station at 45.5. Two instruments, two maxima, the same
 defect - recorded rather than reconciled, because the exact maximum is a function of which stations are sampled and neither of us claims to
 have found it.
+THE GENERAL FORM, so the next lane that maps this band does not spend an hour reconciling two numbers that were never the same
+quantity: a sampled maximum is a lower bound on a maximum nobody knows, and it is written "at least 45.5 mm, sampled here, on this body".
+It is not "the maximum is 38" and it is not "the maximum is 45.5". Two station sets finding two maxima is not a disagreement to reconcile;
+it is a reason to publish the sampling beside the number.
