@@ -3929,3 +3929,42 @@ added, nothing in this commit's scope (scripts/hub_arm_ref_check.py, scripts/hub
 LOG_skinning.md). Rebased onto it rather than re-gating the same content against a base whose new commit this work does not touch;
 the rebase is on a moved base, and what moved is that one log file. The two renders/form1 PNGs were stashed for the rebase and
 restored dirty afterwards, unchanged, as they are gate outputs and not anyone's change.
+## 2026-12-05 17:28 - HUB+ARM MEASURED AGAINST THE SHARED REFERENCE WITH MY OWN INSTRUMENT: POINTWISE, NOT FITTED
+The chair lane published the exact reference solid (branch ref/junction-hub-arm, scripts/junction_ref.py, validated by four
+controls before it judged anything). I measured the junction myself rather than adopting their reading, and the two readings
+disagree in two places. Both are recorded here; neither is averaged.
+MY INSTRUMENT, end to end: the ball centre C comes from the geometry, and it is VERIFIED by me against the exact primitives before
+use - |hub_sdf(C) - R| 0.00e+00 mm, |arm_sdf(C) - R| 7.29e-12 mm. Then my own arc sampling (41 directions at once), my own
+bisection on the operator's own field, my own band filter, my own algebraic circle fit, my own centre error. Nothing calls the
+reference's realised_radius or operator_realised_radius: their field against their field is one instrument wearing two hats.
+THE JUNCTION'S ARC SPAN IS 52.101 DEGREES at section z = 112, R = 10. That span is the angular fact from the curvature test,
+found again on the real junction and measured rather than assumed.
+POINTWISE deviation |P-C| - R, which is the primary measure and involves no fit:
+ first-order, gradients at P:  min -0.1010  mean -0.0584  max -0.0002 mm   (inside the true arc everywhere)
+ centre form (skin1):          min -0.0000  mean +0.0003  max +0.0082 mm
+Fitted circle over the same 41 points, reported beside it and never instead of it: first-order radius 10.7924 with centre error
+0.8830 mm; centre form 10.0161 with centre error 0.0165 mm.
+WHERE THE TWO INSTRUMENTS DISAGREE, both stated as disagreements:
+ 1. 10.975 (theirs) against 10.7924 (mine) for the first-order form. Both say inflated; the 1.7 per cent between them is the arc
+    window and the conditioning of a circle fit on a 52 degree arc, not the operator. They are not averaged, and neither is the
+    operator's error: the pointwise numbers above are.
+ 2. THE SIX-FIGURE EXACTNESS IS NOT REPRODUCED. Their centre form reads 10.000000 with centre error 0.000; mine reads 10.0161
+    fitted and +0.0082 mm pointwise at worst. So the claim I will stand behind is: the centre form is exact to about eight
+    microns on this junction, and that is a claim about the operator. "10.000000" is a claim about a fitting routine as much as
+    about the operator, and a fitted radius over a 52 degree arc cannot carry six significant figures. Anyone quoting the chair
+    lane's commit message later should quote the arc span with it.
+WHAT SURVIVES, and it is now measured twice by two different instruments: THE RESIDUAL IS THE FIRST-ORDER GRADIENTS-AT-P FORM and
+nothing else; the centre form is exact to within eight microns here.
+THE MECHANISM, sharpened by tonight's three measurements together. On two planes the first-order form is exact at 90 AND at 52.1
+degrees (worst +8.7e-14 mm). On a curved operand at 90 degrees it is exact (worst 4.0e-12 mm). On a curved operand at a non-90
+crease it departs, and the departure is the same at every operand radius across an 8x change (1.519 / 3.219 / 6.467 mm at 30 / 45 /
+60 degrees, identical at Rb 40 to 320). So BOTH a curved operand AND a crease off 90 are needed for the error to exist at all, and
+its SIZE is the angle's, not the curvature's. That is exactly the shape of a first-order gradient error: no error where the normal
+does not vary, no error where the metric is exact, an angular error where both fail.
+PINNED WITH ITS FLAT CONTROL: scripts/hub_arm_ref_check.py, 2 checks, 2.4 s with the reference present and 0.1 s without, in
+scripts/pins.txt. The flat control (two half-planes
+at 90 and at 52.1 degrees, exact answer = an arc of radius R about a closed-form C) must read zero in both forms and does, worst
++6.2e-13 mm - it is what caught the two errors in the earlier version of this instrument. The junction part runs wherever
+scripts/junction_ref.py is present; on main it is not yet (its re-cut is held behind the inspect push), so there the script prints
+JUNCTION NOT RUN HERE in one line, and the junction check states which tree it is on instead of sitting dead as an unexecuted
+site - a check that only runs in the reference's presence is a dead site on main, and the counter refused it exactly as it should.

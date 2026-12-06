@@ -216,3 +216,12 @@ scripts/hub_curvature_scaling.py  # 6 s: THE FLAT CONTROL, PINNED AS PART OF THE
                                   # The finding (the non-90 residual is angular, identical across an 8x change in Rb) is printed, not
                                   # asserted: it is a defect, and a pin that locks a defect in is a pin that fights its own fix.
 
+scripts/hub_arm_ref_check.py  # 2.4 s with the shared reference present, 0.1 s without it: THE JUNCTION MEASURED POINTWISE, AND THE
+                              # FLAT CONTROL THAT QUALIFIES IT. Two half-planes at 90 and at 52.1 degrees have an exact answer (an arc of
+                              # radius R about a closed-form centre) and both operators must read zero there; they do, to 6.2e-13 mm. That
+                              # control is what caught two errors in an earlier version of this instrument. The junction part verifies the
+                              # true ball centre against the exact primitives (0.00e+00 and 7.29e-12 mm) before measuring anything, then
+                              # reports pointwise |P-C|-R with the fitted radius beside it, never instead of it. Where
+                              # scripts/junction_ref.py is absent the script prints JUNCTION NOT RUN HERE in one line and the fourth check
+                              # states which tree it is on, so the site runs on both. The findings (first-order -0.101 mm worst, centre form
+                              # +0.0082 mm worst) are printed, not asserted: they are the defect and the operator, not the reference.
