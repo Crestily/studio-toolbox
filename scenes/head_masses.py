@@ -43,7 +43,7 @@ def _head(h, ears=True):
     add(E((0, -0.038, -0.028), (0.044, 0.046, 0.044), (0, -10, 0)), 0.030)                 # maxilla / midface
     add(E((0, -0.036, -0.066), (0.043, 0.050, 0.041), (0, -16, 0), power=2.6), 0.026)      # mandible body, chin is its front
     for f in sym(lambda s: E((s * 0.040, -0.004, -0.056), (0.014, 0.034, 0.022), (s * 10, -8, s * 10))): add(f, 0.020)   # jaw angles
-    add(E((0, -0.070, 0.030), (0.046, 0.022, 0.013)), 0.022)                               # brow ridge: protrudes, so the nasion can be a dip
+    add(E((0, -0.0705, 0.0325), (0.044, 0.0215, 0.0092)), 0.020)                               # brow ridge: protrudes, so the nasion can be a dip
     for f in sym(lambda s: E((s * 0.0455, -0.048, -0.008), (0.022, 0.028, 0.018), (-s * 30, 0, 0))): add(f, 0.032)       # zygomatics (broad, blended)
     for f in sym(lambda s: E((s * 0.034, -0.040, -0.034), (0.024, 0.032, 0.030), (0, 0, s * 15))): add(f, 0.030)     # buccal fat + masseter: convex mass under the cheekbone
     for f in sym(lambda s: E((eye_center(s)[0], -0.073, 0.0055 + o["eye_z"][s]), (0.0200, 0.0135, 0.0085))): add(f, 0.010)   # infraorbital rise: the cheek meets the lower lid margin (surround, not a rim on a recess)
@@ -51,13 +51,13 @@ def _head(h, ears=True):
     for f in sym(lambda s: E((s * 0.060, -0.0375, 0.020), (0.014, 0.030, 0.034))): add(f, 0.012)   # temple: front at y -71.5 mm, holds the surface behind the lateral orbital rim     # masseter / parotid fill between the cheekbone and the ear (the hollow behind the zygomatic)
     nx = o['nose_x']
     add(E((nx, -0.0705, 0.002), (0.0075, 0.016, 0.018), (-12, 0, 0), power=3.2), 0.008)    # upper bridge: a crested wedge, root pulled back for the nasion dip
-    add(E((nx, -0.091, -0.012), (0.010, 0.016, 0.020), (-14, 0, 0), power=3.2), 0.012)     # lower bridge: crested, the line stands proud
-    add(E((nx, -0.099, -0.026), (0.0135, 0.014, 0.0125)), 0.010)                           # tip ball, above the alae
+    add(E((nx, -0.0875, -0.012), (0.010, 0.0140, 0.020), (-14, 0, 0), power=3.2), 0.012)     # lower bridge: crested, the line stands proud
+    add(E((nx, -0.0982, -0.026), (0.0135, 0.014, 0.0125)), 0.010)                           # tip ball, above the alae
     for f in sym(lambda s: E((nx + s * 0.0170, -0.094, -0.031), (0.0085, 0.011, 0.0095), (0, 0, s * 15))): add(f, 0.007)   # alae: lateral to and below the tip
     add(E((nx, -0.0910, -0.0400), (0.0032, 0.0075, 0.0075)), 0.003)                        # columella: ridge from tip back to philtrum
     mx, mr = o['mouth_x'], o['mouth_roll']
     add(E((mx * 0.5, -0.0835, -0.044), (0.016, 0.0100, 0.012)), 0.010)                     # philtrum / upper lip base
-    add(E((mx, -0.0900, -0.0500), (0.020, 0.0100, 0.0052), (0, mr, 0)), 0.006)              # upper lip body: stands 4.5 mm proud of the muzzle, rolls under at the slit
+    add(E((mx, -0.0935, -0.0500), (0.020, 0.0100, 0.0052), (0, mr, 0)), 0.006)              # upper lip body: stands 4.5 mm proud of the muzzle, rolls under at the slit
     add(E((mx, -0.0860, -0.0640), (0.018, 0.0105, 0.0088), (0, mr, 0)), 0.006)              # lower lip body: fuller and proud of the chin
     for sg in (1, -1): add(E((mx * 0.5 + sg * 0.0072, -0.0875, -0.0425), (0.0034, 0.0065, 0.0072)), 0.003)     # philtrum columns: the groove is the gap between them
     for f in sym(lambda s: E((eye_center(s)[0], -0.0755, 0.0262 + o['eye_z'][s]), (0.0165, 0.0095, 0.0042))): add(f, 0.004)   # upper lid: a thin roll above the slit margin (z 24.5 mm)
@@ -71,7 +71,7 @@ def _head(h, ears=True):
     hw[-2:] *= (0.8, 0.45); hd[-2:] *= (0.9, 0.6)
     add(mass1.column(zz, hw, hd, yc), 0.030)                                              # neck + shoulders
     carve = []; post = []
-    carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0205 + o['eye_z'][s]), (0.0142, 0.032, 0.0037), (0, 0, s * 6)), 0.0))   # SHARP: the lid margin is a CREASE, not a rim   # eye slot: a tube through the lid along y, 25.6 x 8.0 mm at the surface, opening past the cornea apex so the ball fills the aperture.
+    carve += sym(lambda s: (E((eye_center(s)[0], -0.086, 0.0205 + o['eye_z'][s]), (0.0126, 0.032, 0.0034), (0, 0, s * 6)), 0.0))   # SHARP: the lid margin is a CREASE, not a rim   # eye slot: a tube through the lid along y, 25.6 x 8.0 mm at the surface, opening past the cornea apex so the ball fills the aperture.
     # y half-axis 20 -> 32 mm: at 20 the socket floor sat at y -66.0 mm and the 12.5 mm globe's rear pole is at y -60.5, so the ball's rear 5.5 mm
     # was buried in the head's solid (scripts/eye_interpenetration.py, h 0.4: 6,130 verts of 24,933 inside the ball). At 32 the floor is at y -55.6,
     # an orbit 39 mm deep against a real 40, and clears the rear pole by 4.9 mm, about 3 cells at h 1.6. The globe does not shrink: R 12.5 is anatomical and the lids,

@@ -63,6 +63,8 @@ if '--flat-bg' in sys.argv:                   # shape-only rule: flat neutral ba
     kw['bg'] = (0.5, 0.5, 0.5)
 if '--no-bloom' in sys.argv:                  # shape-only rule: no post-processing
     kw['bloom'] = 0.0
+if '--budget' in sys.argv:                    # the point budget is a RENDER INPUT: a refused frame is quoted with it
+    kw['point_budget'] = int(sys.argv[sys.argv.index('--budget') + 1])
 lin, hitm = shade1.render_parts(PARTS, CAM, W, H, ss=SS, lights=LIGHTS, return_linear=True, **kw)
 print('new(linear) %.1f s' % (time.time() - t), flush=True)
 
