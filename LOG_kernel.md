@@ -1165,3 +1165,11 @@ Where the fix belongs: at a tie, the sign must not be decided by candidate order
 pseudonormal over every triangle within a tolerance of the minimum distance (the angle-weighted sum over an equidistant set is
 the well-defined answer), or to prefer the triangle the point projects into rather than onto an edge of. Not implemented - the
 march waits behind this, per main, and a speed change on top of a wrong sign produces a wrong answer faster.
+
+## Where this defect came from, for the record (main, 07:22)
+
+The 4-of-2000 sign defect was found by a pin that one lane wrote to falsify its own converter, run against a mesh that a
+different lane exported from the gate's own build path so the pin could test what the gate actually fields. Neither lane could
+have found it alone: the converter's author had a reference that shared `_feature_sign` with the code under test, and the gate's
+lane had no pin that could see a sign at all. No number of green pins over shared code would have found it, and that is the
+argument for every pin in this set having a reference that shares nothing with the thing it tests.
