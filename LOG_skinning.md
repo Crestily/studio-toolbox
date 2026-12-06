@@ -3968,3 +3968,28 @@ at 90 and at 52.1 degrees, exact answer = an arc of radius R about a closed-form
 scripts/junction_ref.py is present; on main it is not yet (its re-cut is held behind the inspect push), so there the script prints
 JUNCTION NOT RUN HERE in one line, and the junction check states which tree it is on instead of sitting dead as an unexecuted
 site - a check that only runs in the reference's presence is a dead site on main, and the counter refused it exactly as it should.
+
+## 2026-12-05 17:40 - THE FALSE CENTRE: REPRODUCED, AND PINNED RED BEFORE ANY FIX (core/test_skin1_false_centre.py)
+Found by the chair lane against the shared reference and handed to me because skin1.py is my file. Reproduced with my own probe on
+the reference geometry, and worse than their figure. Station s = 0.96 of the 52.101 degree arc, points placed at a KNOWN distance from
+the true centre, both operands positive at every one:
+ point at r 10.008 from the true centre: operator -32.80526, reference -0.00800, hub +4.03922, arm +0.00286, implied |P-C| 42.805 mm
+ point at r 10.010:                      operator -19.87822, reference -0.01000, hub +4.03812, arm +0.00486, implied |P-C| 29.878 mm
+ point at r 10.012:                      operator -5.16849,  reference -0.01200, hub +4.03702, arm +0.00686, implied |P-C| 15.168 mm
+Their -28.1444 at 10.010 is my -19.878 at the same radius and mine reaches -32.805 at 10.008: the figures differ by station and ray,
+the defect does not. At s = 0.90 the same four radii read -0.00000, -0.00800, -0.01000, -0.01200, exactly the distance, and that is the
+test's control - it can pass, and it does pass where the operator is right.
+WHY IT WAS INVISIBLE, and this is the finding: the solve CLOSED. skin1 counts a solve that fails to close to 1e-3 r as a fallback and
+names it; this one converged to its fixed point and met the tolerance, so nothing was counted and nothing was named. A convergence test
+that checks the iteration stopped moving, rather than that the centre actually touches both operands, can always succeed wrongly.
+THE TOLERANCE RULE, stated before the fix so the fix can be judged against it: the closure check CANNOT be scaled to r. 1e-3 r =
+0.01 mm passes this centre, which is 29.88 mm from where it should be. It is scaled to what the caller needs, and for depth near a
+tangency that is well under a hundredth of a millimetre. And a solve that closes to the wrong place must be COUNTED and NAMED like a
+non-closing one, because the silent fallback is exactly how this stayed invisible.
+THE TEST IS RED ON PURPOSE, registered in expected_red.txt with its owner and an expiry, and in pins.txt so the gate runs it. A red
+test that is not named refuses the push; a red test that is named and later passes fails the gate. So it cannot rot in either direction.
+TWO SELF-CONTAINED REPRODUCTIONS WERE TRIED AND BOTH FAILED TO TRIP IT, recorded so nobody spends the evening there: with the section
+built from a cylinder and an EXACT PLANE carrying the arm wall's normal, the operator returns min(a, b) and the implied centre stays at
+9.88 mm - no step; with two crossing cylinders with analytic distances the operator is accurate to 1e-3 mm at every station including
+0.995. The nonlinearity of the arm's real wall is what trips the solve, so this pin needs the reference geometry and does not duplicate
+it: scripts/junction_ref.py is the chair lane's file, imported from ref/junction-hub-arm, author credited in that file's own header.

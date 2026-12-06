@@ -225,3 +225,9 @@ scripts/hub_arm_ref_check.py  # 2.4 s with the shared reference present, 0.1 s w
                               # scripts/junction_ref.py is absent the script prints JUNCTION NOT RUN HERE in one line and the fourth check
                               # states which tree it is on, so the site runs on both. The findings (first-order -0.101 mm worst, centre form
                               # +0.0082 mm worst) are printed, not asserted: they are the defect and the operator, not the reference.
+core/test_skin1_false_centre.py  # 0.5 s: THE CENTRE SOLVE THAT CLOSES TO THE WRONG PLACE. RED ON PURPOSE until the fix lands, and named in
+                                 # expected_red.txt with its owner. Near the wall-side tangency (s = 0.96 of the 52.101 degree arc) the operator
+                                 # returns -32.805 / -19.878 / -5.168 where the reference says -0.008 / -0.010 / -0.012, i.e. centres 42.8, 29.9
+                                 # and 15.2 mm from a point 10.01 mm off the true arc: centres that touch neither operand. The control at
+                                 # s = 0.90 passes (1.9e-10), so the test can pass and does pass where the operator is right. The third check
+                                 # is the invisibility itself: fallback_points and domain_refusals are both 0 after three false centres.
