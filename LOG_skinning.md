@@ -3838,3 +3838,33 @@ NOT RUN with the reason instead of reporting green, and the pack-level refusal s
 parent's direction because that lane's window is ahead of mine. IT IS THEIR CHANGE, NOT MINE, and it travels with my six commits only until
 the toolbox lane lands it on main; when main takes it, the rebase drops this commit as a duplicate. Verified here: the pin now reports
 SKIP with the playwright reason and the file's verdict is ALL OK.
+
+## 2026-12-05 17:06 - RE-WELD LADDER REPRODUCED AS MY OWN READING (4 candidates, 0 clean, volume gate decided none)
+Ran it myself on tests/data/repro_hub_arm.npz rather than quoting the boolean lane. Same instrument, same four multipliers, and I got
+their numbers plus one thing their note did not say. Un-nudged union: check() reports 3 boundary edges, 0 nonmanifold, 0 flipped, and
+the divergence volume 1.307627e+06 (a number that is NOT a volume on an open body). OUTPUT_TOL_VOL = 1.0e-04.
+ wmult   3: defects 6 (boundary 6)  volume 1.307484e+06  |dV|/V 1.089e-04  refused: defects
+ wmult  10: defects 3 (boundary 3)  volume 1.307623e+06  |dV|/V 2.465e-06  refused: defects
+ wmult  30: defects 4 (boundary 4)  volume 1.307166e+06  |dV|/V 3.522e-04  refused: defects
+ wmult 100: defects 7 (boundary 7)  volume 1.307478e+06  |dV|/V 1.134e-04  refused: defects
+COUNT OF CLEAN CANDIDATES REFUSED: 0. All four are refused for open edges before the volume condition is ever reached, so the 660x
+defect in the old divergence-sum gate never fired here. THE PART THEIR NOTE DID NOT SAY: had any of them been clean, the volume gate
+would have REFUSED three of the four anyway (3, 30, 100 all exceed 1e-4) and ACCEPTED wmult 10 at 2.465e-06. So the gate is not
+inert, it is untested on this pair: it would have decided one candidate in four, and in the accepting direction. Widening the weld
+tolerance remains a dead end; the ladder is not the lever, closure is.
+
+## 2026-12-05 17:06 - THE METRIC-AWARE OPERATOR: SELF-CONSISTENT ON PLANES, UNREFERENCED OFF PLANES (wording fixed)
+Do not read +9.75 per cent as verified. On the two-plane control the metric-aware form reproduces the nominal radius exactly at every
+angle from 30 to 90 degrees, and that is CHECKED against an independent reference solid (zero sign mismatches, 0.0000 error at five
+angles). On hub+arm its 10.975 mm against nominal 10 is a SELF-CONSISTENT READING, not a check: the +9.75 per cent is compared against
+a predicted residual of order R^2/R_curvature, and a prediction is not a reference. Until something independent references it, the
+claim is: exact on planes, unreferenced off planes.
+WHAT WOULD REFERENCE IT, and what each costs:
+ (a) the exact 3D reference solid on hub+arm - the arc/torus distance plus the tangency truncation plus point-in-solid on the real hub
+     and arm. That is the chair lane's own item (its interior depth error needs the same object), and it is one to two hours, plus the
+     validation on the plane control that any reference must pass before it is allowed to judge.
+ (b) CHEAPER AND FALSIFIABLE: a curvature-scaling test. The residual is predicted to be order R^2/R_curvature, so the realised radius
+     should approach the nominal 10 as the hub's radius grows at fixed R = 10. Run the same contour instrument at hub radii 40, 80, 160
+     and the realised radius should converge toward 10.000 with a slope of roughly 1/R_curv. That is minutes, not hours, and it can
+     FAIL: if the realised radius does not move toward 10 as the hub flattens, the +9.75 per cent is an operator error and not a
+     curvature residual. Do (b) first; do (a) only if (b) passes and the exact number is needed.
