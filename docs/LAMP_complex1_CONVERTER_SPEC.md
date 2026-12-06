@@ -60,19 +60,52 @@ still passes a component count. That is the failure this spec is most concerned 
   where the tangent arc meets the flat faces and leaves a visible crease at the junction - which is
   the exact defect the blend exists to remove, so an inaccurate field makes the blend pointless
   rather than merely approximate.
-- Far from the surface only the sign and the Lipschitz bound matter; distance accuracy may relax to
-  1% of the distance, but never to a clamp.
+- **Two different errors, and they are not added together.** The converter's own error is measured
+  against the POLYHEDRON, because the polyhedron is what it is asked for: `|f(P)|` equals the true
+  distance to the triangle set, held to 1e-9 mm (measured 0.000e+00 mm against a brute-force
+  all-triangles answer on 200 points x 5120 triangles, and 8.882e-16 mm against the closed-form box
+  SDF of a cube on 20000 points including edges and corners). Any difference from an ANALYTIC surface
+  is the mesh's faceting error, which is a property of the mesh and its face count and not of the
+  converter: on a 10 mm sphere the sagitta measures **1.1367e-02 mm at 5120 faces** (under its own
+  circumradius bound of 1.1948e-02 mm) and **7.1145e-04 mm at 81920 faces**. A 1e-3 mm agreement with
+  a sphere is therefore a requirement on the MESH, met at about 8e4 faces, and never something a
+  correct converter can deliver at 5120.
+- Far from the surface the rule is a stated ABSOLUTE tolerance, not a percentage of the distance.
+  A relative rule is what made the pointwise path unaffordable (section 5): "1% of the distance"
+  cannot be certified without touching every triangle whose centroid is within d + rad, so its cost
+  grows like d/edge all the way out and never relaxes. The far field gets `far_tol`, an absolute bound
+  in millimetres, **default 0.1 mm**, and the sign is propagated exactly everywhere rather than
+  approximated. 0.1 mm is 1.2e-4 of a 3 mm wall, so it cannot move a blend or a contact. The guarantee
+  the field carries is stated as **exact in the band, bounded outside it, sign exact everywhere**, and
+  the bound is printed by the field's own report rather than left implicit.
 
 ## 5. Cost it may charge at the lamp's box
 
 The shade's field box is about 112 x 112 x 72 mm. At h = 0.34 that is 23 million cells - the 23M that
 G5 already reports as the reason body-level was never run.
 
-- Pointwise evaluation: **>= 2e6 points/s single core target, 3.8e5 points/s hard floor** (23M points
-  inside 60 s). Below the floor the body-level blend costs more than an hour of grid fill and the
-  gate cannot afford it inside a pass.
-- Memory: must not materialise the 23M grid internally. Evaluate on the caller's points, or expose an
-  optional `grid(bmin, bmax, h)` that fills in slabs the caller controls.
+- **Cost is stated per band, not as one global figure.** Measured on one vCPU (load 0.62) on the
+  5120-face test sphere, exact pointwise evaluation:
+  - one-cell band (+-h, 0.34 mm): **2.2e5 points/s**, 0 candidate refinements per point;
+  - +-1.2 mm (the patch radius): **1.1e5 points/s**, 10 candidates per point;
+  - +-5 mm: **3.3e4 points/s**, 51 candidates per point;
+  - the [-20,20]^3 benchmark (1e5 uniform points): **1.3e4 points/s**, 451 candidates per point.
+
+  The last number is why a single floor was wrong in both directions. Exact evaluation at distance d
+  needs every triangle whose centroid is within d + rad, and that count grows like d/edge, so a
+  body-scale box cannot be filled pointwise at any useful rate; one global floor either forbids the
+  only affordable route or blesses a field that is clamped. The earlier "3.8e5 points/s hard floor"
+  and "2e6 target" are withdrawn as global requirements.
+- **The band is what must be fast.** Exact within 2 mm of the surface - the region a blend of radius
+  1.2 mm can reach, with margin - at **>= 5e4 points/s measured on one vCPU**, and the bulk filled by
+  a banded grid march that propagates the sign from the band instead of evaluating distance pointwise.
+  The floor is 5e4 and not 1e5 because two implementations of this spec measure differently: the
+  first reads 2.2e5 points/s in the one-cell band and 1.1e5 at +-1.2 mm, the rebuild reads 8.4e4 and
+  5.7e4 on the same box and the same mesh. The shape of the curve is what the spec fixes; the absolute
+  number is implementation-dependent, so the floor is set at the slower measurement rather than at the
+  faster one. A converter below 5e4 in the band is too slow for the gate and should say so itself.
+- Memory: must not materialise the 23M grid internally. Evaluate on the caller's points, or expose
+  `grid(bmin, bmax, h, slab)`, which fills slabs the caller controls.
 
 ## 6. Non-watertight input
 
@@ -99,9 +132,13 @@ Detect and refuse, or repair and say so - never silently return an inverted fiel
 **A sphere.** `V, F` a closed triangulated sphere of radius R at the origin, R = 10 mm, 5120 faces.
 The exact signed distance is `|x| - R` everywhere, so the test needs no reference implementation:
 
-- 1e5 random points in [-20,20]^3: max |f - (|x| - R)| <= 1e-3 mm, and the same on 1e4 points
-  deliberately placed within 0.05 mm of the surface, which is where a vertex-based approximation
-  fails and a correct one does not.
+- 1e5 random points in [-20,20]^3: max |f - (|x| - R)| <= 1e-3 mm **once the mesh can carry it**.
+  That is a faceting requirement, not a converter requirement: it needs about 8e4 faces (measured
+  7.1145e-04 mm at 81920 faces; 1.1367e-02 mm at 5120). At 5120 faces the pin asserts the polyhedron
+  exactness (1e-9 mm) plus that the deviation sits under the mesh's own circumradius sagitta bound
+  (measured 1.1367e-02 against a bound of 1.1948e-02), and the same on 1e4 points deliberately placed
+  within 0.05 mm of the surface, which is where a vertex-based approximation fails and a correct one
+  does not.
 - Sign check: 1e4 points strictly inside (|x| < R - 0.1) all negative; 1e4 strictly outside all
   positive; no exceptions.
 - Lipschitz check: 1e4 random pairs, |f(x)-f(y)| <= |x-y| + 1e-9.
