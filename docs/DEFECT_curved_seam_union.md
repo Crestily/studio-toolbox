@@ -1,0 +1,67 @@
+# DEFECT: a cylinder unioned onto a curved surface leaves the seam open
+
+Status: OPEN. Fixture: `core/test_union_curved_seam.py` (RED today, and it is meant to be red until this is fixed).
+
+## What failed
+
+The lamp's head bar was a 45x17x17 box. Replacing it with the same bar as a cylinder, so that the head reads as a bar
+rather than a cube, made `bool1.union` return a body with 9 boundary edges:
+
+    OutputError: bool1.union result is not a valid solid after retries: 0 non-manifold edges, 0 flipped,
+    9 boundary edges (holes). First bad edge near [-7.418577254, 25.109472634, 211.572718678] (edge 0.0174).
+
+The workaround was to keep the box and write a comment saying a round head "needs a pin boss designed for it". That comment
+was wrong, and Mohamed said why: a cylinder meeting a curved surface and leaving a hole is not a design constraint, it is
+the fusion tool failing. If every shape change needs a human-designed boss, the engine does not do what it exists to do.
+
+## The two controls that make the failing case mean something
+
+| case | result |
+| --- | --- |
+| `tube u round bar` | CLOSED |
+| `pin u knuckle u tube u BOX bar u head pin` | CLOSED |
+| `(knuckle u tube) u round bar` | 9 boundary edges |
+| `pin u knuckle u tube u ROUND bar u head pin` | 9 boundary edges |
+
+The pair alone closes and the whole chain with the box bar closes, so this is not the geometry being wrong and it is not
+the chain being long. It needs the knuckle-and-tube body plus the round bar.
+
+## Where it is
+
+Every open edge sits on the curve where the tube's cylinder (R7.5 about z at y=24) crosses the bar's cylinder (R8.5 about x
+at y=24, z=220), next to the bar's end cap at x=-7.5. Sample open edge: (-7.5, 25.1095, 211.5727) to (-7.4273, 25.1095,
+211.5727). Both endpoints are 7.5 from the tube's axis and 8.5 from the bar's axis, so they lie on both surfaces: the
+intersection curve is being cut but its seam is not being closed.
+
+The T-junction pass says so itself: `exit=no-splits-found after 4 round(s): examined 1001 open half-edge(s), made 402
+split(s), 7 open half-edge(s) REMAIN`. It can only split an edge at a vertex that already exists, and there is none left to
+split at, so it stops with the seam open.
+
+## Defect 2, found on the way: the nudge ladder cannot repair this class at all
+
+The retry ladder prints
+
+    degenerate split (min margin 1.43e-12 < 1e-06); nudge off grid 2.49e-05 m and re-run
+
+four times, with the margin identical to the last digit every time, because it translates BOTH operands:
+
+    A2 = (A[0] + eps * d_, A[1]); B2 = (B[0] + eps * d_, B[1]); ... return r2[0] - eps * d_ + _org
+
+A translation that moves both operands by the same vector leaves every relative distance unchanged, so every margin the
+split measures is unchanged, so all four retries reproduce the same degeneracy and the ladder spends four full boolean runs
+to arrive where it started. The ladder is right for a tie that depends on where the body sits in the world; it is a no-op
+for a degeneracy that depends only on the operands' relative position, which is this one. It should not be counted as a
+repair attempt for this class.
+
+## A dead end, recorded so the next attempt does not repeat it
+
+The obvious fix is to snap a crossing that lands within a tolerance of an edge endpoint onto that endpoint, so a tangency
+produces a shared vertex instead of a sliver. That was patched into `_clip` and `_split_pieces` (snap when the edge
+parameter is within 1e-6 of 0 or 1), and the margin came back **bit-identical** at 1.4312995233467518e-12. So the offending
+vertex is not created by the plane/triangle split at all; it comes from the weld or the local retriangulation pass. The
+patch was reverted, not kept: it changed the kernel without changing the result.
+
+## The rule this produces, for the catalogue
+
+A shape change that costs a redesign is an engine defect, not a constraint on the design. The test for it is a fixture made
+of the failing configuration plus the controls that pass, so the fixture proves it can tell the difference.
