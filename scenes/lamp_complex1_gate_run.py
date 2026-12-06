@@ -60,11 +60,20 @@ def main():
         res['%s-%s' % pair] = best
     row('G4a', 'PASS' if all(v[0] > 0 for v in res.values()) else 'RED',
         'adjacent pairs, designed contact and non-interpenetration: ' + ', '.join('%s %.5f mm at %.1f deg' % (k, v[0], v[1]) for k, v in res.items()))
-    ck = os.path.join(HERE, '..', 'data', 'g4ckpt_base-shade.json')
-    st = json.load(open(ck)) if os.path.exists(ck) else None
-    row('G4b', 'OPEN', 'base-arm2 CERTIFIED (carried, worst margin 848.333 mm); base-shade IN PROGRESS (carried: %d nodes, %d pruned, '
-        'queue %d, worst certified margin %.3f mm; measured minimum 0.1213 mm at base 114.97 / elbow 134.98 / head 60.50); '
-        'arm1-shade NOT RUN' % (st['nodes'], st['bound_pruned'], len(st['stack']), st['worst'][0] * 1000))
+    def _ck(name):
+        pth = os.path.join(HERE, '..', 'data', 'g4ckpt_%s.json' % name)
+        return json.load(open(pth)) if os.path.exists(pth) else None
+    bs, a1 = _ck('base-shade'), _ck('arm1-shade')
+    def _st(d):
+        if d is None:
+            return 'NOT RUN'
+        closed = (len(d['stack']) == 0 and not d['fails'])
+        return '%s (%d nodes, %d bound-pruned, queue %d, %d unresolved leaves, worst certified margin %.3f mm)' % (
+            'CERTIFIED' if closed else 'IN PROGRESS', d['nodes'], d['bound_pruned'], len(d['stack']), len(d['fails']), d['worst'][0] * 1000)
+    _closed = [d is not None and len(d['stack']) == 0 and not d['fails'] for d in (bs, a1)]
+    row('G4b', 'PASS' if all(_closed) else 'OPEN',
+        'base-arm2 CERTIFIED (carried from the R80 body, worst margin 848.333 mm, not re-run tonight); '
+        'arm1-shade ' + _st(a1) + '; base-shade ' + _st(bs))
     import blend1 as BL
     ns = {}
     exec(open('/tmp/g5.py').read().split('A = shade_field()')[0], ns)

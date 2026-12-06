@@ -213,3 +213,22 @@ message claims - that figure was a lattice number, and this is the same lesson a
 End of the 19:41-20:09 window: base-shade at 1140 nodes, 559 bound-pruned, 0 unresolved leaves, queue 23,
 worst certified margin 0.029 mm. Load stayed at or below 1.05 on 1 core throughout. Not closed; the sweep is
 balanced (about 40 prunes and 40 splits per 80 nodes) and needs more box time. arm1-shade still unrun.
+
+## 21:17-21:41 window: arm1-shade CERTIFIED, base-shade still grinding
+
+Box `modal`, 1 core, load 0.00 at 21:17:48 start, 0.81-1.00 for every unit after the first second, nothing else running.
+
+arm1-shade, first ever run, from scratch at 0.003 deg: CERTIFIED in 21 nodes, 11 bound-pruned, queue 0,
+0 unresolved leaves, worst certified margin 1164.961 mm at elbow 130.78 / head 75.0. The pair is 1.16 m apart
+everywhere in its declared box, so this pair was never a risk and the "NOT RUN" was the only thing wrong with it.
+
+base-shade: 1140 -> 1780 nodes this window, 0 unresolved leaves, queue oscillating 15-23, worst certified margin
+0.029 mm. The frontier is deepening (smallest queued cell went 0.117 -> 0.0586 deg over about 1000 nodes) but the
+median queued cell is still 7.5 deg, so this is a multi-hour sweep, not a window's work.
+
+Correction to what I said at 21:18: the 0.029 mm is the CERTIFIED MARGIN, i.e. gap minus the motion bound, not the
+clearance. The gap at that pose is larger - at neighbouring poses the measured gaps are 1.25 mm and 13.09 mm.
+My sentence "the real clearance is 0.03 mm" was wrong and is retracted here.
+
+The gate's G4b line now reads both checkpoints live instead of printing a hardcoded NOT RUN and a carried minimum
+from the R80 body. Gate pass at 21:39:46-21:40:30 (44 s): G4b OPEN with arm1-shade CERTIFIED, base-shade IN PROGRESS.
