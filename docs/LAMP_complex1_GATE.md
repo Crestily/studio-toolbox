@@ -250,3 +250,22 @@ Two diagnostics worth recording:
   as 120 deg are still queued. That is a steady sweep over the box, not the endgame.
 
 So the certificate needs hours of box time, not a body change, and the 07:00 stop is likely to arrive first.
+
+### Correction, 01:51: two numbers above were reported 1000x too large
+
+`kinem1.mesh_distance` already returns millimetres. A diagnostic script of mine multiplied its
+result by 1000, so two figures written earlier are wrong by that factor and are corrected here:
+
+- "the margin pose has a measured gap of 255.4 mm" - the gap there is 0.2554 mm. The tight margins
+  ARE relatively tight poses, not coarse cells with a huge gap. My earlier reading is withdrawn.
+- The current margin record pose (base 98.098 / elbow 134.967 / head 60.293) has a measured gap of
+  **0.4070 mm**, a motion bound of 0.392 mm, and therefore a certified margin of 0.0148 mm.
+
+What that changes is the projection. Certification of a cell needs bound < gap, i.e. half-width
+< gap / sum(R_max) = 0.407 / 546.71 rad = 0.0427 deg, or a full cell width of about 0.085 deg. The
+smallest queued cell is already 0.059 deg full width, and the floor MINW = 0.003 deg is far below
+what this body needs. So the recursion should terminate CERTIFIED rather than run out of floor -
+the close region needs roughly one more halving, and the wide cells still queued (median 7.5 deg)
+should prune on pop because the gap across most of the box is hundreds of millimetres.
+
+This is a projection, not a certificate. It stays OPEN until the queue is empty with no unresolved leaves.
