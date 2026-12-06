@@ -374,3 +374,30 @@ real outcome of continuing would have been FAILS, not CERTIFIED, and sooner.
 **Verdict.** G4b base-shade is RED: the body interpenetrates inside the declared envelope at
 base <= ~110 / elbow 135 / head ~ 59.74. Under the standing rule - do not certify a body with an interference in
 it - the body moves, not the envelope.
+
+## 05:00 body change: DISC_R 72 -> 71 (base-shade interference at base 60 / head 59.74)
+
+**Why the disc and not the shade rim, in one sentence, for whoever moves this body next:** per millimetre of change the disc
+buys 0.65 mm of radial clearance while raising the shade rim moves the rim radius only 0.5 mm/mm (the cone half angle is
+fixed) and shortens the shade as well, so the rim would have to move 1.35 mm for the same gap, and the disc's radius carries
+no visible detail while the rim is the lamp's face.
+
+**0.673 mm is NOT the certified margin.** It is the minimum measured over a 91-pose window (base 57-63 at 1 deg, head
+59.40-60.00 at 0.05 deg, elbow 135). A measured minimum over a window is not a certificate over the box: the window was
+chosen around the fault we already knew about, which is the defect this document is named for. The certified margin is the
+bound sweep's claim over the whole declared box, and it is the different and larger claim. Measured on that window:
+
+| DISC_R | min over the 91 poses | pose |
+| --- | --- | --- |
+| 72.0 (before) | 0.001314 mm | base 60.00 / head 59.750 |
+| 71.5 | 0.323880 mm | base 60.00 / head 59.950 |
+| 71.0 (after) | 0.673387 mm | base 61.00 / head 60.000 |
+
+On the rebuilt body the old contact pose base 60 / elbow 135 / head 59.74 reads 0.944579 mm, and base-arm2 at the old 13:32
+pose reads 98.916267 mm (98.258541 on R72). The R72 checkpoint is archived to data/archive/g4ckpt_base-shade_R72body.*,
+because a checkpoint belongs to the body it was computed on.
+
+**Coverage record.** A uniform grid cannot cover this box at any affordable spacing, so the coverage record is the
+certificate's own subdivision, printed beside its result: axis order base, elbow, head; split on the axis with the largest
+motion contribution; minimum cell width 0.05 deg; node count, bound-pruned count, unresolved leaves. A uniform scan may be
+printed beside it only when labelled explicitly non-covering, and it is never the number a reader should take as the check.

@@ -98,7 +98,7 @@ def run(links, pair, budget=80, ckpt=None, minw=None):
     pickle.dump(st, open(ckpt, 'wb'))
     left = len(st['stack'])
     print('%s nodes %d  bound-pruned %d  unresolved leaves %d  queue %d  worst margin %.3f mm at %s  %s' % (
-        k, st['nodes'], st['bound_pruned'], st['leaves'], left, st['worst'][0] * 1000, st['worst'][1],
+        k, st['nodes'], st['bound_pruned'], st['leaves'], left, st['worst'][0], st['worst'][1],
         'CERTIFIED' if (left == 0 and not st['fails']) else ('IN PROGRESS' if left else 'FAILS')), flush=True)
     return st
 
