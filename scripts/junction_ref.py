@@ -57,6 +57,15 @@ HOW TO MEASURE WITH IT - TWO RULES, BOTH LEARNED THE HARD WAY.
     solve closed - to the wrong place - so the fallback counter saw a successful solve and named nothing; a convergence
     test that checks that the fixed point stopped moving, rather than that the centre touches both operands, will always
     be able to succeed wrongly.
+  * THE DEPTH ERROR IS NOT CONFINED TO HALF A MILLIMETRE - IT IS THE LAST ~10 PER CENT OF THE ARC. Mapped at
+    R = 6.0 / 10.0 / 14.0 mm, stations s = 0.90 to 0.9995, points R+0.005 to R+0.5 mm beyond the arc, against this
+    section's exact distance (itself checked against a dense sampled boundary of hub + arc + wall at those points:
+    0.0089 mm sampled against 0.0085 mm from the field). corner1.fillet_union_n is exact to 0.01 mm up to s = 0.5 and
+    at s = 0.05 near the hub-side tangency; from s = 0.90 to the wall-side tangency its depth is wrong by 4.9 to 5.6 mm
+    at R = 10 (3.3-3.7 at R = 6, 5.5-7.1 at R = 14), and at isolated stations it reaches 28-38 mm (28.14 mm at s = 0.96
+    and 28.31 at s = 0.98 for R = 10; 53.27 mm at R = 6; 38.02 mm at R = 14). The ZERO SET is unaffected everywhere:
+    the crossing stays within 0.01 mm of the true arc. So surface accuracy survives the defect and DEPTH DOES NOT, over
+    the last ~5 degrees of the arc (about 0.9 mm of arc length at R = 10), not merely within 0.5 mm of the point.
   * NEAR THE TANGENCY THE OPERATOR'S FIELD IS A STEP, NOT A DISTANCE. At s = 0.96 it runs +0.0016 mm at r = 10.005 and
     -28.1 mm at r = 10.010, so no crossing there can be located to better than about 0.005 mm, and no claim finer than
     about 0.02 mm over the whole arc is supportable - whatever a fit says. A coarse cell holding two crossings (a negative dip at the arc and a
